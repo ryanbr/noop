@@ -100,7 +100,7 @@ private struct DevicesContent: View {
     /// is cleared on disconnect, so `.last` is a reading from THIS link or nothing.
     private var strapClockState: (line: String, warning: String?)? {
         guard live.connected else { return nil }
-        let deviceClock = ConnectionReadout.clockCorrelatedDevice(logLines: live.log)
+        let deviceClock = live.clockCorrelatedDevice
         guard deviceClock != nil || live.strapRange != nil || live.lastFrameAtUnix != nil else { return nil }
         let latched = ConnectionReadout.clockLatchedLabel(deviceClockUnix: deviceClock,
                                                           strapNewestUnix: live.strapRange?.newestUnix)
