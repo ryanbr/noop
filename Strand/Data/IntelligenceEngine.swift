@@ -68,10 +68,21 @@ final class IntelligenceEngine: ObservableObject {
     /// stream reads + `analyzeDay`. FAIL-SAFE — a miss, any un-cacheable owner, any active Test-Centre
     /// trace, or a config change all fall through to the identical full path; the cache only ever skips the
     /// analyzeDay STAGE, so pass 2 (baselines, recovery recompute, stale-day eviction, heal) is byte-
-    /// unaffected and there is no banking / data-loss surface. In-memory + per-device; never persisted,
-    /// never crosses `.noopbak`. The engine is a single long-lived instance (AppModel), so this survives the
+    /// unaffected and there is no banking / data-loss surface. Per-device; never crosses `.noopbak`.
+    /// The engine is a single long-lived instance (AppModel), so this survives the
     /// storm's back-to-back passes the drain is made of. See `AnalyzeRecentDayCache` (StrandAnalytics).
-    private var dayScanCache: [String: (key: String, scan: DayScan)] = [:]
+    ///
+    /// #1538: not in-memory only any more. When `dayScanStore` is set, each freshly scored night is also written
+    /// to disk as it completes and the first pass of a process seeds this dictionary from there, so a re-score
+    /// iOS killed part way resumes instead of starting from `reused=0`. The disk copy is still per-device and
+    /// never crosses `.noopbak`.
+    private var dayScanCache: [String: CachedDayScan] = [:]
+    /// Where scored nights persist across launches; nil (the default) keeps the cache in memory only, which is
+    /// what tests and previews want. `AppModel` sets the real one. Set before the first pass.
+    var dayScanStore: DayScanCacheStore?
+    /// Whether the first pass of this process has already tried to seed `dayScanCache` from `dayScanStore`.
+    /// Once per process, like `stepsMotionCacheLoaded`: after that the in-memory copy is at least as fresh.
+    private var dayScanCacheLoaded = false
     /// UserDefaults key holding the persisted `stepsMotionCache` payload. Versioned in the key as well as
     /// in the payload header so a format change cannot even be read, let alone half-parsed.
     private static let stepsMotionCacheDefaultsKey = "analyzeRecent.stepsMotionCache.v1"
@@ -85,7 +96,7 @@ final class IntelligenceEngine: ObservableObject {
     /// avoids. Not an assumption about what the store does with an identical value: it simply is not asked.
     private var stepsMotionCachePersisted = ""
     /// Per-day steps-calibration motion folds, `[day: (key, motion)]`, keyed by `StepsMotionCache.cacheKey`.
-    /// In-memory and per-process exactly like `dayScanCache`; see `StepsMotionCache` for why this one needs
+    /// Persisted separately via UserDefaults (`stepsMotionCacheDefaultsKey`); see `StepsMotionCache` for why this one needs
     /// no config signature. Pruned to the calibration window each pass so it cannot grow without bound.
     private var stepsMotionCache: [String: (key: String, motion: Double)] = [:]
     /// The scoring-config signature the `dayScanCache` entries were produced under (profile / baselines1 /
@@ -198,7 +209,7 @@ final class IntelligenceEngine: ObservableObject {
     /// returned a `DayResult` across the `Task.detached` boundary under this project's `minimal` strict-
     /// concurrency setting (SWIFT_STRICT_CONCURRENCY: minimal, Swift 5 mode) , this wraps the same value
     /// type the same way, so it crosses the boundary identically.
-    private struct DayScan {
+    struct DayScan: Codable {
         let result: AnalyticsEngine.DayResult
         let rhrLine: String?
         /// #1943 measure-only bin-population line (see `SleepStager.rhrBinGateLogLine`); nil on a clean
@@ -252,6 +263,12 @@ final class IntelligenceEngine: ObservableObject {
         /// written as "rhr_primary_session_valid_samples" / "rhr_primary_session_duration_s" in pass 2. nil
         /// in lockstep with `primarySessionRHR`.
         let primarySessionRHRCoverage: PrimarySessionRestingHR.Coverage?
+    }
+
+    /// One cached night: the scan and the per-day key it was scored under. What `DayScanCacheStore` persists.
+    struct CachedDayScan: Codable {
+        let key: String
+        let scan: DayScan
     }
 
     /// Exact pre-upgrade R-R-derived cells retained only while an unlabelled WHOOP 5 window is withheld.
@@ -1088,7 +1105,9 @@ final class IntelligenceEngine: ObservableObject {
         // The pass config signature — every input that feeds `analyzeDay` but is NOT in the per-day key, so
         // a change to any of them must invalidate every cached night. baselines1 is signed structurally
         // (any BaselineState field change ⇒ a different string); Doubles by raw bit-pattern (exact, locale-
-        // free). Only ever compared to itself in memory, so cross-platform string identity isn't required.
+        // free). Only ever compared to itself, in memory and (#1538) against the copy on disk written by an
+        // earlier launch of this same build, so it must not depend on process state; cross-platform string
+        // identity isn't required.
         //
         // These are NOT all "stable across an offload storm", as this comment claimed until #1538 went
         // looking. #1402 already had to fix `baselines1` for exactly that wrong assumption, and three more
@@ -1137,6 +1156,25 @@ final class IntelligenceEngine: ObservableObject {
         // otherwise stay silent on the very case it exists to explain.
         var dayCacheConfigDropped = false
         var dayCacheConfigMoved = ""
+        // #1538: seed from disk once per process, under the signature this pass would have used. Files scored
+        // under another build or another config are discarded by the store, so what comes back is exactly what
+        // the in-memory cache would have held had it survived. Nothing restored leaves the signature unset, so
+        // the first pass reports `configDropped` as it always did.
+        var dayCacheRestored = 0
+        let persistStore = dayScanStore
+        if !dayScanCacheLoaded {
+            dayScanCacheLoaded = true
+            if let store = persistStore {
+                let restored = await Task.detached(priority: .utility) {
+                    store.load(configSig: dayCacheConfigSig)
+                }.value
+                if !restored.isEmpty {
+                    dayScanCache = restored
+                    dayScanCacheConfigSig = dayCacheConfigSig
+                    dayCacheRestored = restored.count
+                }
+            }
+        }
         if dayCacheConfigSig != dayScanCacheConfigSig {
             dayCacheConfigMoved = Self.changedConfigField(previous: dayScanCacheConfigSig,
                                                           current: dayCacheConfigSig)
@@ -1147,7 +1185,7 @@ final class IntelligenceEngine: ObservableObject {
         let inDayScanCache = dayScanCache
 
         let (scanned, skippedDayLines, updatedDayScanCache):
-            ([DayScan], [String], [String: (key: String, scan: DayScan)]) = await Task.detached(priority: .utility) {
+            ([DayScan], [String], [String: CachedDayScan]) = await Task.detached(priority: .utility) {
             var out: [DayScan] = []
             // Days skipped below (too few HR samples) never get a DayScan, so this diagnostic can't ride
             // along on one; carried out alongside `out` and replayed through `diagnosticSink` on the main
@@ -1186,6 +1224,9 @@ final class IntelligenceEngine: ObservableObject {
             // Together with `dayCacheReused` this is the honest denominator for the reuse ratio — see the
             // diagnostic at the end of the loop.
             var dayCacheCacheable = 0
+            // #1538: nights scored this pass that were kept in memory but deliberately not written to disk
+            // because their day had no gravity rows (see the write below).
+            var dayCacheNotPersistedNoGravity = 0
             // #1538: backward sliding read buffers for the two heavy streams. Pass 1 walks backwards over
             // 54-hour windows on a 24-hour stride, so consecutive days overlap by 30 hours and every row
             // was being materialised ~2.25x per pass. These read the missing stride only; every case the
@@ -1242,7 +1283,7 @@ final class IntelligenceEngine: ObservableObject {
 
                 // ── #1005 BATTERY: per-day reuse (see `dayScanCache`) ───────────────────────────────
                 // Reuse this night's already-scored `DayScan` when its scored inputs are provably unchanged
-                // since we last scored it THIS session, skipping the 7 stream reads + `analyzeDay`. Gated to a
+                // since we last scored it in an earlier pass (possibly an earlier launch of this build), skipping the 7 stream reads + `analyzeDay`. Gated to a
                 // registered WHOOP owner (4.0 or 5/MG) via the UN-coalesced `forRegistryDevice` — which
                 // returns nil for a ring/import/unknown, so the cache never treats one as a WHOOP (a ring's
                 // `providedSleep` could change a day without an HR move; a WHOOP normally streams gravity, so
@@ -1866,8 +1907,19 @@ final class IntelligenceEngine: ObservableObject {
                 // cache-eligible this pass, i.e. a registered WHOOP owner with no trace active). Reused
                 // days `continue`d above and never reach here, so the cache only ever holds fresh scans.
                 if let key = dayCacheKey {
-                    dayScanCacheLocal[day] = (key: key, scan: scan)
+                    let entry = CachedDayScan(key: key, scan: scan)
+                    dayScanCacheLocal[day] = entry
                     dayCacheCacheable += 1
+                    // #1538: write the night through as it completes, so a pass killed part way keeps it. A day
+                    // with no gravity rows stays in memory only: it may have read stored sleep sessions
+                    // (`providedSleep` above) that neither key witnesses, so a later import could change its
+                    // score with the key unmoved. In one process that staleness lasts until exit; on disk it
+                    // would outlive it.
+                    if DayScanCacheStore.persistsDay(gravityRows: grav.count) {
+                        persistStore?.save(day: day, entry: entry, configSig: dayCacheConfigSig)
+                    } else {
+                        dayCacheNotPersistedNoGravity += 1
+                    }
                 }
                 out.append(scan)
             }
@@ -1876,6 +1928,7 @@ final class IntelligenceEngine: ObservableObject {
             let dayCacheWindow = Set((0..<maxDays).map {
                 AnalyticsEngine.dayString(nowLocalMidnight - $0 * 86_400, offsetSec: tzOffset) })
             dayScanCacheLocal = dayScanCacheLocal.filter { dayCacheWindow.contains($0.key) }
+            persistStore?.prune(keeping: dayCacheWindow)
             if let line = skippedSleepDaysLine(skippedSleepDays, minHrSamples: IntelligenceEngine.minHrSamples) {
                 skippedDayLines.append(line)
             }
@@ -1892,9 +1945,15 @@ final class IntelligenceEngine: ObservableObject {
                 let parts = dayCacheMissBy.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }
                 missBy = " missBy=" + parts.joined(separator: ",")
             }
+            // #1538: appended only when non-zero, so a pass with nothing to say reads exactly as before.
+            var persistNote = ""
+            if dayCacheRestored > 0 { persistNote += " restored=\(dayCacheRestored)" }
+            if dayCacheNotPersistedNoGravity > 0 {
+                persistNote += " notPersisted(noGravity):\(dayCacheNotPersistedNoGravity)"
+            }
             skippedDayLines.append("analyzeRecent dayCache reused=\(dayCacheReused)/"
                                    + "\(dayCacheReused + dayCacheCacheable) "
-                                   + "size=\(dayScanCacheLocal.count) days=\(maxDays)\(missBy)")
+                                   + "size=\(dayScanCacheLocal.count) days=\(maxDays)\(missBy)\(persistNote)")
             // #1538: where the pass actually goes. `prep` is the nine windowed store reads plus the
             // session matching between them; `score` is `analyzeDay`. The two do not sum to the pass
             // total — pass 2, the baseline folds and the reconciliation are outside this loop — so read

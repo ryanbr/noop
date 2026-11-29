@@ -266,8 +266,13 @@ extension WhoopStore {
     ///   Its letter is `b` (band), not `s`, which is reserved for the version prefix.
     /// - `respSample`, `spo2Sample`, `gravitySample`, `stepSample`, `skinTempSample`, `event`.
     ///
-    /// Returned as an opaque string: it is only ever compared to itself in memory, so no cross-platform or
-    /// cross-launch byte identity is required. The Kotlin twin is `WhoopDao.dayStreamFingerprint`.
+    /// Returned as an opaque string, only ever compared to itself: no cross-platform byte identity is required.
+    /// It IS now compared across launches (#1538): the app's on-disk day-scan cache stores it inside each
+    /// night's key, so a relaunched process compares a freshly built string to one an earlier launch of the
+    /// same build wrote. The string must therefore be a pure function of the store's contents, never of process
+    /// state (no hash seeds, no unordered iteration). A change to its shape needs no migration, because the
+    /// cache also keys on the executable's build UUID and a new shape ships in a new build. The Kotlin twin is
+    /// `WhoopDao.dayStreamFingerprint`.
     public func dayStreamFingerprint(deviceId: String, from: Int, to: Int) async throws -> String {
         try syncRead { db in
             // Every sub-select is COUNT/COALESCE(MAX(...), 0), so each column is non-null and the aggregate

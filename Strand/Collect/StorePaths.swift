@@ -50,17 +50,13 @@ enum StorePaths {
         return dbURL.path
     }
 
-    /// `<AppSupport>/OpenWhoop/strap-log/`, where the strap log keeps its runs (`StrapLogArchive`), beside the
-    /// store and inside the same macOS container. On iOS it takes the store's protection class, so lines logged
-    /// in the background while the phone is locked can be written; and it is left out of backups, being a
-    /// debugging aid for this device.
-    static func strapLogDirectory() throws -> URL {
+    private static func backupExcludedSubdirectory(_ name: String) throws -> URL {
         let fm = FileManager.default
         let appSupport = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true)
         var dir = macOSProductionContainerAppSupport(defaultingTo: appSupport)
             .appendingPathComponent("OpenWhoop", isDirectory: true)
-            .appendingPathComponent("strap-log", isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         #if os(iOS)
         try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
@@ -70,6 +66,22 @@ enum StorePaths {
         values.isExcludedFromBackup = true
         try? dir.setResourceValues(values)
         return dir
+    }
+
+    /// `<AppSupport>/OpenWhoop/strap-log/`, where the strap log keeps its runs (`StrapLogArchive`), beside the
+    /// store and inside the same macOS container. On iOS it takes the store's protection class, so lines logged
+    /// in the background while the phone is locked can be written; and it is left out of backups, being a
+    /// debugging aid for this device.
+    static func strapLogDirectory() throws -> URL {
+        try backupExcludedSubdirectory("strap-log")
+    }
+
+    /// `<AppSupport>/OpenWhoop/dayscan/`, where `DayScanCacheStore` keeps one scored night per file. Beside the
+    /// store and inside the same macOS container. On iOS it takes the store's protection class, so a re-score
+    /// running in the background while the phone is locked can write; and it is left out of backups, being a
+    /// cache that is rebuilt from the store.
+    static func dayScanDirectory() throws -> URL {
+        try backupExcludedSubdirectory("dayscan")
     }
 
     /// On signed/production macOS builds the app runs sandboxed, so the real

@@ -257,6 +257,10 @@ final class AppModel: ObservableObject {
         self.repo = Repository(deviceId: deviceId)
         self.coach = AICoachEngine(repo: repo)
         self.intelligence = IntelligenceEngine(repo: repo, profile: profile, deviceId: deviceId)
+        // Scored nights survive a relaunch, so a re-score iOS killed part way resumes instead of starting cold.
+        self.intelligence.dayScanStore = (try? StorePaths.dayScanDirectory()).map {
+            DayScanCacheStore(directory: $0, executableID: DayScanCacheStore.currentExecutableID())
+        }
         // Route the engine's per-day scoring diagnostic into the SAME shareable strap log every other
         // subsystem writes to (PII-scrubbed by `live.append(log:)`), so a bug report ships proof of what
         // was computed per day. `live` is captured strongly (created just above) , the engine outlives the

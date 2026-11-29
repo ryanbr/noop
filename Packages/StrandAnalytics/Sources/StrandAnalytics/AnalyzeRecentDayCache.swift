@@ -13,9 +13,11 @@ import Foundation
 /// `analyzeDay`. A miss is byte-for-byte the current full path; the cache never touches banking (every day
 /// still flows into pass 2), so there is no data-loss surface.
 ///
-/// The cache is in-memory and per-device — it never persists and never crosses the `.noopbak` boundary — so
-/// it only has to invalidate correctly on one platform; the Kotlin twin (`AnalyzeRecentDayCache`) mirrors
-/// the shape but the two key strings are NOT required to match byte-for-byte across platforms.
+/// The cache is per-device and never crosses the `.noopbak` boundary, so it only has to invalidate correctly
+/// on one platform; the Kotlin twin (`AnalyzeRecentDayCache`) mirrors the shape but the two key strings are
+/// NOT required to match byte-for-byte across platforms. On iOS and macOS it also persists across launches
+/// of the same build (#1538, `DayScanCacheStore`), which is why this key must stay a pure function of the
+/// store contents and the pass inputs. Kotlin keeps its cache in memory.
 public enum AnalyzeRecentDayCache {
 
     /// WHICH part of a day's cache key moved, for the miss reason on the reuse line (#2073).
