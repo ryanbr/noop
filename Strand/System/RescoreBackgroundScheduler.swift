@@ -74,10 +74,12 @@ enum RescoreBackgroundScheduler {
     /// `live.backfilling` is a per-chunk signal, not a per-drain one: `exitBackfilling` clears it at every
     /// HISTORY_END and `beginBackfill` sets it again after the auto-continue re-kick, with a BLE round trip
     /// between, up to ~24 chunks in one connection. Read raw, each gap would let a cold pass start beside
-    /// the drain and would end a hold on a drain that is still going. Held above the gap, below any wait
-    /// that matters: the UI's own debounce for the same signal is 3 s (`DebouncedSyncSignal`), this is
-    /// longer because a wrong "the drain ended" costs a pass, not a flicker.
-    static var offloadGraceSeconds: Double = 8
+    /// the drain and would end a hold on a drain that is still going. The gap measured between two sessions
+    /// of one drain reached 13 s, so the window sits well above that; `noteDrainEnded` clears it at a real
+    /// end, so the longer window never delays work once the drain is over. The UI's own debounce for the
+    /// same signal is 3 s (`DebouncedSyncSignal`); this is longer because a wrong "the drain ended" costs a
+    /// pass, not a flicker.
+    static var offloadGraceSeconds: Double = 30
 
     /// Uptime (ns) the drain signal was last seen up, or last pushed down by `noteOffloadSignalFell`.
     /// Test-visible so a test can reset it.

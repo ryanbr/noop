@@ -462,7 +462,7 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         let t0: UInt64 = 1_000_000_000_000
         XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0))
         raw = false
-        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 2_000_000_000), "inside the grace")
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 13_000_000_000), "a 13 s gap between sessions is inside the grace")
         let grace = UInt64(RescoreBackgroundScheduler.offloadGraceSeconds * 1_000_000_000)
         XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + grace + 1_000_000_000), "past the grace")
     }
@@ -484,7 +484,7 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 60_000_000_000))
     }
 
-    /// A drain-ended event ends the grace: with the raw signal down, the 8 s after the fall no longer reads
+    /// A drain-ended event ends the grace: with the raw signal down, the grace window after the fall no longer reads
     /// as a drain, so the refresh that follows is not deferred (and no forced debt is recorded).
     func testDrainEndedEndsTheGraceInsideTheWindow() async {
         isolateDrainSignal()
