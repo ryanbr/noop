@@ -60,7 +60,7 @@ extension WhoopStore {
     /// scorable (#172). The PPG `bpm` is REAL, so it is ROUND-ed to the `HRSample.bpm` Int domain.
     public func hrSamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [HRSample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, bpm FROM (
                     SELECT ts, bpm FROM hrSample
                     WHERE deviceId = ? AND ts >= ? AND ts <= ?
@@ -75,7 +75,11 @@ extension WhoopStore {
                 """, arguments: [deviceId, from, to,
                                  deviceId, from, to,
                                  limit])
-                .map { HRSample(ts: $0["ts"], bpm: $0["bpm"]) }
+            // Columns by position, in SELECT order: a per-night read decodes tens of thousands of rows,
+            // and a name subscript looks each column up by string on every row.
+            var out: [HRSample] = []
+            while let row = try cursor.next() { out.append(HRSample(ts: row[0], bpm: row[1])) }
+            return out
         }
     }
 
@@ -566,18 +570,20 @@ extension WhoopStore {
                     ORDER BY ts ASC, ord ASC, rrMs ASC, seq ASC LIMIT :lim
                     """
             }
-            let rows = try Row.fetchAll(db, sql: sql,
-                                        arguments: ["d": deviceId, "f": from, "t": to,
-                                                    "rrx": RRSourceChannel.spo2Ibi.rawValue,
-                                                    "whoop4Historical": RRSourceChannel.whoop4Historical.rawValue,
-                                                    "whoop4Realtime": RRSourceChannel.whoop4Realtime.rawValue,
-                                                    "whoop4Standard": RRSourceChannel.whoop4Standard.rawValue,
-                                                    "lim": limit])
-                .map { row in
-                    RRInterval(ts: row["ts"], rrMs: row["rrMs"],
-                               srcChannel: (row["srcChannel"] as Int?).flatMap(RRSourceChannel.init(rawValue:)),
-                               ord: row["ord"] as Int?, seq: row["seq"])
-                }
+            let cursor = try Row.fetchCursor(db, sql: sql,
+                                             arguments: ["d": deviceId, "f": from, "t": to,
+                                                         "rrx": RRSourceChannel.spo2Ibi.rawValue,
+                                                         "whoop4Historical": RRSourceChannel.whoop4Historical.rawValue,
+                                                         "whoop4Realtime": RRSourceChannel.whoop4Realtime.rawValue,
+                                                         "whoop4Standard": RRSourceChannel.whoop4Standard.rawValue,
+                                                         "lim": limit])
+            // Every branch selects `ts, rrMs, srcChannel, ord, seq` in that order.
+            var rows: [RRInterval] = []
+            while let row = try cursor.next() {
+                rows.append(RRInterval(ts: row[0], rrMs: row[1],
+                                       srcChannel: (row[2] as Int?).flatMap(RRSourceChannel.init(rawValue:)),
+                                       ord: row[3] as Int?, seq: row[4]))
+            }
             // A ring record served twice is stored twice: each connection anchors on its own SyncTime,
             // so the second copy lands a second or two off the first and misses the row key instead of
             // colliding with it (#2456). Collapsed HERE rather than at one scorer, so every SCORING
@@ -675,40 +681,49 @@ extension WhoopStore {
 
     public func spo2Samples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [SpO2Sample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, red, ir FROM spo2Sample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
-                .map { SpO2Sample(ts: $0["ts"], red: $0["red"], ir: $0["ir"]) }
+            var out: [SpO2Sample] = []
+            while let row = try cursor.next() { out.append(SpO2Sample(ts: row[0], red: row[1], ir: row[2])) }
+            return out
         }
     }
 
     public func skinTempSamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [SkinTempSample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, raw, aux1Raw, aux2Raw FROM skinTempSample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
+            var out: [SkinTempSample] = []
+            while let row = try cursor.next() {
                 // aux1Raw/aux2Raw (v31) read back nil for any pre-v31 row and for any WHOOP 4.0 record,
                 // whose layout has no such channels. No caller reads them; they are hydrated so the
                 // carrier is a faithful view of the row rather than a lossy one.
-                .map { SkinTempSample(ts: $0["ts"], raw: $0["raw"],
-                                      aux1Raw: $0["aux1Raw"], aux2Raw: $0["aux2Raw"]) }
+                out.append(SkinTempSample(ts: row[0], raw: row[1], aux1Raw: row[2], aux2Raw: row[3]))
+            }
+            return out
         }
     }
 
     public func stepSamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [StepSample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, counter, activityClass FROM stepSample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
+            var out: [StepSample] = []
+            while let row = try cursor.next() {
                 // activityClass (#316, v19) reads back nil for any pre-v19 row (the column defaulted null) and
                 // for any record whose @63 byte was 0xFF/invalid/absent, an absent class stays absent.
-                .map { StepSample(ts: $0["ts"], counter: $0["counter"], activityClass: $0["activityClass"]) }
+                out.append(StepSample(ts: row[0], counter: row[1], activityClass: row[2]))
+            }
+            return out
         }
     }
 
@@ -783,12 +798,14 @@ extension WhoopStore {
 
     public func respSamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [RespSample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, raw FROM respSample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
-                .map { RespSample(ts: $0["ts"], raw: $0["raw"]) }
+            var out: [RespSample] = []
+            while let row = try cursor.next() { out.append(RespSample(ts: row[0], raw: row[1])) }
+            return out
         }
     }
 
@@ -867,15 +884,18 @@ extension WhoopStore {
 
     public func gravitySamples(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [GravitySample] {
         try syncRead { db in
-            try Row.fetchAll(db, sql: """
+            let cursor = try Row.fetchCursor(db, sql: """
                 SELECT ts, x, y, z, dynAccel FROM gravitySample
                 WHERE deviceId = ? AND ts >= ? AND ts <= ?
                 ORDER BY ts ASC LIMIT ?
                 """, arguments: [deviceId, from, to, limit])
+            var out: [GravitySample] = []
+            while let row = try cursor.next() {
                 // dynAccel (v31) reads back nil for any pre-v31 row and for any WHOOP 4.0 record. The
-                // sleep stager reads x/y/z only — this column is carried, never scored.
-                .map { GravitySample(ts: $0["ts"], x: $0["x"], y: $0["y"], z: $0["z"],
-                                     dynAccel: $0["dynAccel"]) }
+                // sleep stager reads x/y/z only: this column is carried, never scored.
+                out.append(GravitySample(ts: row[0], x: row[1], y: row[2], z: row[3], dynAccel: row[4]))
+            }
+            return out
         }
     }
 
