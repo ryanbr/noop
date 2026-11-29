@@ -436,6 +436,14 @@
       "identity_sha256": "6aa52285ae46cf0ae75a690feee01765f9401825b6c9845c146163fdf5b2bb3e",
       "platform": "swift",
       "rationale": "A LOCAL binding inside the private v16 ECG decoder (#2847), not a static constant. The ledger's Swift rule treats any four-space `let` in a file-scope function as a candidate `static let`, which is how it finds file-scope constants without parsing, so a local in a top-level `private func` lands in the inventory. The Kotlin twin's equivalent is a local `val` in its own decodeWhoop5HistoricalV16, which the Kotlin rule never inventories because it matches `const val` only, and a Set-valued or object-valued local cannot be `const` in Kotlin at all. There is nothing to pair and nothing to change in either decoder."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-constant",
+      "identity": "swift\u0000Packages/WhoopStore/Sources/WhoopStore/Reads.swift::ownerTaggedRRSubselect",
+      "identity_sha256": "9eba662560f54aa6ae3974d2526b8b6627d7e1219b1dcc46ab77d408c568b8a7",
+      "platform": "swift",
+      "rationale": "Shared between dayStreamFingerprint and the test that pins its query plan. The Kotlin twin in WhoopDao.kt is a Room @Query literal, not a const val, so there is no constant to pair; the value is unchanged. The `+deviceId` seek is a query-plan choice with no stored-value effect."
     }
   ]
 }
