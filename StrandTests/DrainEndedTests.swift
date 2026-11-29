@@ -212,4 +212,36 @@ final class DrainEndedTests: XCTestCase {
         XCTAssertEqual(live.drainEndedCount, 1)
         XCTAssertTrue(live.log.contains { $0.contains("Backfill: drain ended (auto-continue cap)") })
     }
+
+    // MARK: Call sites in BLEManager (source guards)
+
+    /// `BLEManager` is not drivable without a radio, so these read its source, in the style of
+    /// `StrapConsoleMirrorTests`: a drain end that is never published compiles, passes every test above, and
+    /// leaves a drained backlog unscored until the next foreground.
+    private func bleManagerSource() throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("Strand/BLE/BLEManager.swift"), encoding: .utf8)
+    }
+
+    func testEveryDrainEndSiteInBLEManagerPublishes() throws {
+        let src = try bleManagerSource()
+        for site in ["publishDrainEnded(reason: \"disconnected\")",
+                     "publishDrainEnded(reason: \"aborted\")",
+                     "publishDrainEnded(reason: \"re-kick did not start\")",
+                     "publishDrainEnded(reason: count >= BackfillContinuation.defaultMaxAutoContinues"] {
+            XCTAssertEqual(src.components(separatedBy: site).count - 1, 1,
+                           "expected exactly one drain-end publish at: \(site)")
+        }
+        let calls = src.components(separatedBy: "publishDrainEnded(reason:").count - 1
+        XCTAssertEqual(calls, 5, "four sites plus the declaration; a new end site must be added to this guard")
+    }
+
+    /// The disconnect publish has to follow the reset of `backfilling`, or the gate is consulted while the
+    /// manager still reads as draining.
+    func testDisconnectPublishesAfterResettingBackfilling() throws {
+        let src = try bleManagerSource()
+        let site = try XCTUnwrap(src.range(of: "publishDrainEnded(reason: \"disconnected\")"))
+        let before = String(src[..<site.lowerBound].suffix(900))
+        XCTAssertTrue(before.contains("state.backfilling = false"))
+    }
 }
