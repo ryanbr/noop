@@ -961,6 +961,10 @@ public final class BLEManager: NSObject, ObservableObject {
     // MARK: CoreBluetooth
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
+    /// The radio state as CoreBluetooth last reported it, `.unknown` until the central exists or has called
+    /// back. Read-only: the stale-sync notice needs it from a background wake, where it asks nothing of the
+    /// strap and changes no connection behaviour.
+    var radioState: CBManagerState { central?.state ?? .unknown }
     /// Multi-WHOOP: when non-nil, the scan/discover path connects ONLY to the peripheral whose
     /// `identifier == preferredPeripheralUUID` and ignores every other discovered WHOOP. When nil
     /// (the only state a single-WHOOP user is ever in) the discover path is byte-for-byte unchanged —

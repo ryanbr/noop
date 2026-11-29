@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import CoreBluetooth
 import StrandAnalytics
 
 /// Surfaces the strap battery state as a user notification — a LOW warning when the cell falls to
@@ -20,6 +21,75 @@ enum BatteryNotifier {
     /// reading rather than a flag so one stale value cannot re-notify on every wake, while a NEWER low
     /// reading still counts as a new fact. Absent means never.
     private static let staleAlertedTsKey = "behavior.batteryStaleAlertedTs"
+
+    /// The banked row `onStrapNotSeen` last raised the sync-stalled notice for, as epoch SECONDS. Keyed on
+    /// the row for the same reason as `staleAlertedTsKey`: one gap notifies once, a newer row that then goes
+    /// quiet is a new gap. Absent means never.
+    private static let syncStalledNotifiedRowKey = "behavior.syncStalledNotifiedRow"
+
+    /// How long the newest banked row may age before the strap counts as not syncing.
+    static let staleSyncThresholdSeconds: TimeInterval = 6 * 3600
+
+    /// What `onStrapNotSeen` has to say, if anything. At most one: a low strap that has gone quiet is one
+    /// fact and already has its own words, so the stall notice never stacks on it.
+    enum Notice: Equatable {
+        case lowBattery
+        case syncStalled(since: Date)
+    }
+
+    /// Pick the single notice for a strap NOOP has not heard from, as a pure function of what is banked.
+    ///
+    /// Low battery is today's `StaleBatteryAlertPolicy` verbatim and wins whenever it applies, including
+    /// when it already fired for this reading (then nothing is said: the gap is already explained). Bluetooth
+    /// being known off silences only the stall notice, because a flat strap is worth hearing about either way
+    /// but a radio the user switched off is not a sync fault. The stall notice states only when the last row
+    /// was banked, never why nothing newer arrived.
+    ///
+    /// `lastBatteryTsSec`, `lastCharging` and `alreadyWarnedLowForTsSec` carry the inputs the low-battery
+    /// policy needs; they default to "no battery reading".
+    static func strapNotSeenNotice(lastSocPct: Int?,
+                                   lastBankedRow: Date?,
+                                   now: Date,
+                                   bluetoothKnownOff: Bool,
+                                   alreadyNotifiedFor: Date?,
+                                   lastBatteryTsSec: Int? = nil,
+                                   lastCharging: Bool? = nil,
+                                   alreadyWarnedLowForTsSec: Int? = nil) -> Notice? {
+        let nowSec = Int(now.timeIntervalSince1970)
+        // Evaluated without the "already warned" memory so that memory can mean "silence" rather than
+        // "fall through to the stall notice".
+        let lowApplies = StaleBatteryAlertPolicy.evaluate(
+            lastSocPct: lastSocPct, lastTsSec: lastBatteryTsSec, lastCharging: lastCharging,
+            nowSec: nowSec, connected: false, alertedForTs: nil).fire
+        if lowApplies {
+            return alreadyWarnedLowForTsSec == lastBatteryTsSec ? nil : .lowBattery
+        }
+        guard let lastBankedRow, !bluetoothKnownOff else { return nil }
+        guard now.timeIntervalSince(lastBankedRow) >= staleSyncThresholdSeconds else { return nil }
+        if alreadyNotifiedFor == lastBankedRow { return nil }
+        return .syncStalled(since: lastBankedRow)
+    }
+
+    /// Whether the radio state means the user (or the device) has Bluetooth unavailable on purpose. A cold
+    /// background wake reports `.unknown` until the first callback, `.resetting` is transient, and
+    /// `.unauthorized` can be a cold-start settling artefact (#391), so none of those count.
+    static func isBluetoothKnownOff(_ state: CBManagerState) -> Bool {
+        state == .poweredOff || state == .unsupported
+    }
+
+    /// "3:42 PM" for a row from today, "Nov 27 at 3:42 PM" for an earlier day, in the reader's locale.
+    static func syncStalledSinceLabel(_ since: Date,
+                                      now: Date,
+                                      calendar: Calendar = .current,
+                                      locale: Locale = AppClock.formattingLocale) -> String {
+        let sameDay = calendar.isDate(since, inSameDayAs: now)
+        let style = Date.FormatStyle(date: sameDay ? .omitted : .abbreviated,
+                                     time: .shortened,
+                                     locale: locale,
+                                     calendar: calendar,
+                                     timeZone: calendar.timeZone)
+        return since.formatted(style)
+    }
 
     /// Whether a strap NOBODY has heard from is worth warning about (#2556).
     ///
@@ -208,24 +278,44 @@ enum BatteryNotifier {
                                lastCharging: Bool?,
                                nowSec: Int,
                                connected: Bool,
-                               enabled: Bool) {
-        guard enabled else { return }
+                               enabled: Bool,
+                               lastBankedRow: Date? = nil,
+                               bluetoothKnownOff: Bool = false) {
+        // Silent while connected, as the low-battery policy always was: the live crossings own that case.
+        // The sync-stalled notice rides the same switch because it is the same notification path and the
+        // authorization prompt is only ever requested when this setting is on.
+        guard enabled, !connected else { return }
         let d = UserDefaults.standard
-        let decision = StaleBatteryAlertPolicy.evaluate(
+        let now = Date(timeIntervalSince1970: TimeInterval(nowSec))
+        let notice = strapNotSeenNotice(
             lastSocPct: lastSocPct,
-            lastTsSec: lastTsSec,
+            lastBankedRow: lastBankedRow,
+            now: now,
+            bluetoothKnownOff: bluetoothKnownOff,
+            alreadyNotifiedFor: (d.object(forKey: syncStalledNotifiedRowKey) as? Int)
+                .map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            lastBatteryTsSec: lastTsSec,
             lastCharging: lastCharging,
-            nowSec: nowSec,
-            connected: connected,
-            alertedForTs: d.object(forKey: staleAlertedTsKey) as? Int)
-        guard decision.fire, let lastSocPct, let lastTsSec else { return }
-        let age = StaleBatteryAlertPolicy.ageLabel(decision.ageSeconds)
-        post(identifier: "battery-stale",
-             title: String(localized: "WHOOP last seen low"),
-             body: String(localized: "\(lastSocPct)% when NOOP last heard from it, \(age) ago. Charge it before tonight."),
-             interruptionLevel: .timeSensitive)
-        // Persisted AFTER posting, keyed on the reading, so a failed post retries on the next wake.
-        d.set(lastTsSec, forKey: staleAlertedTsKey)
+            alreadyWarnedLowForTsSec: d.object(forKey: staleAlertedTsKey) as? Int)
+        switch notice {
+        case .none:
+            return
+        case .lowBattery:
+            guard let lastSocPct, let lastTsSec else { return }
+            let age = StaleBatteryAlertPolicy.ageLabel(nowSec - lastTsSec)
+            post(identifier: "battery-stale",
+                 title: String(localized: "WHOOP last seen low"),
+                 body: String(localized: "\(lastSocPct)% when NOOP last heard from it, \(age) ago. Charge it before tonight."),
+                 interruptionLevel: .timeSensitive)
+            // Persisted AFTER posting, keyed on the reading, so a failed post retries on the next wake.
+            d.set(lastTsSec, forKey: staleAlertedTsKey)
+        case .syncStalled(let since):
+            let when = syncStalledSinceLabel(since, now: now)
+            post(identifier: "sync-stalled",
+                 title: String(localized: "No new strap data"),
+                 body: String(localized: "NOOP's newest data from your strap is from \(when). Open NOOP to catch up."))
+            d.set(Int(since.timeIntervalSince1970), forKey: syncStalledNotifiedRowKey)
+        }
     }
 
     static func onCriticalBattery(pct: Int, charging: Bool?, enabled: Bool) {

@@ -1210,6 +1210,15 @@ final class Repository: ObservableObject {
         return try? await store.latestBattery(deviceId: deviceId)
     }
 
+    /// The newest banked row of the ACTIVE strap, for the sync-stalled notice.
+    ///
+    /// Heart rate is the stream every drain banks, so its newest timestamp is the "NOOP last heard from the
+    /// strap" fact. Active device only, for the same #1706 reason as `latestBattery`.
+    func latestBankedRowTs() async -> Int? {
+        guard let store = await ensureStore() else { return nil }
+        return (try? await store.latestHRSampleTs(deviceId: deviceId)) ?? nil
+    }
+
     /// The HR fingerprint over the UNION `hrSamples(from:to:limit:)` reads, as one opaque string.
     ///
     /// A fingerprint narrower than the read it guards is worse than none: it would let a caller reuse a
