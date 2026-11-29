@@ -146,7 +146,7 @@ struct StrandiOSApp: App {
         // the long, deferrable kind rather than the metered refresh kind the two schedulers above use.
         // Registered before launch finishes and permitted in project.yml, or iOS never delivers it.
         RescoreBackgroundScheduler.register(perform: { [weak model] in
-            await model?.runDeferredRescoreIfOwed()
+            await model?.runDeferredRescoreIfOwed(gated: false)
         }, onExpire: { [weak model] in
             model?.live.append(log: "re-score: background processing time expired before the pass finished (#1538)")
         })
@@ -380,7 +380,7 @@ struct StrandiOSApp: App {
                 // and the watch showing stale numbers for the entire re-score every time the app is
                 // opened, which is a worse regression than the bug being fixed. `analyzeRecent`
                 // serialises itself, so overlapping with the sync this foreground also kicks off is safe.
-                Task { await model.runDeferredRescoreIfOwed() }
+                Task { await model.runDeferredRescoreIfOwed(gated: false) }
                 Task {
                     health.refreshAuthIfPreviouslyGranted()
                     HealthWritebackBackgroundScheduler.updateSchedule(

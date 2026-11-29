@@ -438,7 +438,7 @@ final class AppModel: ObservableObject {
                     endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
                     owedToken: { RescoreBackgroundScheduler.currentOwedToken },
                     refresh: { await self.refreshAfterCompletedBackfill() },
-                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed(gated: true) })
+                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed(gated: $0) })
             }))
 
         moments = (UserDefaults.standard.array(forKey: "moments") as? [Double] ?? [])
@@ -725,13 +725,14 @@ final class AppModel: ObservableObject {
     /// bluetooth-central background wake is worth, and from foreground entry, whichever comes first. A
     /// no-op unless something is actually owed, so both callers are safe to invoke unconditionally.
     ///
-    /// Forced rather than `skipIfUnchanged`: an interrupted pass never advanced the watermark — by design,
+    /// An unproven debt is forced rather than `skipIfUnchanged` (a debt left by a completed pass is gated
+    /// either way, #2238): an interrupted pass never advanced the watermark — by design,
     /// so that it cannot mark unscored data as scored — so gating on the fingerprint here would be asking
     /// a question whose answer is already known to be "yes, there is work".
     ///
     /// `gated` is the drain-end caller only: it asks the #1146 fingerprint instead of forcing, because a
     /// drain that banked nothing new must not start a 21-day background pass.
-    func runDeferredRescoreIfOwed(gated: Bool = false) async {
+    func runDeferredRescoreIfOwed(gated: Bool) async {
         await intelligence.runSleepWearRescoreIfNeeded()
         let ran = await DrainRefreshWiring.settleOwedRescore(
             gated: gated, computing: intelligence.computing,

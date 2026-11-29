@@ -62,7 +62,7 @@ final class DrainEndedTests: XCTestCase {
             endGrace: { order.append("endGrace") },
             owedToken: { nil },
             refresh: { order.append("refresh") },
-            settleDeferredRescore: { order.append("settle") })
+            settleDeferredRescore: { _ in order.append("settle") })
         XCTAssertEqual(order, ["endGrace", "refresh", "settle"])
     }
 
@@ -109,7 +109,7 @@ final class DrainEndedTests: XCTestCase {
             refresh: {
                 await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { analyzed += 1 }
             },
-            settleDeferredRescore: { settled += 1 })
+            settleDeferredRescore: { _ in settled += 1 })
         XCTAssertEqual(analyzed, 0)
         XCTAssertEqual(settled, 0)
         XCTAssertTrue(RescoreBackgroundScheduler.isRescoreOwed, "the deferral keeps its debt for a later settle")
@@ -129,13 +129,14 @@ final class DrainEndedTests: XCTestCase {
             endGrace: {},
             owedToken: { RescoreBackgroundScheduler.currentOwedToken },
             refresh: {},
-            settleDeferredRescore: {
+            settleDeferredRescore: { gated in
                 await DrainRefreshWiring.settleOwedRescore(
-                    gated: true, computing: false, log: { logs.append($0) },
+                    gated: gated, computing: false, log: { logs.append($0) },
                     analyze: { analyzeCalls.append(($0, $1)) })
             })
         XCTAssertEqual(analyzeCalls.count, 1)
         XCTAssertTrue(analyzeCalls.allSatisfy { $0.skip }, "no forced pass from a drain end")
+        XCTAssertEqual(analyzeCalls.map(\.label), ["drain-end-gated"])
         XCTAssertFalse(logs.joined().contains("could not finish"), "the log must not claim an interruption")
     }
 
@@ -156,7 +157,7 @@ final class DrainEndedTests: XCTestCase {
             endGrace: {},
             owedToken: { RescoreBackgroundScheduler.currentOwedToken },
             refresh: {},
-            settleDeferredRescore: { settled += 1 })
+            settleDeferredRescore: { _ in settled += 1 })
         XCTAssertEqual(settled, 1)
     }
 

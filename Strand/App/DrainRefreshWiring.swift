@@ -49,22 +49,25 @@ enum DrainRefreshWiring {
     /// deferred (spacing or cooldown) it minted a fresh owed token, and settling that one would bypass the
     /// very check that just said "not yet", forcing a full pass on every drain. `owedToken` reads the current
     /// token; a changed one means the refresh minted it. `AppModel` passes its real work; a test passes spies.
+    /// The settle is always asked for in gated mode (`true`): the choice lives here, not at the call site,
+    /// so a test of this function fails if a drain end ever forces a pass again.
     static func handleDrainEnded(endGrace: () -> Void,
                                  owedToken: () -> String?,
                                  refresh: () async -> Void,
-                                 settleDeferredRescore: () async -> Void) async {
+                                 settleDeferredRescore: (_ gated: Bool) async -> Void) async {
         endGrace()
         let before = owedToken()
         await refresh()
         let after = owedToken()
         guard after == before else { return }
-        await settleDeferredRescore()
+        await settleDeferredRescore(true)
     }
 
     /// Settles an owed re-score. `gated` is the drain-end path: it asks the #1146 fingerprint whether any
     /// input moved, so a drain that banked nothing new does not force a 21-day pass in the background.
-    /// The foreground and BGTask callers pass `false` and force, because they are the moment to finish a
-    /// pass an earlier attempt may have left unfinished.
+    /// The foreground and BGTask callers pass `false` and force an unproven debt, because they are the moment
+    /// to finish a pass an earlier attempt may have left unfinished. A debt left by a completed pass is gated
+    /// on the fingerprint either way (#2238).
     ///
     /// `analyze` receives `(skipIfUnchanged, triggerLabel)`. A test passes a spy; `AppModel` passes the engine.
     /// Returns whether a pass was started, so the caller can skip its post-pass publishing when nothing ran.
@@ -80,7 +83,7 @@ enum DrainRefreshWiring {
         // newer token did advance the watermark, so the fingerprint answers the question.
         let fromCompletedPass = RescoreBackgroundScheduler.isOwedAfterCompletedPass
         let skipIfUnchanged = gated || fromCompletedPass
-        let label = skipIfUnchanged ? "resume-gated" : "resume-forced"
+        let label = gated ? "drain-end-gated" : (fromCompletedPass ? "resume-gated" : "resume-forced")
         log("re-score: settling an owed re-score (#1538)"
             + (gated ? ", gated on the fingerprint at the drain end (#1146)" : "")
             + (fromCompletedPass ? ", debt is from a completed pass (#2238)" : ""))
