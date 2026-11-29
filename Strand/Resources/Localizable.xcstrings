@@ -17313,6 +17313,122 @@
         }
       }
     },
+    "Sync stalled": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisierung hängt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronización detenida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronisation bloquée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizzazione ferma"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizacja zatrzymana"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronização parada"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация остановилась"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步已停滞"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步已停滯"
+          }
+        }
+      }
+    },
+    "NOOP hasn't synced with your strap since %@. Open NOOP to catch up.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP hat sich seit %@ nicht mit deinem Strap synchronisiert. Öffne NOOP, um aufzuholen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP no se sincroniza con tu pulsera desde %@. Abre NOOP para ponerte al día."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP ne s'est pas synchronisé avec votre bracelet depuis %@. Ouvrez NOOP pour rattraper le retard."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP non si sincronizza con la fascia da %@. Apri NOOP per recuperare."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP nie synchronizował się z opaską od %@. Otwórz NOOP, aby nadrobić."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O NOOP não sincroniza com a sua pulseira desde %@. Abra o NOOP para atualizar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP не синхронизировался с вашим браслетом с %@. Откройте NOOP, чтобы наверстать."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP 自 %@ 起未与你的手环同步。打开 NOOP 以补上数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOOP 自 %@ 起未與你的手環同步。開啟 NOOP 以補上資料。"
+          }
+        }
+      }
+    },
     "%lld%% when NOOP last heard from it, %@ ago. Charge it before tonight.": {
       "localizations": {
         "de": {

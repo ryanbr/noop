@@ -1678,19 +1678,29 @@ final class AppModel: ObservableObject {
     /// drains out of range is never judged by them. This reads the last BANKED reading instead, so it works
     /// precisely when the link does not.
     ///
-    /// `connected: false` is passed deliberately and is sound rather than a shortcut: a connected strap
-    /// banks a reading about every minute, so its last banked value can never be old enough to clear the
-    /// staleness window. The window is its own connectivity test. Kotlin twin: `StaleBatteryWorker`.
+    /// The real link state is passed in so nothing is posted while a strap is connected. That matters for
+    /// the no-new-data notice: a backlog drain banks rows oldest-first, so the newest banked row stays old
+    /// until the drain reaches the present, and a wake mid-drain would otherwise report a stall while NOOP
+    /// is catching up. (For the low-battery notice it is redundant, since a connected strap banks a battery
+    /// row about every minute.) Kotlin twin of the low-battery half: `StaleBatteryWorker`.
+    ///
+    /// The same wake also owns the sync-stalled notice: a strap that is healthy but whose banked rows are
+    /// 6 h old produces no low reading to warn about, so the newest banked row is read too and the pure
+    /// `BatteryNotifier.strapNotSeenNotice` picks the one notice, if any.
     @MainActor
     func checkStrapNotSeen() async {
-        guard let last = await repo.latestBattery() else { return }
+        let battery = await repo.latestBattery()
+        let lastBankedTs = await repo.latestBankedRowTs()
+        guard battery != nil || lastBankedTs != nil else { return }
         BatteryNotifier.onStrapNotSeen(
-            lastSocPct: last.soc.map { Int($0.rounded()) },
-            lastTsSec: last.ts,
-            lastCharging: last.charging,
+            lastSocPct: battery?.soc.map { Int($0.rounded()) },
+            lastTsSec: battery?.ts,
+            lastCharging: battery?.charging,
             nowSec: Int(Date().timeIntervalSince1970),
-            connected: false,
-            enabled: behavior.batteryAlerts)
+            connected: live.connected,
+            enabled: behavior.batteryAlerts,
+            lastBankedRow: lastBankedTs.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            bluetoothKnownOff: BatteryNotifier.isBluetoothKnownOff(ble.radioState))
     }
 
     func applySmartAlarm() {
