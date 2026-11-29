@@ -34,14 +34,21 @@ enum DrainRefreshWiring {
     /// What a drain end does, in order: end the scheduler's grace window, refresh the dashboard, then settle
     /// the re-score the drain deferred while it ran. The grace goes first because the refresh runs its own
     /// gated re-score through `RescoreBackgroundScheduler.run`: left up, it would still read "an offload is
-    /// in progress" for the 8 s after `backfilling` fell, defer, and hand the settle step a debt that forces
-    /// a full pass past the spacing and cooldown checks. `AppModel` passes its real work; a test passes
-    /// spies and asserts the order.
+    /// in progress" for the grace window after `backfilling` fell and defer.
+    ///
+    /// The settle runs only for a debt that existed BEFORE the refresh. If the refresh's own gated re-score
+    /// deferred (spacing or cooldown) it minted a fresh owed token, and settling that one would bypass the
+    /// very check that just said "not yet", forcing a full pass on every drain. `owedToken` reads the current
+    /// token; a changed one means the refresh minted it. `AppModel` passes its real work; a test passes spies.
     static func handleDrainEnded(endGrace: () -> Void,
+                                 owedToken: () -> String?,
                                  refresh: () async -> Void,
                                  settleDeferredRescore: () async -> Void) async {
         endGrace()
+        let before = owedToken()
         await refresh()
+        let after = owedToken()
+        guard after == before else { return }
         await settleDeferredRescore()
     }
 }

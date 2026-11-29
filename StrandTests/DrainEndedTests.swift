@@ -60,9 +60,71 @@ final class DrainEndedTests: XCTestCase {
         var order: [String] = []
         await DrainRefreshWiring.handleDrainEnded(
             endGrace: { order.append("endGrace") },
+            owedToken: { nil },
             refresh: { order.append("refresh") },
             settleDeferredRescore: { order.append("settle") })
         XCTAssertEqual(order, ["endGrace", "refresh", "settle"])
+    }
+
+    // MARK: Settling after the refresh
+
+    private let schedulerKeys = [RescoreBackgroundScheduler.owedKey,
+                                 RescoreBackgroundScheduler.owedTokenKey,
+                                 RescoreBackgroundScheduler.owedAfterCompletedPassKey,
+                                 RescoreBackgroundScheduler.lastAttemptStartedAtKey]
+    private var savedDefaults: [String: Any] = [:]
+    private var savedSignalAt: UInt64?
+
+    override func setUp() {
+        super.setUp()
+        savedDefaults = [:]
+        for k in schedulerKeys {
+            if let v = UserDefaults.standard.object(forKey: k) { savedDefaults[k] = v }
+            UserDefaults.standard.removeObject(forKey: k)
+        }
+        savedSignalAt = RescoreBackgroundScheduler.lastOffloadSignalAt
+        RescoreBackgroundScheduler.lastOffloadSignalAt = nil
+    }
+
+    override func tearDown() {
+        for k in schedulerKeys {
+            if let v = savedDefaults[k] { UserDefaults.standard.set(v, forKey: k) }
+            else { UserDefaults.standard.removeObject(forKey: k) }
+        }
+        RescoreBackgroundScheduler.lastOffloadSignalAt = savedSignalAt
+        super.tearDown()
+    }
+
+    /// Backgrounded, the last pass started 10 min ago, a drain ends: the refresh's gated re-score defers on
+    /// the spacing check and mints a fresh debt. The settle step must not turn that debt into a forced pass,
+    /// or every drain inside the spacing window would force a full re-score.
+    func testBackgroundedDrainEndInsideSpacingDoesNotForceAPass() async {
+        UserDefaults.standard.set(Date().timeIntervalSince1970 - 10 * 60,
+                                  forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
+        var analyzed = 0
+        var settled = 0
+        await DrainRefreshWiring.handleDrainEnded(
+            endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
+            owedToken: { RescoreBackgroundScheduler.currentOwedToken },
+            refresh: {
+                await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { analyzed += 1 }
+            },
+            settleDeferredRescore: { settled += 1 })
+        XCTAssertEqual(analyzed, 0)
+        XCTAssertEqual(settled, 0)
+        XCTAssertTrue(RescoreBackgroundScheduler.isRescoreOwed, "the deferral keeps its debt for a later settle")
+    }
+
+    /// A debt that existed before the drain ended, and that the refresh left alone, is still settled here.
+    func testDebtOwedBeforeTheDrainEndedIsStillSettled() async {
+        RescoreBackgroundScheduler.markRescoreOwed()
+        var settled = 0
+        await DrainRefreshWiring.handleDrainEnded(
+            endGrace: {},
+            owedToken: { RescoreBackgroundScheduler.currentOwedToken },
+            refresh: {},
+            settleDeferredRescore: { settled += 1 })
+        XCTAssertEqual(settled, 1)
     }
 
     // MARK: DrainEndGate (the latch BLEManager.publishDrainEnded consults)

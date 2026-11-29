@@ -433,10 +433,11 @@ final class AppModel: ObservableObject {
             refreshOnOuraStamp: { [weak self] in await self?.refreshAfterCompletedBackfill() },
             onDrainEnded: { [weak self] in
                 guard let self else { return }
-                // The drain deferred its re-score while it ran (Task 1), so the debt exists by now. Settle
+                // The drain deferred its re-score while it ran, so the debt exists by now. Settle
                 // it here, with the offload over, rather than waiting for the next foreground or BGTask.
                 await DrainRefreshWiring.handleDrainEnded(
                     endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
+                    owedToken: { RescoreBackgroundScheduler.currentOwedToken },
                     refresh: { await self.refreshAfterCompletedBackfill() },
                     settleDeferredRescore: { await self.runDeferredRescoreIfOwed() })
             }))
