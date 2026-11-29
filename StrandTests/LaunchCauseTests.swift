@@ -1,31 +1,36 @@
 import XCTest
 @testable import Strand
 
-/// The launch line (`launch: cause=... silentFor=...`) names a cause only from three observed facts, in a
+/// The launch line (`launch: cause=... restoredState=... silentFor=...`) names a cause only from three observed facts, in a
 /// fixed precedence, and says `unknown` rather than guessing when none was seen.
 final class LaunchCauseTests: XCTestCase {
 
-    func testRestorationOutranksEverything() {
-        XCTAssertEqual(LaunchCause.resolve(restored: true, backgroundTask: true, sceneActive: true), .restoration)
-        XCTAssertEqual(LaunchCause.resolve(restored: true, backgroundTask: false, sceneActive: false), .restoration)
+    func testBluetoothRelaunchOutranksEverything() {
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: true, backgroundTask: true, sceneActive: true),
+                       .bluetoothRelaunch)
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: true, backgroundTask: false, sceneActive: false),
+                       .bluetoothRelaunch)
     }
 
     func testBackgroundTaskOutranksUser() {
-        XCTAssertEqual(LaunchCause.resolve(restored: false, backgroundTask: true, sceneActive: true), .backgroundTask)
-        XCTAssertEqual(LaunchCause.resolve(restored: false, backgroundTask: true, sceneActive: false), .backgroundTask)
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: false, backgroundTask: true, sceneActive: true),
+                       .backgroundTask)
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: false, backgroundTask: true, sceneActive: false),
+                       .backgroundTask)
     }
 
     func testUserWhenOnlyTheSceneBecameActive() {
-        XCTAssertEqual(LaunchCause.resolve(restored: false, backgroundTask: false, sceneActive: true), .user)
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: false, backgroundTask: false, sceneActive: true), .user)
     }
 
     func testNoFactIsUnknown() {
-        XCTAssertEqual(LaunchCause.resolve(restored: false, backgroundTask: false, sceneActive: false), .unknown)
+        XCTAssertEqual(LaunchCause.resolve(bluetoothRelaunch: false, backgroundTask: false, sceneActive: false),
+                       .unknown)
     }
 
     func testRawValuesAreTheLoggedWords() {
         XCTAssertEqual(LaunchCause.backgroundTask.rawValue, "background-task")
-        XCTAssertEqual(LaunchCause.restoration.rawValue, "restoration")
+        XCTAssertEqual(LaunchCause.bluetoothRelaunch.rawValue, "bluetooth-relaunch")
     }
 
     func testSilenceText() {
@@ -39,37 +44,51 @@ final class LaunchCauseTests: XCTestCase {
     }
 
     func testLine() {
-        XCTAssertEqual(LaunchCause.line(cause: .backgroundTask, silence: 3 * 3600 + 22 * 60),
-                       "launch: cause=background-task silentFor=3h 22m since the previous run's last line")
-        XCTAssertEqual(LaunchCause.line(cause: .unknown, silence: nil),
-                       "launch: cause=unknown silentFor=unknown")
-        XCTAssertEqual(LaunchCause.line(cause: .user, silence: -5),
-                       "launch: cause=user silentFor=unknown")
+        XCTAssertEqual(LaunchCause.line(cause: .backgroundTask, restoredState: false, silence: 3 * 3600 + 22 * 60),
+                       "launch: cause=background-task restoredState=no silentFor=3h 22m since the previous run's last line")
+        XCTAssertEqual(LaunchCause.line(cause: .unknown, restoredState: false, silence: nil),
+                       "launch: cause=unknown restoredState=no silentFor=unknown")
+        XCTAssertEqual(LaunchCause.line(cause: .user, restoredState: true, silence: -5),
+                       "launch: cause=user restoredState=yes silentFor=unknown")
     }
 
-    /// One line per launch, from whichever of restoration or the timer settles first, and never a second.
-    func testSignalsEmitExactlyOnceAndRestorationSettlesEarly() {
+    /// The device case: the person opened the app and iOS still delivered saved central state. Restored
+    /// state alone must not name the launch a Bluetooth relaunch.
+    func testRestoredStateOnAUserLaunchStaysAUserLaunch() {
         let signals = LaunchSignals()
         let lines = LockedLines()
-        signals.noteBackgroundTask()
+        let emitted = expectation(description: "emitted")
+        signals.arm(silence: 0, after: 0.1) { lines.add($0); emitted.fulfill() }
+        signals.noteRestoredState()
         signals.noteSceneActive()
-        signals.arm(silence: 60, after: 0.2) { lines.add($0) }
-        signals.noteRestored()
-        XCTAssertEqual(lines.all, ["launch: cause=restoration silentFor=0h 1m since the previous run's last line"])
-        let settled = expectation(description: "timer fires after settle")
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { settled.fulfill() }
-        wait(for: [settled], timeout: 2)
-        XCTAssertEqual(lines.all.count, 1)
+        wait(for: [emitted], timeout: 2)
+        XCTAssertEqual(lines.all, ["launch: cause=user restoredState=yes silentFor=0h 0m since the previous run's last line"])
     }
 
-    func testTimerEmitsWhenNoRestorationArrives() {
+    /// Only the launch options name a Bluetooth relaunch, and the line is written once, after the settle.
+    func testBluetoothRelaunchEmitsExactlyOnce() {
+        let signals = LaunchSignals()
+        let lines = LockedLines()
+        let emitted = expectation(description: "emitted")
+        signals.noteBluetoothRelaunch()
+        signals.arm(silence: 60, after: 0.1) { lines.add($0); emitted.fulfill() }
+        signals.noteRestoredState()
+        wait(for: [emitted], timeout: 2)
+        let after = expectation(description: "nothing more")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { after.fulfill() }
+        wait(for: [after], timeout: 2)
+        XCTAssertEqual(lines.all,
+                       ["launch: cause=bluetooth-relaunch restoredState=yes silentFor=0h 1m since the previous run's last line"])
+    }
+
+    func testTimerEmitsWithNoOtherFact() {
         let signals = LaunchSignals()
         let lines = LockedLines()
         let emitted = expectation(description: "emitted")
         signals.noteBackgroundTask()
         signals.arm(silence: nil, after: 0.05) { lines.add($0); emitted.fulfill() }
         wait(for: [emitted], timeout: 2)
-        XCTAssertEqual(lines.all, ["launch: cause=background-task silentFor=unknown"])
+        XCTAssertEqual(lines.all, ["launch: cause=background-task restoredState=no silentFor=unknown"])
     }
 }
 

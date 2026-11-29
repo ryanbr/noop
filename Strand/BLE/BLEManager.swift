@@ -6549,8 +6549,9 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
     /// notifications are re-routed without user interaction.
     public func centralManager(_ central: CBCentralManager,
                                willRestoreState dict: [String: Any]) {
-        // Launch diagnostics: iOS called this, so this process was started by state restoration.
-        LaunchSignals.shared.noteRestored()
+        // Launch diagnostics: saved central state came back. iOS also does this on a launch the person
+        // started, so it is logged as its own fact, never as the launch cause.
+        LaunchSignals.shared.noteRestoredState()
         guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
               let p = peripherals.first else {
             log("Restore: no peripherals in state dict")

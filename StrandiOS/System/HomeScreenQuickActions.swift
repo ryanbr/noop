@@ -61,8 +61,8 @@ final class HomeScreenQuickActionAppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         HomeScreenQuickAction.install(in: application)
         // Launch diagnostics: iOS states in the launch options when it started this process to deliver
-        // Bluetooth central events, the same fact `willRestoreState` reports a moment later.
-        if launchOptions?[.bluetoothCentrals] != nil { LaunchSignals.shared.noteRestored() }
+        // Bluetooth central events. This, not `willRestoreState`, is what names a Bluetooth relaunch.
+        if launchOptions?[.bluetoothCentrals] != nil { LaunchSignals.shared.noteBluetoothRelaunch() }
         return true
     }
 
