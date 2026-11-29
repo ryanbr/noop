@@ -194,7 +194,7 @@ final class StrapLogArchiveTests: XCTestCase {
         ]).joined(separator: "\n"))
     }
 
-    /// Task 5 (launch diagnostics): the silence before a launch is measured from the newest segment of the run
+    /// Launch diagnostics: the silence before a launch is measured from the newest segment of the run
     /// before it, by run and segment order rather than by whichever file has the latest date, and the current
     /// run and the carried-over ring are never counted.
     func testPreviousRunLastWriteIsNewestSegmentOfPreviousRun() throws {

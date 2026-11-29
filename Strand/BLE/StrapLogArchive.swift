@@ -124,7 +124,7 @@ final class StrapLogArchive: @unchecked Sendable {
     /// or pruning removed them) or the date cannot be read. Reads the directory, never a file's contents.
     func previousRunLastWrite() -> Date? {
         lock.lock(); defer { lock.unlock() }
-        let earlier = files().filter { ($0.run ?? Int64.max) < runStart && $0.run != nil }
+        let earlier = files().filter { $0.run.map { $0 < runStart } ?? false }
         guard let newest = earlier.last else { return nil }
         return try? newest.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
