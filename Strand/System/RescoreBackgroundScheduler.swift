@@ -57,6 +57,52 @@ enum RescoreBackgroundScheduler {
     /// chain never reaches a quiet interval it can stop at.
     static let owedAfterCompletedPassKey = "noop.rescoreOwedAfterCompletedPass"
 
+    /// Whether a strap offload is draining right now. `AppModel` points it at `live.backfilling`; the default
+    /// keeps tests and macOS (which never backgrounds) unaffected. A provider rather than a parameter on
+    /// every call so the pace points inside a running pass can read it too.
+    static var offloadActive: @MainActor () -> Bool = { false }
+
+    /// Where the hold and resume lines go. Set beside `offloadActive`; the pace points run off the main
+    /// actor and have no log handle of their own.
+    static var holdLog: @MainActor (String) -> Void = { _ in }
+
+    /// How often a held pass re-checks whether the offload has ended.
+    nonisolated static let offloadHoldPollSeconds: Double = 5
+
+    /// How long the drain signal stays up after `offloadActive` falls.
+    ///
+    /// `live.backfilling` is a per-chunk signal, not a per-drain one: `exitBackfilling` clears it at every
+    /// HISTORY_END and `beginBackfill` sets it again after the auto-continue re-kick, with a BLE round trip
+    /// between, up to ~24 chunks in one connection. Read raw, each gap would let a cold pass start beside
+    /// the drain and would end a hold on a drain that is still going. Held above the gap, below any wait
+    /// that matters: the UI's own debounce for the same signal is 3 s (`DebouncedSyncSignal`), this is
+    /// longer because a wrong "the drain ended" costs a pass, not a flicker.
+    static var offloadGraceSeconds: Double = 8
+
+    /// Uptime (ns) the drain signal was last seen up, or last pushed down by `noteOffloadSignalFell`.
+    /// Test-visible so a test can reset it.
+    static var lastOffloadSignalAt: UInt64?
+
+    /// Test seam: forces `isBackgrounded`, which is always false on macOS. Nil in production.
+    static var isBackgroundedOverride: Bool?
+
+    /// `AppModel` calls this when `offloadActive`'s source falls, so the grace runs from the real end of a
+    /// chunk rather than from whenever a poll last happened to see the signal up.
+    static func noteOffloadSignalFell(now: UInt64 = DispatchTime.now().uptimeNanoseconds) {
+        lastOffloadSignalAt = now
+    }
+
+    /// Whether a drain is under way: the raw signal, or within `offloadGraceSeconds` of it last being up.
+    /// The one reader for the decision and the hold, so the two cannot disagree about whether a drain is on.
+    static func offloadDraining(now: UInt64 = DispatchTime.now().uptimeNanoseconds) -> Bool {
+        if offloadActive() {
+            lastOffloadSignalAt = now
+            return true
+        }
+        guard let last = lastOffloadSignalAt, now >= last else { return false }
+        return Double(now - last) / 1_000_000_000 < offloadGraceSeconds
+    }
+
     static var isRescoreOwed: Bool { UserDefaults.standard.bool(forKey: owedKey) }
 
     /// True only while the outstanding debt came from a completed-but-unsettled pass. Cleared by the next
@@ -157,6 +203,7 @@ enum RescoreBackgroundScheduler {
     /// `.active` transition drains. The transient `.inactive` cases — app switcher, notification centre,
     /// an incoming call — therefore self-correct within seconds, and the case that matters is never missed.
     static var isBackgrounded: Bool {
+        if let isBackgroundedOverride { return isBackgroundedOverride }
         #if os(iOS)
         return UIApplication.shared.applicationState != .active
         #else
@@ -191,7 +238,8 @@ enum RescoreBackgroundScheduler {
             isRealUpdate: owesOnDefer,
             rescoreAlreadyOwed: isRescoreOwed,
             passInProgress: passInProgress,
-            secondsSinceLastAttempt: secondsSinceLastAttempt)
+            secondsSinceLastAttempt: secondsSinceLastAttempt,
+            offloadActive: offloadDraining())
 
         switch decision {
         case .deferToBackgroundTask(let reason):
@@ -247,11 +295,33 @@ enum RescoreBackgroundScheduler {
     /// work has built up (`backgroundWorkQuantumSeconds`), so short units run back to back, and it is reset
     /// after a rest or in the foreground.
     nonisolated static func paceIfBackgrounded(since mark: inout UInt64) async {
+        // An offload is draining while backgrounded: do no work at all until it ends. BLE keeps the process
+        // awake, so the wait costs no CPU, and the drain's own decode and writes get the whole budget.
+        if await holdWhileOffloadActive() { mark = DispatchTime.now().uptimeNanoseconds }
         let workSeconds = Double(DispatchTime.now().uptimeNanoseconds &- mark) / 1_000_000_000
         let background = await MainActor.run { isBackgrounded }
         let rest = RescoreBackgroundPolicy.restSeconds(afterWorkSeconds: workSeconds, isBackground: background)
         if rest > 0 { try? await Task.sleep(nanoseconds: UInt64(rest * 1_000_000_000)) }
         if rest > 0 || !background { mark = DispatchTime.now().uptimeNanoseconds }
+    }
+
+    /// Wait, without consuming CPU, while the app is backgrounded and an offload is draining. Returns whether
+    /// it waited at all, so the caller can reset its work mark: time spent held is not work.
+    /// `isHeld` defaults to the real condition and is a parameter only so a test can drive it, since
+    /// `isBackgrounded` is always false on macOS.
+    nonisolated static func holdWhileOffloadActive(
+        pollSeconds: Double = offloadHoldPollSeconds,
+        isHeld: @MainActor () -> Bool = { isBackgrounded && offloadDraining() }
+    ) async -> Bool {
+        guard await MainActor.run(body: { isHeld() }) else { return false }
+        let heldSince = DispatchTime.now().uptimeNanoseconds
+        await MainActor.run { holdLog("re-score: holding while an offload is in progress") }
+        while await MainActor.run(body: { isHeld() }), !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(pollSeconds * 1_000_000_000))
+        }
+        let heldSeconds = Int(Double(DispatchTime.now().uptimeNanoseconds &- heldSince) / 1_000_000_000)
+        await MainActor.run { holdLog("re-score: hold ended, resuming (held \(heldSeconds)s)") }
+        return true
     }
 
     /// Hold an execution assertion for the duration of `work` so a SHORT pass is not suspended halfway.

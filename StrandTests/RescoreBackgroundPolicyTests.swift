@@ -164,4 +164,37 @@ final class RescoreBackgroundPolicyTests: XCTestCase {
         XCTAssertEqual(RescoreBackgroundPolicy.backgroundRestPerWorkSecond, 1.0)
         XCTAssertEqual(RescoreBackgroundPolicy.maxBackgroundRestSeconds, 30)
     }
+
+    // MARK: - An offload is draining
+
+    /// F4: the drain's own decode and writes already use CPU, and a cold re-score beside them is what took
+    /// the process past the background limit. While backgrounded, a new pass waits for the drain to end.
+    func testBackgroundOffloadDefers() {
+        XCTAssertEqual(
+            RescoreBackgroundPolicy.decide(isBackground: true, rescoreAlreadyOwed: false, offloadActive: true),
+            .deferToBackgroundTask(reason: "an offload is in progress; the re-score runs once it ends"))
+    }
+
+    /// The user opened the app mid-drain: nothing holds, and Today refreshes without waiting.
+    func testForegroundNeverHolds() {
+        XCTAssertEqual(
+            RescoreBackgroundPolicy.decide(isBackground: false, rescoreAlreadyOwed: false, offloadActive: true),
+            .run)
+    }
+
+    /// A trigger landing while a pass runs here keeps its #1681 bypass: deferring would record a newer debt
+    /// the running pass cannot settle. The running pass waits at its own pace points instead.
+    func testPassInProgressKeepsBypassDuringOffload() {
+        XCTAssertEqual(
+            RescoreBackgroundPolicy.decide(isBackground: true, rescoreAlreadyOwed: true, passInProgress: true,
+                                           offloadActive: true),
+            .run)
+    }
+
+    /// With no offload running, nothing changes: the existing paced background pass still starts.
+    func testNoOffloadLeavesBackgroundBehaviourAlone() {
+        XCTAssertEqual(
+            RescoreBackgroundPolicy.decide(isBackground: true, rescoreAlreadyOwed: false, offloadActive: false),
+            .run)
+    }
 }

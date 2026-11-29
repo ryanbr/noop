@@ -46,6 +46,10 @@ final class IntelligenceEngine: ObservableObject {
     /// `defer` re-invokes `analyzeRecent(force: true)` ONCE when it clears. A single re-arm (the flag is
     /// cleared BEFORE the re-invoke) bounds it to one extra pass , no recompute storm.
     private var pendingForcedRescore = false
+    /// True while every trigger queued behind the running pass opted into `skipIfUnchanged`, so the follow-up
+    /// pass may keep that gate. Meaningful only while `pendingForcedRescore` is set; one ungated trigger
+    /// (an import, an edit, a heal) makes the follow-up unconditional, as that trigger would have been.
+    private var pendingForcedRescoreAllGated = true
     /// Uptime the pass holding `computing` started at, and how many days it covers; nil when none is running.
     private var runningPassStart: UInt64?
     private var runningPassDays = 0
@@ -755,6 +759,12 @@ final class IntelligenceEngine: ObservableObject {
         UserDefaults.standard.set(false, forKey: Self.timestampHealPendingKey)
     }
 
+    /// Whether the follow-up pass may keep `skipIfUnchanged`: only when every trigger queued behind the
+    /// running pass carried it. The first queued trigger decides alone; each later one can only clear it.
+    nonisolated static func followUpKeepsGate(alreadyQueued: Bool, allGatedSoFar: Bool, incoming: Bool) -> Bool {
+        alreadyQueued ? (allGatedSoFar && incoming) : incoming
+    }
+
     /// Compute on-device scores for each of the last `maxDays` that actually has raw HR data.
     /// Personal baselines (HRV / resting HR) are folded from the imported history, so even the first
     /// live night can be scored against your norm.
@@ -773,6 +783,9 @@ final class IntelligenceEngine: ObservableObject {
                     let heldFor = Int(Double(DispatchTime.now().uptimeNanoseconds &- started) / 1_000_000_000)
                     diagnosticSink?("re-score: queued behind a \(runningPassDays)-day pass running for \(heldFor) s", nil)
                 }
+                pendingForcedRescoreAllGated = Self.followUpKeepsGate(
+                    alreadyQueued: pendingForcedRescore, allGatedSoFar: pendingForcedRescoreAllGated,
+                    incoming: skipIfUnchanged)
                 pendingForcedRescore = true
             }
             return
@@ -791,8 +804,17 @@ final class IntelligenceEngine: ObservableObject {
                 // A forced update queued during the upgrade repair owes a normal recent pass,
                 // not another full-history repair (#2606). Its completion belongs to this pass.
                 let followUpDays = preserveUnscoredHistory ? 21 : maxDays
+                let followUpGated = pendingForcedRescoreAllGated
+                pendingForcedRescoreAllGated = true
+                // Through the scheduler like every other trigger (F5): a backgrounded follow-up used to run
+                // with no deferral, no spacing and no offload hold, which was the 1,104 s pass in the field log.
                 Task {
-                    await self.analyzeRecent(maxDays: followUpDays, force: true)
+                    await RescoreBackgroundScheduler.run(
+                        passInProgress: false,
+                        log: { [weak self] line in self?.diagnosticSink?(line, nil) }) {
+                        await self.analyzeRecent(maxDays: followUpDays, force: true,
+                                                 skipIfUnchanged: followUpGated)
+                    }
                 }
             }
         }
@@ -2985,6 +3007,9 @@ final class IntelligenceEngine: ObservableObject {
             // matching the Android one-re-pass bound; the budget restores once a pass heals nothing.
             if !healRearmedThisCycle {
                 healRearmedThisCycle = true
+                pendingForcedRescoreAllGated = Self.followUpKeepsGate(
+                    alreadyQueued: pendingForcedRescore, allGatedSoFar: pendingForcedRescoreAllGated,
+                    incoming: false)
                 pendingForcedRescore = true
             }
         } else {

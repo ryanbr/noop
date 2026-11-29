@@ -16,6 +16,7 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
     private var savedToken: Any?
     private var savedAfterCompleted: Any?
     private var savedAttemptAt: Any?
+    private var savedSignalAt: UInt64?
 
     override func setUp() {
         super.setUp()
@@ -27,6 +28,9 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         savedAfterCompleted = UserDefaults.standard.object(
             forKey: RescoreBackgroundScheduler.owedAfterCompletedPassKey)
         savedAttemptAt = UserDefaults.standard.object(forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
+        // The drain-signal stamp is static state that outlives a test, so no test inherits a remembered drain.
+        savedSignalAt = RescoreBackgroundScheduler.lastOffloadSignalAt
+        RescoreBackgroundScheduler.lastOffloadSignalAt = nil
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.owedKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.lastPassSecondsKey)
@@ -35,6 +39,7 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
     }
 
     override func tearDown() {
+        RescoreBackgroundScheduler.lastOffloadSignalAt = savedSignalAt
         restore(savedOwed, RescoreBackgroundScheduler.owedKey)
         restore(savedSeconds, RescoreBackgroundScheduler.lastPassSecondsKey)
         restore(savedToken, RescoreBackgroundScheduler.owedTokenKey)
@@ -365,5 +370,153 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         var ran = false
         await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { ran = true }
         XCTAssertTrue(ran, "an attempt older than the cooldown is retried in the background")
+    }
+
+    // MARK: - Holding for an offload
+
+    private var savedOffloadActive: (@MainActor () -> Bool)?
+    private var savedHoldLog: (@MainActor (String) -> Void)?
+
+    private func stubOffload(_ active: @escaping @MainActor () -> Bool,
+                             log: @escaping @MainActor (String) -> Void = { _ in }) {
+        savedOffloadActive = RescoreBackgroundScheduler.offloadActive
+        savedHoldLog = RescoreBackgroundScheduler.holdLog
+        RescoreBackgroundScheduler.offloadActive = active
+        RescoreBackgroundScheduler.holdLog = log
+        addTeardownBlock { @MainActor [saved = savedOffloadActive, savedLog = savedHoldLog] in
+            RescoreBackgroundScheduler.offloadActive = saved ?? { false }
+            RescoreBackgroundScheduler.holdLog = savedLog ?? { _ in }
+        }
+    }
+
+    /// The pass is held and the work stays owed. The owed mark is durable, so a process killed mid-drain
+    /// leaves the work for the next drain end, foreground or BGProcessingTask to find.
+    func testHeldPassStaysOwedIfProcessDies() async {
+        stubOffload { true }
+        XCTAssertFalse(RescoreBackgroundScheduler.isRescoreOwed)
+
+        var ran = false
+        var logged: [String] = []
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { logged.append($0) }) { ran = true }
+
+        XCTAssertFalse(ran, "no pass starts beside a drain while backgrounded")
+        XCTAssertTrue(RescoreBackgroundScheduler.isRescoreOwed, "the held work must remain owed")
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(logged.first?.contains("an offload is in progress") == true, logged.first ?? "")
+    }
+
+    /// The same drain in the foreground never holds the pass.
+    func testForegroundRunsDuringAnOffload() async {
+        stubOffload { true }
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: false, log: { _ in }) { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    /// A pass already running waits at its pace point while the drain lasts, says so once, and resumes
+    /// when it ends. It returns true so the caller resets its work mark: held time is not work.
+    func testPacePointHoldsUntilTheOffloadEnds() async {
+        var polls = 0
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(pollSeconds: 0.01) {
+            polls += 1
+            return polls <= 3
+        }
+
+        XCTAssertTrue(waited)
+        XCTAssertEqual(logged.count, 2, "one line to hold and one to resume, not one per poll")
+        XCTAssertEqual(logged.first, "re-score: holding while an offload is in progress")
+        XCTAssertTrue(logged.last?.hasPrefix("re-score: hold ended, resuming (held ") == true, logged.last ?? "")
+    }
+
+    /// With nothing to hold for, the pace point returns at once and logs nothing.
+    func testPacePointDoesNotWaitWithoutAnOffload() async {
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(pollSeconds: 0.01) { false }
+        XCTAssertFalse(waited)
+        XCTAssertTrue(logged.isEmpty)
+    }
+
+    // MARK: - Grace across offload chunk boundaries
+
+    /// Resets the grace stamp so a test starts with no drain remembered, and restores it after.
+    private func isolateDrainSignal(grace: Double? = nil) {
+        let savedStamp = RescoreBackgroundScheduler.lastOffloadSignalAt
+        let savedGrace = RescoreBackgroundScheduler.offloadGraceSeconds
+        RescoreBackgroundScheduler.lastOffloadSignalAt = nil
+        if let grace { RescoreBackgroundScheduler.offloadGraceSeconds = grace }
+        addTeardownBlock { @MainActor in
+            RescoreBackgroundScheduler.lastOffloadSignalAt = savedStamp
+            RescoreBackgroundScheduler.offloadGraceSeconds = savedGrace
+        }
+    }
+
+    /// The signal reads as draining for the grace window after the raw value falls, and not past it.
+    func testDrainSignalRidesOutAChunkGap() {
+        isolateDrainSignal()
+        var raw = true
+        stubOffload { raw }
+        let t0: UInt64 = 1_000_000_000_000
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0))
+        raw = false
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 2_000_000_000), "inside the grace")
+        let grace = UInt64(RescoreBackgroundScheduler.offloadGraceSeconds * 1_000_000_000)
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + grace + 1_000_000_000), "past the grace")
+    }
+
+    /// With nothing ever seen, the signal is quiet: the grace must not invent a drain.
+    func testDrainSignalIsQuietWithoutAnyOffload() {
+        isolateDrainSignal()
+        stubOffload { false }
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining())
+    }
+
+    /// A push from the source falling starts the grace from the real fall, not from the last poll.
+    func testAFallingSignalStartsTheGraceAtTheFall() {
+        isolateDrainSignal()
+        stubOffload { false }
+        let t0: UInt64 = 5_000_000_000_000
+        RescoreBackgroundScheduler.noteOffloadSignalFell(now: t0)
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000))
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 60_000_000_000))
+    }
+
+    /// The decision does not start a cold pass in a chunk gap: the raw signal is down but the drain is not over.
+    func testNoPassStartsInAChunkGap() async {
+        isolateDrainSignal()
+        var raw = true
+        stubOffload { raw }
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { ran = true }
+        XCTAssertFalse(ran)
+
+        raw = false   // HISTORY_END: the gap before the next chunk's beginBackfill
+        var logged: [String] = []
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { logged.append($0) }) { ran = true }
+        XCTAssertFalse(ran, "a gap between chunks is not the end of the drain")
+        XCTAssertTrue(logged.first?.contains("an offload is in progress") == true, logged.first ?? "")
+    }
+
+    /// One poll landing in a chunk gap must not end the hold, and the resume line is logged once, after
+    /// the signal has really stayed down.
+    func testAHoldSurvivesOnePollInAChunkGap() async {
+        isolateDrainSignal(grace: 0.15)
+        var logged: [String] = []
+        var calls = 0
+        // true, true, then ONE false poll (the gap), true again, then down for good.
+        stubOffload({
+            calls += 1
+            return calls <= 2 || calls == 4
+        }, log: { logged.append($0) })
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(
+            pollSeconds: 0.02, isHeld: { RescoreBackgroundScheduler.offloadDraining(now: DispatchTime.now().uptimeNanoseconds) })
+
+        XCTAssertTrue(waited)
+        XCTAssertGreaterThan(calls, 5, "the hold kept polling past the gap and the later true poll")
+        XCTAssertEqual(logged.filter { $0.hasPrefix("re-score: hold ended") }.count, 1)
+        XCTAssertEqual(logged.filter { $0.hasPrefix("re-score: holding") }.count, 1)
     }
 }

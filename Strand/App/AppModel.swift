@@ -262,6 +262,14 @@ final class AppModel: ObservableObject {
         // was computed per day. `live` is captured strongly (created just above) , the engine outlives the
         // app session, so there's no retain-cycle risk worth a weak dance here. (Sleep overhaul §2.5.)
         self.intelligence.diagnosticSink = { [live] line, domain in live.append(log: line, domain: domain) }
+        // A backgrounded re-score holds while this strap is draining a backlog (RescoreBackgroundPolicy.decide).
+        RescoreBackgroundScheduler.offloadActive = { [live] in live.backfilling }
+        RescoreBackgroundScheduler.holdLog = { [live] line in live.append(log: line) }
+        // `backfilling` falls at every offload chunk boundary; the scheduler rides that out for its grace
+        // window, timed from the real fall (the sink runs in willSet, so only the timestamp is read).
+        live.$backfilling.dropFirst().sink { raw in
+            if !raw { RescoreBackgroundScheduler.noteOffloadSignalFell() }
+        }.store(in: &hrCancellables)
         // Workouts & GPS test mode (Test Centre): wire the Repository (auto-detect inputs/why + cross-source
         // dedup decisions) and the GPS recorder (fix-progress) tagged sinks to the SAME shareable strap log.
         // Each emitter re-checks `TestCentre.active(.workouts)` before building a line, so these wirings are

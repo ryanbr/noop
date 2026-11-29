@@ -89,16 +89,27 @@ enum RescoreBackgroundPolicy {
     ///   - secondsSinceLastAttempt: how long ago the last pass STARTED, nil when unknown. An outstanding
     ///     debt defers only while that attempt is recent (`interruptedRetryCooldownSeconds`), and any
     ///     offload defers while it is under `backgroundSpacingSeconds`.
+    ///   - offloadActive: a strap offload is draining right now. While backgrounded, a NEW pass does not start
+    ///     beside it: the decode and writes already cost CPU, and a cold re-score on top of them is what
+    ///     pushed the process past iOS's background CPU limit. The work is owed, not dropped, and the end of
+    ///     the drain settles it. A pass already running (`passInProgress`) is not blocked here, it waits at
+    ///     its own pace points (`RescoreBackgroundScheduler.paceIfBackgrounded`).
     static func decide(isBackground: Bool,
                        isRealUpdate: Bool = true,
                        rescoreAlreadyOwed: Bool,
                        passInProgress: Bool = false,
-                       secondsSinceLastAttempt: Double? = nil) -> Decision {
+                       secondsSinceLastAttempt: Double? = nil,
+                       offloadActive: Bool = false) -> Decision {
         guard isBackground else { return .run }
 
         guard isRealUpdate else {
             return .deferToBackgroundTask(
                 reason: "the backstop tick does not re-score while backgrounded; offloads run their own")
+        }
+
+        if offloadActive, !passInProgress {
+            return .deferToBackgroundTask(
+                reason: "an offload is in progress; the re-score runs once it ends")
         }
 
         if rescoreAlreadyOwed, !passInProgress,
