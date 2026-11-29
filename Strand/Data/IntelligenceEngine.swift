@@ -46,6 +46,10 @@ final class IntelligenceEngine: ObservableObject {
     /// `defer` re-invokes `analyzeRecent(force: true)` ONCE when it clears. A single re-arm (the flag is
     /// cleared BEFORE the re-invoke) bounds it to one extra pass , no recompute storm.
     private var pendingForcedRescore = false
+    /// True while every trigger queued behind the running pass opted into `skipIfUnchanged`, so the follow-up
+    /// pass may keep that gate. Meaningful only while `pendingForcedRescore` is set; one ungated trigger
+    /// (an import, an edit, a heal) makes the follow-up unconditional, as that trigger would have been.
+    private var pendingForcedRescoreAllGated = true
     /// Uptime the pass holding `computing` started at, and how many days it covers; nil when none is running.
     private var runningPassStart: UInt64?
     private var runningPassDays = 0
@@ -64,10 +68,21 @@ final class IntelligenceEngine: ObservableObject {
     /// stream reads + `analyzeDay`. FAIL-SAFE — a miss, any un-cacheable owner, any active Test-Centre
     /// trace, or a config change all fall through to the identical full path; the cache only ever skips the
     /// analyzeDay STAGE, so pass 2 (baselines, recovery recompute, stale-day eviction, heal) is byte-
-    /// unaffected and there is no banking / data-loss surface. In-memory + per-device; never persisted,
-    /// never crosses `.noopbak`. The engine is a single long-lived instance (AppModel), so this survives the
+    /// unaffected and there is no banking / data-loss surface. Per-device; never crosses `.noopbak`.
+    /// The engine is a single long-lived instance (AppModel), so this survives the
     /// storm's back-to-back passes the drain is made of. See `AnalyzeRecentDayCache` (StrandAnalytics).
-    private var dayScanCache: [String: (key: String, scan: DayScan)] = [:]
+    ///
+    /// #1538: not in-memory only any more. When `dayScanStore` is set, each freshly scored night is also written
+    /// to disk as it completes and the first pass of a process seeds this dictionary from there, so a re-score
+    /// iOS killed part way resumes instead of starting from `reused=0`. The disk copy is still per-device and
+    /// never crosses `.noopbak`.
+    private var dayScanCache: [String: CachedDayScan] = [:]
+    /// Where scored nights persist across launches; nil (the default) keeps the cache in memory only, which is
+    /// what tests and previews want. `AppModel` sets the real one. Set before the first pass.
+    var dayScanStore: DayScanCacheStore?
+    /// Whether the first pass of this process has already tried to seed `dayScanCache` from `dayScanStore`.
+    /// Once per process, like `stepsMotionCacheLoaded`: after that the in-memory copy is at least as fresh.
+    private var dayScanCacheLoaded = false
     /// UserDefaults key holding the persisted `stepsMotionCache` payload. Versioned in the key as well as
     /// in the payload header so a format change cannot even be read, let alone half-parsed.
     private static let stepsMotionCacheDefaultsKey = "analyzeRecent.stepsMotionCache.v1"
@@ -81,7 +96,7 @@ final class IntelligenceEngine: ObservableObject {
     /// avoids. Not an assumption about what the store does with an identical value: it simply is not asked.
     private var stepsMotionCachePersisted = ""
     /// Per-day steps-calibration motion folds, `[day: (key, motion)]`, keyed by `StepsMotionCache.cacheKey`.
-    /// In-memory and per-process exactly like `dayScanCache`; see `StepsMotionCache` for why this one needs
+    /// Persisted separately via UserDefaults (`stepsMotionCacheDefaultsKey`); see `StepsMotionCache` for why this one needs
     /// no config signature. Pruned to the calibration window each pass so it cannot grow without bound.
     private var stepsMotionCache: [String: (key: String, motion: Double)] = [:]
     /// The scoring-config signature the `dayScanCache` entries were produced under (profile / baselines1 /
@@ -194,7 +209,7 @@ final class IntelligenceEngine: ObservableObject {
     /// returned a `DayResult` across the `Task.detached` boundary under this project's `minimal` strict-
     /// concurrency setting (SWIFT_STRICT_CONCURRENCY: minimal, Swift 5 mode) , this wraps the same value
     /// type the same way, so it crosses the boundary identically.
-    private struct DayScan {
+    struct DayScan: Codable {
         let result: AnalyticsEngine.DayResult
         let rhrLine: String?
         /// #1943 measure-only bin-population line (see `SleepStager.rhrBinGateLogLine`); nil on a clean
@@ -248,6 +263,12 @@ final class IntelligenceEngine: ObservableObject {
         /// written as "rhr_primary_session_valid_samples" / "rhr_primary_session_duration_s" in pass 2. nil
         /// in lockstep with `primarySessionRHR`.
         let primarySessionRHRCoverage: PrimarySessionRestingHR.Coverage?
+    }
+
+    /// One cached night: the scan and the per-day key it was scored under. What `DayScanCacheStore` persists.
+    struct CachedDayScan: Codable {
+        let key: String
+        let scan: DayScan
     }
 
     /// Exact pre-upgrade R-R-derived cells retained only while an unlabelled WHOOP 5 window is withheld.
@@ -728,6 +749,9 @@ final class IntelligenceEngine: ObservableObject {
     /// re-running is harmless, but a persisted flag skips it on every later launch. Runs BEFORE the normal
     /// `analyzeRecent` loop so the rescore it triggers operates on an already-cleaned DB.
     func runTimestampHealIfNeeded(historyDays: Int = 4000) async {
+        // The heal can start a full-history re-score, so like `runHistoryRepairIfNeeded` it waits for the
+        // foreground and leaves its flags for the next foreground run.
+        guard !RescoreBackgroundScheduler.isBackgrounded else { return }
         // Run when the one-shot heal hasn't run yet OR a sync just flagged a re-heal (#547 re-pollution): a
         // wandering-clock strap re-sends bad-dated records across syncs, so a single on-upgrade pass can't
         // be the only line of defence. The pending flag is cleared below once the re-heal completes.
@@ -755,6 +779,12 @@ final class IntelligenceEngine: ObservableObject {
         UserDefaults.standard.set(false, forKey: Self.timestampHealPendingKey)
     }
 
+    /// Whether the follow-up pass may keep `skipIfUnchanged`: only when every trigger queued behind the
+    /// running pass carried it. The first queued trigger decides alone; each later one can only clear it.
+    nonisolated static func followUpKeepsGate(alreadyQueued: Bool, allGatedSoFar: Bool, incoming: Bool) -> Bool {
+        alreadyQueued ? (allGatedSoFar && incoming) : incoming
+    }
+
     /// Compute on-device scores for each of the last `maxDays` that actually has raw HR data.
     /// Personal baselines (HRV / resting HR) are folded from the imported history, so even the first
     /// live night can be scored against your norm.
@@ -773,6 +803,9 @@ final class IntelligenceEngine: ObservableObject {
                     let heldFor = Int(Double(DispatchTime.now().uptimeNanoseconds &- started) / 1_000_000_000)
                     diagnosticSink?("re-score: queued behind a \(runningPassDays)-day pass running for \(heldFor) s", nil)
                 }
+                pendingForcedRescoreAllGated = Self.followUpKeepsGate(
+                    alreadyQueued: pendingForcedRescore, allGatedSoFar: pendingForcedRescoreAllGated,
+                    incoming: skipIfUnchanged)
                 pendingForcedRescore = true
             }
             return
@@ -791,8 +824,17 @@ final class IntelligenceEngine: ObservableObject {
                 // A forced update queued during the upgrade repair owes a normal recent pass,
                 // not another full-history repair (#2606). Its completion belongs to this pass.
                 let followUpDays = preserveUnscoredHistory ? 21 : maxDays
+                let followUpGated = pendingForcedRescoreAllGated
+                pendingForcedRescoreAllGated = true
+                // Through the scheduler like every other trigger: a backgrounded follow-up used to run
+                // with no deferral, no spacing and no offload hold, which was the 1,104 s pass in the field log.
                 Task {
-                    await self.analyzeRecent(maxDays: followUpDays, force: true)
+                    await RescoreBackgroundScheduler.run(
+                        passInProgress: false,
+                        log: { [weak self] line in self?.diagnosticSink?(line, nil) }) {
+                        await self.analyzeRecent(maxDays: followUpDays, force: true,
+                                                 skipIfUnchanged: followUpGated)
+                    }
                 }
             }
         }
@@ -894,6 +936,12 @@ final class IntelligenceEngine: ObservableObject {
         // Kotlin post-offload gate makes the same point in its own words: "captured before the run,
         // written only on success".
         let owedToken = RescoreBackgroundScheduler.markRescoreOwed(passStarting: true)
+        // Pace before night 0 too: the night loop's point skips offset 0, and a post-offload pass starts
+        // right after the drain, with its CPU still in the kernel's window. After the debt is marked, so a
+        // process killed while this point holds or rests still leaves the work owed.
+        RescoreBackgroundScheduler.beginPassPacing()
+        var passStartPaceMark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &passStartPaceMark, label: "pass-start")
         let up = UserProfile(weightKg: profile.weightKg, heightCm: profile.heightCm,
                              age: Double(profile.age), sex: profile.sex,
                              stepTicksPerStep: profile.stepTicksPerStep)
@@ -1066,7 +1114,9 @@ final class IntelligenceEngine: ObservableObject {
         // The pass config signature — every input that feeds `analyzeDay` but is NOT in the per-day key, so
         // a change to any of them must invalidate every cached night. baselines1 is signed structurally
         // (any BaselineState field change ⇒ a different string); Doubles by raw bit-pattern (exact, locale-
-        // free). Only ever compared to itself in memory, so cross-platform string identity isn't required.
+        // free). Only ever compared to itself, in memory and (#1538) against the copy on disk written by an
+        // earlier launch of this same build, so it must not depend on process state; cross-platform string
+        // identity isn't required.
         //
         // These are NOT all "stable across an offload storm", as this comment claimed until #1538 went
         // looking. #1402 already had to fix `baselines1` for exactly that wrong assumption, and three more
@@ -1083,8 +1133,8 @@ final class IntelligenceEngine: ObservableObject {
         // What stops the churn instead is learning only from nights that finished before today
         // (`computeHabitualSleep(finishedBefore:)`): the night still being synced was the one moving.
         // What keeps it affordable is that the post-backfill re-score is COALESCED on both platforms: iOS
-        // debounces `lastSyncedAt` by 2 s (#755), Android gates on `analyzeAfterBackfillScheduled` plus a
-        // trailing delay. So this fires once per completed backfill, not once per chunk. That coalescing is
+        // refreshes once on the drain-ended event (#1538), Android gates on `analyzeAfterBackfillScheduled`
+        // plus a trailing delay. So this fires once per completed backfill, not once per chunk. That coalescing is
         // load-bearing for the cache — removing it would reintroduce the #1402 storm in a form no signature
         // change can fix.
         // Field names live in `dayCacheConfigFields`, in this exact order. Kept there rather than here so
@@ -1115,6 +1165,28 @@ final class IntelligenceEngine: ObservableObject {
         // otherwise stay silent on the very case it exists to explain.
         var dayCacheConfigDropped = false
         var dayCacheConfigMoved = ""
+        // #1538: seed from disk once per process, under the signature this pass would have used. Files scored
+        // under another build or another config are discarded by the store, so what comes back is exactly what
+        // the in-memory cache would have held had it survived. Nothing restored leaves the signature unset, so
+        // the first pass reports `configDropped` as it always did.
+        var dayCacheRestored = 0
+        // Only a normal-window pass writes to disk: a deep heal pass (long maxDays, or preserving unscored
+        // history) would otherwise write and prune a window the resume never reads. The in-memory cache is
+        // unaffected, and the seed below still reads whatever an earlier launch left.
+        let persistStore = (maxDays <= 21 && !preserveUnscoredHistory) ? dayScanStore : nil
+        if !dayScanCacheLoaded {
+            dayScanCacheLoaded = true
+            if let store = dayScanStore {
+                let restored = await Task.detached(priority: .utility) {
+                    store.load(configSig: dayCacheConfigSig)
+                }.value
+                if !restored.isEmpty {
+                    dayScanCache = restored
+                    dayScanCacheConfigSig = dayCacheConfigSig
+                    dayCacheRestored = restored.count
+                }
+            }
+        }
         if dayCacheConfigSig != dayScanCacheConfigSig {
             dayCacheConfigMoved = Self.changedConfigField(previous: dayScanCacheConfigSig,
                                                           current: dayCacheConfigSig)
@@ -1125,7 +1197,7 @@ final class IntelligenceEngine: ObservableObject {
         let inDayScanCache = dayScanCache
 
         let (scanned, skippedDayLines, updatedDayScanCache):
-            ([DayScan], [String], [String: (key: String, scan: DayScan)]) = await Task.detached(priority: .utility) {
+            ([DayScan], [String], [String: CachedDayScan]) = await Task.detached(priority: .utility) {
             var out: [DayScan] = []
             // Days skipped below (too few HR samples) never get a DayScan, so this diagnostic can't ride
             // along on one; carried out alongside `out` and replayed through `diagnosticSink` on the main
@@ -1164,6 +1236,9 @@ final class IntelligenceEngine: ObservableObject {
             // Together with `dayCacheReused` this is the honest denominator for the reuse ratio — see the
             // diagnostic at the end of the loop.
             var dayCacheCacheable = 0
+            // #1538: nights scored this pass that were kept in memory but deliberately not written to disk
+            // because their day had no gravity rows (see the write below).
+            var dayCacheNotPersistedNoGravity = 0
             // #1538: backward sliding read buffers for the two heavy streams. Pass 1 walks backwards over
             // 54-hour windows on a 24-hour stride, so consecutive days overlap by 30 hours and every row
             // was being materialised ~2.25x per pass. These read the missing stride only; every case the
@@ -1190,7 +1265,9 @@ final class IntelligenceEngine: ObservableObject {
             }
             var paceMark = DispatchTime.now().uptimeNanoseconds
             for offset in 0..<maxDays {
-                if offset > 0 { await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark) }
+                if offset > 0 {
+                    await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark, label: "night-\(offset)")
+                }
                 let dayStart = nowLocalMidnight - offset * 86_400
                 let day = AnalyticsEngine.dayString(dayStart, offsetSec: tzOffset)
                 // #2517: the day window is a fixed 86,400 seconds and a transition day is not, so the
@@ -1220,7 +1297,8 @@ final class IntelligenceEngine: ObservableObject {
 
                 // ── #1005 BATTERY: per-day reuse (see `dayScanCache`) ───────────────────────────────
                 // Reuse this night's already-scored `DayScan` when its scored inputs are provably unchanged
-                // since we last scored it THIS session, skipping the 7 stream reads + `analyzeDay`. Gated to a
+                // since we last scored it in an earlier pass (possibly an earlier launch of this build),
+                // skipping the 7 stream reads + `analyzeDay`. Gated to a
                 // registered WHOOP owner (4.0 or 5/MG) via the UN-coalesced `forRegistryDevice` — which
                 // returns nil for a ring/import/unknown, so the cache never treats one as a WHOOP (a ring's
                 // `providedSleep` could change a day without an HR move; a WHOOP normally streams gravity, so
@@ -1844,8 +1922,19 @@ final class IntelligenceEngine: ObservableObject {
                 // cache-eligible this pass, i.e. a registered WHOOP owner with no trace active). Reused
                 // days `continue`d above and never reach here, so the cache only ever holds fresh scans.
                 if let key = dayCacheKey {
-                    dayScanCacheLocal[day] = (key: key, scan: scan)
+                    let entry = CachedDayScan(key: key, scan: scan)
+                    dayScanCacheLocal[day] = entry
                     dayCacheCacheable += 1
+                    // #1538: write the night through as it completes, so a pass killed part way keeps it. A day
+                    // with no gravity rows stays in memory only: it may have read stored sleep sessions
+                    // (`providedSleep` above) that neither key witnesses, so a later import could change its
+                    // score with the key unmoved. In one process that staleness lasts until exit; on disk it
+                    // would outlive it.
+                    if DayScanCacheStore.persistsDay(gravityRows: grav.count) {
+                        persistStore?.save(day: day, entry: entry, configSig: dayCacheConfigSig)
+                    } else {
+                        dayCacheNotPersistedNoGravity += 1
+                    }
                 }
                 out.append(scan)
             }
@@ -1854,6 +1943,7 @@ final class IntelligenceEngine: ObservableObject {
             let dayCacheWindow = Set((0..<maxDays).map {
                 AnalyticsEngine.dayString(nowLocalMidnight - $0 * 86_400, offsetSec: tzOffset) })
             dayScanCacheLocal = dayScanCacheLocal.filter { dayCacheWindow.contains($0.key) }
+            persistStore?.prune(keeping: dayCacheWindow)
             if let line = skippedSleepDaysLine(skippedSleepDays, minHrSamples: IntelligenceEngine.minHrSamples) {
                 skippedDayLines.append(line)
             }
@@ -1870,9 +1960,15 @@ final class IntelligenceEngine: ObservableObject {
                 let parts = dayCacheMissBy.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }
                 missBy = " missBy=" + parts.joined(separator: ",")
             }
+            // #1538: appended only when non-zero, so a pass with nothing to say reads exactly as before.
+            var persistNote = ""
+            if dayCacheRestored > 0 { persistNote += " restored=\(dayCacheRestored)" }
+            if dayCacheNotPersistedNoGravity > 0 {
+                persistNote += " notPersisted(noGravity):\(dayCacheNotPersistedNoGravity)"
+            }
             skippedDayLines.append("analyzeRecent dayCache reused=\(dayCacheReused)/"
                                    + "\(dayCacheReused + dayCacheCacheable) "
-                                   + "size=\(dayScanCacheLocal.count) days=\(maxDays)\(missBy)")
+                                   + "size=\(dayScanCacheLocal.count) days=\(maxDays)\(missBy)\(persistNote)")
             // #1538: where the pass actually goes. `prep` is the nine windowed store reads plus the
             // session matching between them; `score` is `analyzeDay`. The two do not sum to the pass
             // total — pass 2, the baseline folds and the reconciliation are outside this loop — so read
@@ -2209,8 +2305,8 @@ final class IntelligenceEngine: ObservableObject {
             maxDays: maxDays, strictCanonicalAlias: strictCanonicalAlias)
         var appliedLegacySnapshots: [String: LegacyScoreSnapshot] = [:]
         var paceMark = DispatchTime.now().uptimeNanoseconds
-        for night in scoredNights {
-            await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark)
+        for (index, night) in scoredNights.enumerated() {
+            await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark, label: "pass2-\(index)")
             // #299: scope the edits to THIS day before folding. A userEdited row / hand-logged nap belongs
             // to exactly ONE day — the day its night ENDS on, matching the daily's end-day bucket. `endTs`
             // is stable under a bedtime edit (only the onset/`startTsAdjusted` moves), so end-day is the
@@ -2734,7 +2830,10 @@ final class IntelligenceEngine: ObservableObject {
             var motionReused = 0
             var motionFolded = 0
             var motionWindow: Set<String> = []
+            // Declared inside the detached closure: a captured var cannot be mutated from here.
+            var stepsPaceMark = DispatchTime.now().uptimeNanoseconds
             for off in 0..<stepsCalDays {
+                if off > 0 { await RescoreBackgroundScheduler.paceIfBackgrounded(since: &stepsPaceMark, label: "steps-\(off)") }
                 let dayMid = Self.midnightLocal(nowLocalMidnight - off * 86_400, offsetSec: tzOffset)
                 let dayEnd = dayMid + 86_400 - 1
                 let dayKey = AnalyticsEngine.dayString(dayMid, offsetSec: tzOffset)
@@ -2985,6 +3084,9 @@ final class IntelligenceEngine: ObservableObject {
             // matching the Android one-re-pass bound; the budget restores once a pass heals nothing.
             if !healRearmedThisCycle {
                 healRearmedThisCycle = true
+                pendingForcedRescoreAllGated = Self.followUpKeepsGate(
+                    alreadyQueued: pendingForcedRescore, allGatedSoFar: pendingForcedRescoreAllGated,
+                    incoming: false)
                 pendingForcedRescore = true
             }
         } else {
@@ -3043,6 +3145,7 @@ final class IntelligenceEngine: ObservableObject {
             elapsedSeconds: elapsed,
             assertionExpiries: RescoreBackgroundScheduler.assertionExpiries - reScoreExpiriesAtStart,
             backgroundedAtEnd: RescoreBackgroundScheduler.isBackgrounded), nil)
+        diagnosticSink?(RescoreBackgroundScheduler.pacingLogLine(RescoreBackgroundScheduler.passPacing), nil)
         // #1681: a pass that completes while leaving the mark SET looks identical in a capture to one that
         // cleared it. Rare-event evidence, so always-on: it costs a line only when it actually happens,
         // and it is exactly what is missing when someone reports the app re-scoring on every launch.

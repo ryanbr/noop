@@ -99,6 +99,13 @@ struct StrandiOSApp: App {
         // iOS's own daily report of NOOP's CPU, memory, disk writes, hangs and exits, and its crash/hang reports,
         // one strap-log line each. Registering is the whole cost; iOS gathers and delivers them (MetricKitLog).
         MetricKitLog.shared.attach(to: model.live)
+        // One line per launch: how this process started and how long the strap log was silent before it, so a
+        // gap in a report needs no inference. The silence is measured now, before this run's own lines.
+        LaunchSignals.shared.arm(
+            silence: LiveState.archive.previousRunLastWrite().map { Date().timeIntervalSince($0) },
+            emit: { [weak model] line in
+                Task { @MainActor in model?.live.append(log: AppModel.stamped(line)) }
+            })
         // The buzz and the strap-gesture claim are injected, so the controller itself knows nothing
         // about BLE and stays testable.
         let liftSession = LiftSessionController(
@@ -139,7 +146,7 @@ struct StrandiOSApp: App {
         // the long, deferrable kind rather than the metered refresh kind the two schedulers above use.
         // Registered before launch finishes and permitted in project.yml, or iOS never delivers it.
         RescoreBackgroundScheduler.register(perform: { [weak model] in
-            await model?.runDeferredRescoreIfOwed()
+            await model?.runDeferredRescoreIfOwed(gated: false)
         }, onExpire: { [weak model] in
             model?.live.append(log: "re-score: background processing time expired before the pass finished (#1538)")
         })
@@ -373,7 +380,7 @@ struct StrandiOSApp: App {
                 // and the watch showing stale numbers for the entire re-score every time the app is
                 // opened, which is a worse regression than the bug being fixed. `analyzeRecent`
                 // serialises itself, so overlapping with the sync this foreground also kicks off is safe.
-                Task { await model.runDeferredRescoreIfOwed() }
+                Task { await model.runDeferredRescoreIfOwed(gated: false) }
                 Task {
                     health.refreshAuthIfPreviouslyGranted()
                     HealthWritebackBackgroundScheduler.updateSchedule(

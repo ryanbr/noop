@@ -16,6 +16,7 @@ enum HealthWritebackBackgroundScheduler {
     /// request in the app-owned closure.
     static func register(perform operation: @escaping @MainActor () async -> Bool) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil) { task in
+            LaunchSignals.shared.noteBackgroundTask()
             let completion = TaskCompletionGuard(task: task)
             let worker = Task { @MainActor in
                 // Refresh requests are single-shot. Arm the successor before doing any HealthKit work so

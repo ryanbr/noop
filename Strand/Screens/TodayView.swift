@@ -1570,8 +1570,8 @@ struct TodayView: View {
         // #755: NO per-edge safety net here, on purpose. A deep offload segments into many slices that each
         // flip `backfilling` false→true, so re-running the heavy history-wide reads on that edge would re-fire
         // them dozens of times mid-offload and re-create the very write-contention this fix removes. The
-        // deferred reads land via the SINGLE coalesced trigger instead: AppModel's debounced `lastSyncedAt`
-        // sink fires one refresh ~2s after the offload quiesces, which bumps `refreshSeq` and re-fires the
+        // deferred reads land via the SINGLE coalesced trigger instead: AppModel's drain-ended
+        // subscription fires one refresh when the offload ends (#1538), which bumps `refreshSeq` and re-fires the
         // task above with `backfilling` now settled false (and a return-to-tab re-fires it too). If that final
         // refresh diffs byte-identical, nothing new landed, so the already-shown history-wide data is correct.
         // Persist the freshly-built derivations so subsequent (1 Hz) renders with the same
@@ -4547,7 +4547,7 @@ struct TodayView: View {
     /// history-wide reads are the bulk (~40 reads) and are DEFERRED while a multi-chunk backfill is actively
     /// writing to the single-connection store (`live.backfilling`), because running them then both stutters
     /// the screen and contends with the bulk writes. They are never permanently skipped: the coalesced
-    /// trailing refresh after the backfill quiesces (AppModel's debounced `lastSyncedAt` sink) bumps
+    /// trailing refresh after the backfill quiesces (AppModel's drain-ended subscription) bumps
     /// `refreshSeq`, which re-fires this task with `live.backfilling` false, and the deferred set runs then.
     /// Values + provenance are byte-identical to the old single-pass `loadAll` whenever each part runs.
     private func loadAll() async {

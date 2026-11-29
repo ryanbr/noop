@@ -642,11 +642,14 @@ final class Backfiller {
             // correlation, which cannot show the offset moving across a long offload nor separate "the same
             // beats arrived twice" from "one record stamped 8 intervals on one second". Log-only.
             chunkIndex += 1
-            if let l = ChunkClockDiag.line(chunk: chunkIndex,
+            // Per chunk, so it goes behind the Connection mode (the gate is checked before the line is
+            // built). Outside that mode the first chunk's correlation in the session summary remains.
+            if connectionActive(), let connectionLog,
+               let l = ChunkClockDiag.line(chunk: chunkIndex,
                                            deviceClockRef: ref.device,
                                            wallClockRef: ref.wall,
                                            rrTimestamps: d.decoded.rr.map(\.ts)) {
-                log?(l)
+                connectionLog(l)
             }
             // Observability (PR #241): log which layout this strap emits on a HEALTHY sync too — the
             // unmapped-version path below only fires for layouts NOOP can't decode, so a normal log

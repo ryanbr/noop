@@ -119,6 +119,16 @@ final class StrapLogArchive: @unchecked Sendable {
         }
     }
 
+    /// When the run before this one last wrote a line: the modification date of its newest segment. Nothing
+    /// else writes these files, so that is its last line. Nil when no earlier run is on disk (a first launch,
+    /// or pruning removed them) or the date cannot be read. Reads the directory, never a file's contents.
+    func previousRunLastWrite() -> Date? {
+        lock.lock(); defer { lock.unlock() }
+        let earlier = files().filter { $0.run.map { $0 < runStart } ?? false }
+        guard let newest = earlier.last else { return nil }
+        return try? newest.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    }
+
     /// The whole log as an export shows it: earlier runs, the marker, then this run.
     func exportText() -> String {
         lock.lock(); defer { lock.unlock() }

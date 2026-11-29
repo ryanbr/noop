@@ -587,6 +587,10 @@ public final class BLEManager: NSObject, ObservableObject {
     private var backfiller: Backfiller?
     /// True while a historical offload session is in progress (frames route to Backfiller).
     private var backfilling = false
+    /// Armed when an offload session starts and spent by `publishDrainEnded`, so a drain end is published
+    /// once per drain and only when a session actually ran (a disconnect with nothing offloaded is not a
+    /// drain end).
+    private var drainEndGate = DrainEndGate()
     /// Wall time of the most recent offload frame OR HISTORY_COMPLETE — drives the #174 deep-packet
     /// cooldown. A type-0x2F frame arriving just after a backfill ends (backfilling already flipped
     /// false) is a TRAILING historical frame, not the live R22 stream; it must not be miscounted as a
@@ -1402,7 +1406,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// Never overwrites a value this session has already earned: a HISTORY_COMPLETE landing while this
     /// runs is newer than anything persisted and must win.
     private func seedLastSyncFromActiveStrap(registry: DeviceRegistryStore) {
-        // Registry + defaults resolved off-actor, then a single hop to publish. The `lastSyncedAt == nil`
+        // Registry + defaults resolved off-actor, then a single hop to publish. The `lastSync == nil`
         // check lives INSIDE that hop and nowhere else: checking it out here as well would be a
         // check-then-act across an await, and the value it guards is exactly the one a HISTORY_COMPLETE
         // can set while this runs.
@@ -1418,7 +1422,8 @@ public final class BLEManager: NSObject, ObservableObject {
         Task { @MainActor [state] in
             // Never overwrite a value this session earned: a HISTORY_COMPLETE landing while the registry
             // read was in flight is newer than anything persisted, and must win.
-            if state.lastSyncedAt == nil { state.lastSyncedAt = seed }
+            // `.seed` so nothing mistakes the restored figure for a sync this process just finished.
+            if state.lastSync == nil { state.lastSync = LastSync(at: seed, source: .seed) }
         }
     }
 
@@ -2465,6 +2470,15 @@ public final class BLEManager: NSObject, ObservableObject {
         seq = seq &+ 1
         let frame = command.frame(seq: seq, payload: payload)
         p.writeValue(Data(frame), for: ch, type: writeType)
+        if command == .historicalDataResult {
+            // Same throttle as the puffin path above, sharing its counter: one ack per history chunk
+            // otherwise, and the chunk count is the thing that scales with the backlog.
+            historicalAckLogCounter += 1
+            if historicalAckLogCounter == 1 || historicalAckLogCounter.isMultiple(of: 25) {
+                log("→ \(command.label) ack #\(historicalAckLogCounter) payload=\(hex(payload))")
+            }
+            return
+        }
         log("→ \(command.label) payload=\(hex(payload))")
     }
 
@@ -2588,6 +2602,7 @@ public final class BLEManager: NSObject, ObservableObject {
         backfiller.begin(family: selectedModel.deviceFamily, continuedAfterRows: consecutiveAutoContinues > 0)
         backfilling = true
         state.backfilling = true
+        drainEndGate.sessionStarted()
         state.syncChunksThisSession = 0
         state.rejectedFramesThisSession = 0
         state.rejectedFramesUnarchived = 0
@@ -2725,6 +2740,19 @@ public final class BLEManager: NSObject, ObservableObject {
         // success nor a failure: nothing was lost, and the next sync re-offloads what was left.
         // If a future edit starts classifying more reasons, this one must stay in the fall-through.
         exitBackfilling(reason: "aborted by user")
+        // An abort ends the whole drain: `exitBackfilling` does not auto-continue after it. The rows the
+        // sessions so far banked still need scoring.
+        publishDrainEnded(reason: "aborted")
+    }
+
+    /// Publish the explicit drain-ended event, at most once per drain. Every call site is a point where
+    /// the chain of offload sessions is known to be over; `AppModel` refreshes and scores on this event
+    /// rather than inferring the end from a `lastSyncedAt` change or a timer, neither of which can tell
+    /// "between two sessions" from "done" (a gap between auto-continued sessions ranged 1 s to 13 s).
+    private func publishDrainEnded(reason: String) {
+        guard drainEndGate.takeEnd() else { return }
+        router.flushStrapConsoleSuppressionSummary()
+        state.noteDrainEnded(reason: reason)
     }
 
     private func exitBackfilling(reason: String) {
@@ -2835,7 +2863,7 @@ public final class BLEManager: NSObject, ObservableObject {
         if persistedSensorRows { consecutiveEmptyOffloads = 0 }
         else if consecutiveAutoContinues == 0 { consecutiveEmptyOffloads += 1 }
         if reason == "HISTORY_COMPLETE" {
-            state.lastSyncedAt = Date().timeIntervalSince1970
+            state.lastSync = LastSync(at: Date().timeIntervalSince1970, source: .whoop)
             // #77 / #91: a sync that COMPLETED but discarded records must not read as a clean
             // "History synced" — the wording distinguishes bytes saved on this Mac from bytes the
             // full archive could not preserve, so "saved" is never claimed falsely.
@@ -3112,6 +3140,14 @@ public final class BLEManager: NSObject, ObservableObject {
                 if count < BackfillContinuation.defaultMaxAutoContinues {
                     consecutiveAutoContinues = 0
                 }
+                // The chain ends here. The reason names only what this site can tell apart: the cap is
+                // known from the counter, while every other stop (caught up, a frozen trim, a
+                // future-dated range, no new rows) is the predicate declining to continue. A session that
+                // began during the frontier read above belongs to a newer drain, so it is left alone.
+                if !backfilling {
+                    publishDrainEnded(reason: count >= BackfillContinuation.defaultMaxAutoContinues
+                                      ? "auto-continue cap" : "no further re-kick")
+                }
                 return
             }
             // Guard against a race: a real backfill may already have re-started (periodic/connect) in the
@@ -3124,6 +3160,10 @@ public final class BLEManager: NSObject, ObservableObject {
             // requestSync still re-checks connected/bonded/not-backfilling before kicking, and the
             // consecutive-cap above is the runaway guard.
             requestSync(.autoContinue)
+            // `requestSync` can decline without starting a session (rate limit, link gate, store not
+            // ready). `beginBackfill` flips `backfilling` synchronously, so still being idle here means no
+            // further session is coming, and nothing else would end this drain before the next disconnect.
+            if !backfilling { publishDrainEnded(reason: "re-kick did not start") }
         }
     }
 
@@ -6351,6 +6391,10 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         lastSessionEndTrim = nil
         backfilling = false
         state.backfilling = false
+        // The link is gone, so no further session of this drain can run. Whatever the sessions so far
+        // banked still needs scoring, and a drain that ended on a dropped link is the common way a long
+        // backlog ends. A no-op when no session ran since the last drain end.
+        publishDrainEnded(reason: "disconnected")
         state.historyPendingSync = false   // #1164: a stale "pending" must not outlive the link
         state.syncChunksThisSession = 0
         // A mid-sync disconnect bypasses exitBackfilling, so clear the reject counters here too —
@@ -6505,6 +6549,9 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
     /// notifications are re-routed without user interaction.
     public func centralManager(_ central: CBCentralManager,
                                willRestoreState dict: [String: Any]) {
+        // Launch diagnostics: saved central state came back. iOS also does this on a launch the person
+        // started, so it is logged as its own fact, never as the launch cause.
+        LaunchSignals.shared.noteRestoredState()
         guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
               let p = peripherals.first else {
             log("Restore: no peripherals in state dict")

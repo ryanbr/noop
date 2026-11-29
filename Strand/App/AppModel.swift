@@ -257,11 +257,22 @@ final class AppModel: ObservableObject {
         self.repo = Repository(deviceId: deviceId)
         self.coach = AICoachEngine(repo: repo)
         self.intelligence = IntelligenceEngine(repo: repo, profile: profile, deviceId: deviceId)
+        // Scored nights survive a relaunch, so a re-score iOS killed part way resumes instead of starting cold.
+        self.intelligence.dayScanStore = (try? StorePaths.dayScanDirectory()).map {
+            DayScanCacheStore(directory: $0, executableID: DayScanCacheStore.currentExecutableID())
+        }
         // Route the engine's per-day scoring diagnostic into the SAME shareable strap log every other
         // subsystem writes to (PII-scrubbed by `live.append(log:)`), so a bug report ships proof of what
         // was computed per day. `live` is captured strongly (created just above) , the engine outlives the
         // app session, so there's no retain-cycle risk worth a weak dance here. (Sleep overhaul §2.5.)
         self.intelligence.diagnosticSink = { [live] line, domain in live.append(log: line, domain: domain) }
+        // A backgrounded re-score holds while this strap is draining a backlog (RescoreBackgroundPolicy.decide).
+        RescoreBackgroundScheduler.offloadActive = { [live] in live.backfilling }
+        RescoreBackgroundScheduler.holdLog = { [live] line in live.append(log: line) }
+        // `backfilling` falls at every offload chunk boundary; the scheduler rides that out for its grace
+        // window, timed from the real fall (the sink runs in willSet, so only the timestamp is read).
+        DrainRefreshWiring.subscribeOffloadFall(to: live) { RescoreBackgroundScheduler.noteOffloadSignalFell() }
+            .store(in: &hrCancellables)
         // Workouts & GPS test mode (Test Centre): wire the Repository (auto-detect inputs/why + cross-source
         // dedup decisions) and the GPS recorder (fix-progress) tagged sinks to the SAME shareable strap log.
         // Each emitter re-checks `TestCentre.active(.workouts)` before building a line, so these wirings are
@@ -406,26 +417,27 @@ final class AppModel: ObservableObject {
         // A completed backfill has just written strap history. Refresh the dashboard cache,
         // but leave heavyweight analysis to its own guarded/background-friendly path.
         //
-        // #755 COALESCE: a strap whose firmware segments a deep offload into many small HISTORY_COMPLETE
-        // slices stamps `lastSyncedAt` once PER slice (BLEManager.exitBackfilling), seconds apart, for the
-        // whole multi-minute download. Without coalescing each slice fired refreshAfterCompletedBackfill()
-        // , a full repo.refresh (~50 store reads) + analyzeRecent , and every one re-fired TodayView's
-        // ~50-read loadAll, all contending with the backfill's bulk writes on the single-connection store.
-        // On a heavy + actively-syncing history that stacked into a ~10s freeze. `.debounce` collapses the
-        // slice storm: it suppresses the intermediate emissions and fires ONCE, 2s after the stream goes
-        // quiet , i.e. after the LAST slice lands (the backfill is done). Crucially it ALWAYS delivers the
-        // trailing edge, so the dashboard still refreshes with the newly-synced data , freshness is kept,
-        // we just stop re-doing it dozens of times mid-download. removeDuplicates() still drops a slice that
-        // stamped an identical second; the trailing refresh after a real change is never dropped.
-        live.$lastSyncedAt
-            .dropFirst()
-            .compactMap { $0 }
-            .removeDuplicates()
-            .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                Task { [weak self] in await self?.refreshAfterCompletedBackfill() }
-            }
-            .store(in: &hrCancellables)
+        // #1538: a WHOOP drain refreshes once, on `live.drainEndedCount`, which BLEManager publishes where
+        // the chain of offload sessions really ends (caught up, the auto-continue cap, a dropped link, an
+        // abort). A `lastSyncedAt` change cannot mark that end: the value seeded from defaults at connect
+        // changes it on every launch, and a firmware that segments a deep offload into many small
+        // HISTORY_COMPLETE slices (#755) changes it once per slice, with gaps of 1 s to 13 s between
+        // sessions. An Oura drain has no such event, so its stamp (`LastSync.Source.oura`) drives the
+        // refresh through a 2 s debounce and `removeDuplicates()` (#755). The two subscriptions live in
+        // `DrainRefreshWiring` so a test can drive them without building this whole object.
+        hrCancellables.formUnion(DrainRefreshWiring.subscribe(
+            to: live,
+            refreshOnOuraStamp: { [weak self] in await self?.refreshAfterCompletedBackfill() },
+            onDrainEnded: { [weak self] in
+                guard let self else { return }
+                // The drain deferred its re-score while it ran, so the debt exists by now. Settle
+                // it here, with the offload over, rather than waiting for the next foreground or BGTask.
+                await DrainRefreshWiring.handleDrainEnded(
+                    endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
+                    owedToken: { RescoreBackgroundScheduler.currentOwedToken },
+                    refresh: { await self.refreshAfterCompletedBackfill() },
+                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed(gated: $0) })
+            }))
 
         moments = (UserDefaults.standard.array(forKey: "moments") as? [Double] ?? [])
             .map { Date(timeIntervalSince1970: $0) }
@@ -711,27 +723,22 @@ final class AppModel: ObservableObject {
     /// bluetooth-central background wake is worth, and from foreground entry, whichever comes first. A
     /// no-op unless something is actually owed, so both callers are safe to invoke unconditionally.
     ///
-    /// Forced rather than `skipIfUnchanged`: an interrupted pass never advanced the watermark — by design,
+    /// An unproven debt is forced rather than `skipIfUnchanged` (a debt left by a completed pass is gated
+    /// either way, #2238): an interrupted pass never advanced the watermark — by design,
     /// so that it cannot mark unscored data as scored — so gating on the fingerprint here would be asking
     /// a question whose answer is already known to be "yes, there is work".
-    func runDeferredRescoreIfOwed() async {
+    ///
+    /// `gated` is the drain-end caller only: it asks the #1146 fingerprint instead of forcing, because a
+    /// drain that banked nothing new must not start a 21-day background pass.
+    func runDeferredRescoreIfOwed(gated: Bool) async {
         await intelligence.runSleepWearRescoreIfNeeded()
-        // A pass already running here holds the owed mark itself and settles it when it finishes; forcing
-        // another would only queue a second full pass behind it.
-        guard RescoreBackgroundScheduler.isRescoreOwed, !intelligence.computing else { return }
-        // #2238: force only when the debt is UNPROVEN — an interrupted pass, whose watermark was
-        // deliberately never advanced. A pass that COMPLETED and was merely outvoted by a token recorded
-        // mid-pass did advance it, so asking the fingerprint is a real question with a real answer, and a
-        // "nothing changed" answer is the only thing that lets this chain stop.
-        //
-        // Without it a ring draining every 5 minutes re-scores 21 nights continuously while the app is
-        // awake: each pass runs longer than the drain interval, so it always finishes owing a newer debt,
-        // and the resume forces the next one whether or not a single row moved.
-        let fromCompletedPass = RescoreBackgroundScheduler.isOwedAfterCompletedPass
-        live.append(log: "re-score: resuming a pass an earlier attempt could not finish (#1538)"
-                    + (fromCompletedPass ? " — debt is from a completed pass, gating on the fingerprint (#2238)" : ""))
-        await intelligence.analyzeRecent(skipIfUnchanged: fromCompletedPass,
-                                         triggerLabel: fromCompletedPass ? "resume-gated" : "resume-forced")
+        let ran = await DrainRefreshWiring.settleOwedRescore(
+            gated: gated, computing: intelligence.computing,
+            log: { [live] in live.append(log: $0) },
+            analyze: { skip, label in
+                await intelligence.analyzeRecent(skipIfUnchanged: skip, triggerLabel: label)
+            })
+        guard ran else { return }
         #if os(iOS)
         // The deferred pass is the one that finally produces today's score, and it runs with no UI
         // attached — so publish the snapshot here too, for the same reason the post-offload path does.
@@ -745,8 +752,16 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshAfterCompletedBackfill() async {
-        live.append(log: "Backfill: refreshing dashboard cache from completed sync")
+        live.append(log: "Backfill: refreshing dashboard cache after the drain ended")
+        // Timed so what this costs during a sync is measured rather than guessed (it reads ~50 store
+        // queries on the single-connection store the offload also writes to).
+        let refreshStart = Date()
         await repo.refresh(days: 120)
+        // The refresh is a CPU spike right before the pass this function starts; its pace points must see it.
+        RescoreBackgroundScheduler.recordCPUSample()
+        live.append(log: RescoreBackgroundScheduler.refreshLogLine(
+            milliseconds: Int(Date().timeIntervalSince(refreshStart) * 1000),
+            cpuSeconds: RescoreBackgroundScheduler.processCPUSeconds()))
         // Score the freshly-offloaded raw data RIGHT NOW rather than waiting for the next 15-minute
         // analyzeRecent tick , otherwise a just-synced night's Charge / Effort / Rest can take up to
         // 15 minutes to appear on a strap-only (no-import) dashboard. analyzeRecent no-ops if a tick is

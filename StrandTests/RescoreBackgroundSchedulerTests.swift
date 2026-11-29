@@ -16,6 +16,11 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
     private var savedToken: Any?
     private var savedAfterCompleted: Any?
     private var savedAttemptAt: Any?
+    private var savedSignalAt: UInt64?
+    private var savedCPUProbe: (() -> Double?)?
+    private var savedRestSleep: ((Double) async -> Void)?
+    private var savedPerRestLog: (() -> Bool)?
+    private var savedUptimeProbe: (() -> Double)?
 
     override func setUp() {
         super.setUp()
@@ -27,14 +32,31 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         savedAfterCompleted = UserDefaults.standard.object(
             forKey: RescoreBackgroundScheduler.owedAfterCompletedPassKey)
         savedAttemptAt = UserDefaults.standard.object(forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
+        // The drain-signal stamp is static state that outlives a test, so no test inherits a remembered drain.
+        savedSignalAt = RescoreBackgroundScheduler.lastOffloadSignalAt
+        RescoreBackgroundScheduler.lastOffloadSignalAt = nil
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.owedKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.lastPassSecondsKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.owedTokenKey)
         UserDefaults.standard.removeObject(forKey: RescoreBackgroundScheduler.owedAfterCompletedPassKey)
+        // Pacing state is static too. Leftover real samples above an injected probe would make the window
+        // go backwards, and every pacing test would then silently exercise the fallback.
+        savedCPUProbe = RescoreBackgroundScheduler.cpuProbe
+        savedRestSleep = RescoreBackgroundScheduler.restSleep
+        savedPerRestLog = RescoreBackgroundScheduler.perRestLogEnabled
+        savedUptimeProbe = RescoreBackgroundScheduler.uptimeProbe
+        RescoreBackgroundScheduler.resetCPUSamplesForTesting()
     }
 
     override func tearDown() {
+        RescoreBackgroundScheduler.cpuProbe = savedCPUProbe ?? { RescoreBackgroundScheduler.processCPUSeconds() }
+        RescoreBackgroundScheduler.restSleep = savedRestSleep ?? { _ in }
+        RescoreBackgroundScheduler.perRestLogEnabled = savedPerRestLog ?? { false }
+        if let savedUptimeProbe { RescoreBackgroundScheduler.uptimeProbe = savedUptimeProbe }
+        RescoreBackgroundScheduler.isBackgroundedOverride = nil
+        RescoreBackgroundScheduler.resetCPUSamplesForTesting()
+        RescoreBackgroundScheduler.lastOffloadSignalAt = savedSignalAt
         restore(savedOwed, RescoreBackgroundScheduler.owedKey)
         restore(savedSeconds, RescoreBackgroundScheduler.lastPassSecondsKey)
         restore(savedToken, RescoreBackgroundScheduler.owedTokenKey)
@@ -347,6 +369,26 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
                        "re-score: cost cpu=n/a elapsed=3.0s cpuShare=n/a assertionExpired=0 backgrounded=false")
     }
 
+    func testProcessCpuFieldFormats() {
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(12.34), " processCpuTotal=12.3s")
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(nil), " processCpuTotal=n/a")
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(-1), " processCpuTotal=0.0s")
+    }
+
+    func testRefreshLineCarriesCpu() {
+        XCTAssertEqual(RescoreBackgroundScheduler.refreshLogLine(milliseconds: 412, cpuSeconds: 3.26),
+                       "refresh: 120 days in 412ms processCpuTotal=3.3s")
+        XCTAssertEqual(RescoreBackgroundScheduler.refreshLogLine(milliseconds: 0, cpuSeconds: nil),
+                       "refresh: 120 days in 0ms processCpuTotal=n/a")
+    }
+
+    func testProcessingTaskStartedLine() {
+        XCTAssertEqual(RescoreBackgroundScheduler.processingTaskStartedLine(cpuSeconds: 7),
+                       "re-score: processing task started processCpuTotal=7.0s")
+        XCTAssertEqual(RescoreBackgroundScheduler.processingTaskStartedLine(cpuSeconds: nil),
+                       "re-score: processing task started processCpuTotal=n/a")
+    }
+
     func testProcessCPUTimeAdvances() {
         let start = RescoreBackgroundScheduler.processCPUSeconds() ?? 0
         var x = 0.0
@@ -365,5 +407,483 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         var ran = false
         await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { ran = true }
         XCTAssertTrue(ran, "an attempt older than the cooldown is retried in the background")
+    }
+
+    // MARK: - Holding for an offload
+
+    private var savedOffloadActive: (@MainActor () -> Bool)?
+    private var savedHoldLog: (@MainActor (String) -> Void)?
+
+    private func stubOffload(_ active: @escaping @MainActor () -> Bool,
+                             log: @escaping @MainActor (String) -> Void = { _ in }) {
+        savedOffloadActive = RescoreBackgroundScheduler.offloadActive
+        savedHoldLog = RescoreBackgroundScheduler.holdLog
+        RescoreBackgroundScheduler.offloadActive = active
+        RescoreBackgroundScheduler.holdLog = log
+        addTeardownBlock { @MainActor [saved = savedOffloadActive, savedLog = savedHoldLog] in
+            RescoreBackgroundScheduler.offloadActive = saved ?? { false }
+            RescoreBackgroundScheduler.holdLog = savedLog ?? { _ in }
+        }
+    }
+
+    /// The pass is held and the work stays owed. The owed mark is durable, so a process killed mid-drain
+    /// leaves the work for the next drain end, foreground or BGProcessingTask to find.
+    func testHeldPassStaysOwedIfProcessDies() async {
+        stubOffload { true }
+        XCTAssertFalse(RescoreBackgroundScheduler.isRescoreOwed)
+
+        var ran = false
+        var logged: [String] = []
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { logged.append($0) }) { ran = true }
+
+        XCTAssertFalse(ran, "no pass starts beside a drain while backgrounded")
+        XCTAssertTrue(RescoreBackgroundScheduler.isRescoreOwed, "the held work must remain owed")
+        XCTAssertEqual(logged.count, 1)
+        XCTAssertTrue(logged.first?.contains("an offload is in progress") == true, logged.first ?? "")
+    }
+
+    /// The same drain in the foreground never holds the pass.
+    func testForegroundRunsDuringAnOffload() async {
+        stubOffload { true }
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: false, log: { _ in }) { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    /// A pass already running waits at its pace point while the drain lasts, says so once, and resumes
+    /// when it ends. It returns true so the caller resets its work mark: held time is not work.
+    func testPacePointHoldsUntilTheOffloadEnds() async {
+        var polls = 0
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(pollSeconds: 0.01) {
+            polls += 1
+            return polls <= 3
+        }
+
+        XCTAssertTrue(waited)
+        XCTAssertEqual(logged.count, 2, "one line to hold and one to resume, not one per poll")
+        XCTAssertTrue(logged.first?.hasPrefix("re-score: holding while an offload is in progress processCpuTotal=") == true,
+                      logged.first ?? "")
+        XCTAssertTrue(logged.last?.hasPrefix("re-score: hold ended, resuming (held ") == true, logged.last ?? "")
+        XCTAssertTrue(logged.last!.contains(" processCpuTotal="), logged.last ?? "")
+    }
+
+    /// With nothing to hold for, the pace point returns at once and logs nothing.
+    func testPacePointDoesNotWaitWithoutAnOffload() async {
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(pollSeconds: 0.01) { false }
+        XCTAssertFalse(waited)
+        XCTAssertTrue(logged.isEmpty)
+    }
+
+    // MARK: - Grace across offload chunk boundaries
+
+    /// Resets the grace stamp so a test starts with no drain remembered, and restores it after.
+    private func isolateDrainSignal(grace: Double? = nil) {
+        let savedStamp = RescoreBackgroundScheduler.lastOffloadSignalAt
+        let savedGrace = RescoreBackgroundScheduler.offloadGraceSeconds
+        RescoreBackgroundScheduler.lastOffloadSignalAt = nil
+        if let grace { RescoreBackgroundScheduler.offloadGraceSeconds = grace }
+        addTeardownBlock { @MainActor in
+            RescoreBackgroundScheduler.lastOffloadSignalAt = savedStamp
+            RescoreBackgroundScheduler.offloadGraceSeconds = savedGrace
+        }
+    }
+
+    /// The signal reads as draining for the grace window after the raw value falls, and not past it.
+    func testDrainSignalRidesOutAChunkGap() {
+        isolateDrainSignal()
+        var raw = true
+        stubOffload { raw }
+        let t0: UInt64 = 1_000_000_000_000
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0))
+        raw = false
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 13_000_000_000), "a 13 s gap between sessions is inside the grace")
+        let grace = UInt64(RescoreBackgroundScheduler.offloadGraceSeconds * 1_000_000_000)
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + grace + 1_000_000_000), "past the grace")
+    }
+
+    /// With nothing ever seen, the signal is quiet: the grace must not invent a drain.
+    func testDrainSignalIsQuietWithoutAnyOffload() {
+        isolateDrainSignal()
+        stubOffload { false }
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining())
+    }
+
+    /// A push from the source falling starts the grace from the real fall, not from the last poll.
+    func testAFallingSignalStartsTheGraceAtTheFall() {
+        isolateDrainSignal()
+        stubOffload { false }
+        let t0: UInt64 = 5_000_000_000_000
+        RescoreBackgroundScheduler.noteOffloadSignalFell(now: t0)
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000))
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 60_000_000_000))
+    }
+
+    /// A drain-ended event ends the grace: with the raw signal down, the grace window after the fall no longer reads
+    /// as a drain, so the refresh that follows is not deferred (and no forced debt is recorded).
+    func testDrainEndedEndsTheGraceInsideTheWindow() async {
+        isolateDrainSignal()
+        stubOffload { false }
+        let t0: UInt64 = 7_000_000_000_000
+        RescoreBackgroundScheduler.noteOffloadSignalFell(now: t0)
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000), "inside the grace")
+        RescoreBackgroundScheduler.noteDrainEnded()
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000))
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: false, log: { _ in }) { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    /// The raw signal still wins over a cleared grace.
+    func testDrainEndedDoesNotHideALiveSignal() {
+        isolateDrainSignal()
+        stubOffload { true }
+        RescoreBackgroundScheduler.noteDrainEnded()
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining())
+    }
+
+    /// The decision does not start a cold pass in a chunk gap: the raw signal is down but the drain is not over.
+    func testNoPassStartsInAChunkGap() async {
+        isolateDrainSignal()
+        var raw = true
+        stubOffload { raw }
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { _ in }) { ran = true }
+        XCTAssertFalse(ran)
+
+        raw = false   // HISTORY_END: the gap before the next chunk's beginBackfill
+        var logged: [String] = []
+        await RescoreBackgroundScheduler.run(isBackground: true, log: { logged.append($0) }) { ran = true }
+        XCTAssertFalse(ran, "a gap between chunks is not the end of the drain")
+        XCTAssertTrue(logged.first?.contains("an offload is in progress") == true, logged.first ?? "")
+    }
+
+    /// One poll landing in a chunk gap must not end the hold, and the resume line is logged once, after
+    /// the signal has really stayed down.
+    func testAHoldSurvivesOnePollInAChunkGap() async {
+        isolateDrainSignal(grace: 0.15)
+        var logged: [String] = []
+        var calls = 0
+        // true, true, then ONE false poll (the gap), true again, then down for good.
+        stubOffload({
+            calls += 1
+            return calls <= 2 || calls == 4
+        }, log: { logged.append($0) })
+        let waited = await RescoreBackgroundScheduler.holdWhileOffloadActive(
+            pollSeconds: 0.02, isHeld: { RescoreBackgroundScheduler.offloadDraining(now: DispatchTime.now().uptimeNanoseconds) })
+
+        XCTAssertTrue(waited)
+        XCTAssertGreaterThan(calls, 5, "the hold kept polling past the gap and the later true poll")
+        XCTAssertEqual(logged.filter { $0.hasPrefix("re-score: hold ended") }.count, 1)
+        XCTAssertEqual(logged.filter { $0.hasPrefix("re-score: holding") }.count, 1)
+    }
+
+    // MARK: - Pacing by process CPU
+
+    /// Feeds `cpuProbe` from a list, one value per read, repeating the last one, and clears the samples after
+    /// installing it. The test host is the app, whose own launch-time pass can record a real sample between
+    /// `setUp` and the stub; a real total above the stubbed values reads as a window going backwards and sends
+    /// the pace point to the fallback.
+    private func stubProbe(_ values: [Double?]) {
+        var i = 0
+        RescoreBackgroundScheduler.cpuProbe = {
+            defer { i += 1 }
+            return values[min(i, values.count - 1)]
+        }
+        RescoreBackgroundScheduler.resetCPUSamplesForTesting()
+    }
+
+    /// Records every rest instead of sleeping.
+    private func recordRests() -> () -> [Double] {
+        var rests: [Double] = []
+        RescoreBackgroundScheduler.restSleep = { rests.append($0) }
+        return { rests }
+    }
+
+    func testHoldRecordsACPUSamplePerPoll() async {
+        stubOffload({ false })
+        stubProbe([1, 2, 3, 4, 5, 6])
+        var polls = 0
+        _ = await RescoreBackgroundScheduler.holdWhileOffloadActive(pollSeconds: 0.01) {
+            polls += 1
+            return polls <= 3
+        }
+        XCTAssertGreaterThanOrEqual(RescoreBackgroundScheduler.cpuSamples.count, 3)
+    }
+
+    func testPostHoldRestWhenWindowOverBudget() async {
+        isolateDrainSignal(grace: 0)
+        var draining = true
+        stubOffload {
+            defer { draining = false }
+            return draining
+        }
+        stubProbe([10, 45])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertFalse(rests().isEmpty, "a window of 45 s after the hold must rest before the next unit")
+    }
+
+    func testForegroundPacePointNeverSleepsButSamples() async {
+        stubOffload({ false })
+        stubProbe([59])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = false
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertEqual(rests(), [])
+        XCTAssertEqual(RescoreBackgroundScheduler.cpuSamples.count, 1)
+    }
+
+    /// Foregrounded during the hold: the drain's CPU is still in the window, but the foreground never rests.
+    func testForegroundingDuringTheHoldNeverRests() async {
+        isolateDrainSignal(grace: 0)
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        stubOffload({ true }, log: { line in
+            if line.hasPrefix("re-score: holding") { RescoreBackgroundScheduler.isBackgroundedOverride = false }
+        })
+        stubProbe([10, 45])
+        let rests = recordRests()
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertEqual(rests(), [])
+    }
+
+    /// Foregrounded during the first rest: no second rest follows, even with the window still over budget.
+    func testForegroundingDuringARestEndsTheRests() async {
+        stubOffload({ false })
+        stubProbe([50])
+        var rests: [Double] = []
+        RescoreBackgroundScheduler.restSleep = { seconds in
+            rests.append(seconds)
+            RescoreBackgroundScheduler.isBackgroundedOverride = false
+        }
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertEqual(rests.count, 1)
+    }
+
+    /// A sample another caller records after the pace point's own must not send it to the wall-time fallback:
+    /// the window ends at the newest sample. The stub records one between the entry sample and the rest
+    /// decision, as a drain end or the refresh could.
+    func testASampleRecordedMidPointStillReadsTheCPUWindow() async {
+        isolateDrainSignal(grace: 0)
+        stubOffload {
+            RescoreBackgroundScheduler.recordCPUSample()
+            return false
+        }
+        stubProbe([10, 45])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertFalse(rests().isEmpty, "a 45 s window must rest, not fall back to the wall-time rule")
+    }
+
+    func testNilCPUFallsBackToWallRest() async throws {
+        stubOffload({ false })
+        stubProbe([nil])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        var mark = DispatchTime.now().uptimeNanoseconds - 15_000_000_000
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertEqual(rests().count, 1)
+        XCTAssertEqual(try XCTUnwrap(rests().first), 15, accuracy: 0.5)
+    }
+
+    func testBackgroundingDoesNotClearSamples() {
+        stubProbe([1, 2])
+        RescoreBackgroundScheduler.recordCPUSample()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        RescoreBackgroundScheduler.recordCPUSample()
+        RescoreBackgroundScheduler.isBackgroundedOverride = false
+        XCTAssertEqual(RescoreBackgroundScheduler.cpuSamples.map(\.cpu), [1, 2])
+    }
+
+    func testRestsArePerPacePointCapped() async {
+        stubOffload({ false })
+        stubProbe([50])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertEqual(rests().count, CPUPacingPolicy.maxRestsPerPacePoint)
+    }
+
+    func testGapLineAboveTenSecondsNamesBothPoints() async {
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+        RescoreBackgroundScheduler.isBackgroundedOverride = false
+        var mark = DispatchTime.now().uptimeNanoseconds
+
+        stubProbe([0, 12])
+        RescoreBackgroundScheduler.beginPassPacing()
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-2")
+        XCTAssertEqual(logged, ["re-score: process CPU gap 12.0s between night-1 and night-2"])
+
+        logged.removeAll()
+        RescoreBackgroundScheduler.resetCPUSamplesForTesting()
+        stubProbe([0, 9])
+        RescoreBackgroundScheduler.beginPassPacing()
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-2")
+        XCTAssertEqual(logged, [])
+    }
+
+    func testAHoldBetweenPointsIsNotAGap() async {
+        isolateDrainSignal(grace: 0)
+        var logged: [String] = []
+        var draining = false
+        stubOffload({ draining }, log: { logged.append($0) })
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        stubProbe([0, 2, 92])
+        RescoreBackgroundScheduler.beginPassPacing()
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        draining = true
+        RescoreBackgroundScheduler.holdLog = { line in
+            logged.append(line)
+            draining = false
+        }
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-2")
+        XCTAssertFalse(logged.contains { $0.contains("process CPU gap") }, "\(logged)")
+        XCTAssertEqual(RescoreBackgroundScheduler.passPacing.maxGapCpu, 2, accuracy: 0.001)
+        XCTAssertFalse(rests().isEmpty, "the drain's 90 s must be rested off before the next unit")
+    }
+
+    func testARestIsNotAGap() async {
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+        _ = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        stubProbe([40, 52, 52, 52, 55])
+        RescoreBackgroundScheduler.beginPassPacing()
+        var mark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-2")
+        XCTAssertFalse(logged.contains { $0.contains("process CPU gap") }, "\(logged)")
+        XCTAssertEqual(RescoreBackgroundScheduler.passPacing.maxGapCpu, 3, accuracy: 0.001)
+    }
+
+    func testNoteDrainEndedRecordsACPUSample() {
+        stubProbe([7])
+        RescoreBackgroundScheduler.noteDrainEnded()
+        XCTAssertEqual(RescoreBackgroundScheduler.cpuSamples.map(\.cpu), [7])
+    }
+
+    func testPerRestLineOnlyWhenEnabled() async {
+        var logged: [String] = []
+        stubOffload({ false }, log: { logged.append($0) })
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        stubProbe([50])
+        var mark = DispatchTime.now().uptimeNanoseconds
+
+        RescoreBackgroundScheduler.perRestLogEnabled = { false }
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-1")
+        XCTAssertFalse(logged.contains { $0.hasPrefix("re-score: pacing rest ") })
+
+        RescoreBackgroundScheduler.perRestLogEnabled = { true }
+        let before = rests().count
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "night-2")
+        let perRest = logged.filter { $0.hasPrefix("re-score: pacing rest ") }
+        XCTAssertEqual(perRest.count, rests().count - before)
+        XCTAssertTrue(perRest.first?.contains(" window=") == true, perRest.first ?? "")
+    }
+
+    func testPacingLogLineFormat() {
+        var s = RescoreBackgroundScheduler.PassPacingStats()
+        s.rests = 2
+        s.restTotal = 65.04
+        s.maxGapCpu = 3.24
+        s.maxWindowCpuSampled = 41.96
+        s.unboundedWindows = 1
+        XCTAssertEqual(RescoreBackgroundScheduler.pacingLogLine(s),
+                       "re-score: pacing processCpuBudget=30.0s/60s rests=2 restTotal=65.0s maxGapCpu=3.2s "
+                       + "maxWindowCpuSampled=42.0s unboundedWindows=1")
+    }
+
+    /// A window with no sample near its start is an upper bound (here all CPU since a stale anchor), so it
+    /// must not raise `maxWindowCpuSampled`, though the policy still rests on it. One anchored within a poll of
+    /// the window's start is measured and does raise it.
+    func testOnlyAMeasuredWindowRaisesMaxWindowCpuSampled() throws {
+        var clock = [0.0, 200.0]
+        RescoreBackgroundScheduler.uptimeProbe = { clock.removeFirst() }
+        stubProbe([0, 100])
+        RescoreBackgroundScheduler.recordCPUSample()
+        RescoreBackgroundScheduler.recordCPUSample()
+        XCTAssertEqual(RescoreBackgroundScheduler.passPacing.maxWindowCpuSampled, 0)
+        XCTAssertEqual(RescoreBackgroundScheduler.passPacing.unboundedWindows, 2,
+                       "both reads are bounds: CPU since launch, then CPU since a stale anchor")
+        let samples = RescoreBackgroundScheduler.cpuSamples
+        let last = try XCTUnwrap(samples.last)
+        let rest = try XCTUnwrap(CPUPacingPolicy.restSeconds(Array(samples.dropLast()), now: last, headroom: 0))
+        XCTAssertGreaterThan(rest, 0, "the upper bound still paces")
+
+        clock = [0, 30, 62]
+        stubProbe([0, 10, 40])
+        for _ in 0..<3 { RescoreBackgroundScheduler.recordCPUSample() }
+        XCTAssertEqual(RescoreBackgroundScheduler.passPacing.maxWindowCpuSampled, 40, accuracy: 0.001)
+    }
+
+    /// An expired processing task cancels the pass, and a cancelled `Task.sleep` returns at once. The rest is
+    /// counted as measured, not as requested, and no further rest is spent.
+    func testACancelledTaskRecordsOneRestAtItsMeasuredLength() async {
+        stubOffload({ false })
+        stubProbe([50])
+        let rests = recordRests()
+        RescoreBackgroundScheduler.isBackgroundedOverride = true
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            var mark = DispatchTime.now().uptimeNanoseconds
+            await RescoreBackgroundScheduler.paceIfBackgrounded(since: &mark, label: "pass-start")
+        }
+        await task.value
+        XCTAssertLessThanOrEqual(rests().count, 1)
+        XCTAssertLessThanOrEqual(RescoreBackgroundScheduler.passPacing.rests, 1)
+        XCTAssertLessThan(RescoreBackgroundScheduler.passPacing.restTotal, 1,
+                          "a rest that returned at once must not count as the \(rests().first ?? 0) s it asked for")
+    }
+
+    // MARK: Pacing call sites (source guards)
+
+    private func source(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// The refresh after a drain is a CPU spike the next pace point must see.
+    func testRefreshAfterTheDrainRecordsACPUSample() throws {
+        let src = try source("Strand/App/AppModel.swift")
+        let fn = try XCTUnwrap(src.range(of: "private func refreshAfterCompletedBackfill()"))
+        let body = String(src[fn.upperBound...].prefix(1500))
+        let refresh = try XCTUnwrap(body.range(of: "await repo.refresh(days: 120)"))
+        XCTAssertTrue(body[refresh.upperBound...].contains("RescoreBackgroundScheduler.recordCPUSample()"))
+    }
+
+    /// The steps calibration walks 60 days with no other pace point, so it needs one per day.
+    func testStepsCalibrationLoopHasAPacePoint() throws {
+        let src = try source("Strand/Data/IntelligenceEngine.swift")
+        let loop = try XCTUnwrap(src.range(of: "for off in 0..<stepsCalDays {"))
+        let body = String(src[loop.upperBound...].prefix(400))
+        XCTAssertTrue(body.contains("paceIfBackgrounded(since: &stepsPaceMark, label: \"steps-"), body)
+    }
+
+    /// A pass that starts right after a drain must be paced before night 0, not only from night 1.
+    func testPassStartPacePointFollowsBeginPassPacing() throws {
+        let src = try source("Strand/Data/IntelligenceEngine.swift")
+        let begin = try XCTUnwrap(src.range(of: "RescoreBackgroundScheduler.beginPassPacing()"))
+        let start = try XCTUnwrap(src.range(of: "label: \"pass-start\")"))
+        XCTAssertLessThan(begin.lowerBound, start.lowerBound)
+        XCTAssertLessThan(src.distance(from: begin.upperBound, to: start.lowerBound), 400)
     }
 }

@@ -306,6 +306,7 @@ enum ScheduledDebugExport {
     /// uncalled: `submitBackgroundRequest()` fails gracefully and the macOS path + "Run now" still work.
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: bgTaskIdentifier, using: nil) { task in
+            LaunchSignals.shared.noteBackgroundTask()
             let completion = TaskCompletionGuard(task: task)
             // iOS can kill the process before our work below returns if the background budget runs out;
             // report that honestly as a failure (so the run is retried) instead of leaving the task
