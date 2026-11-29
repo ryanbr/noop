@@ -17371,60 +17371,60 @@
         }
       }
     },
-    "NOOP hasn't synced with your strap since %@. Open NOOP to catch up.": {
+    "NOOP's newest data from your strap is from %@. Open NOOP to catch up.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP hat sich seit %@ nicht mit deinem Strap synchronisiert. Öffne NOOP, um aufzuholen."
+            "value": "Die neuesten Daten deines Straps in NOOP sind von %@. Öffne NOOP, um aufzuholen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP no se sincroniza con tu pulsera desde %@. Abre NOOP para ponerte al día."
+            "value": "Los datos más recientes de tu pulsera en NOOP son de %@. Abre NOOP para ponerte al día."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP ne s'est pas synchronisé avec votre bracelet depuis %@. Ouvrez NOOP pour rattraper le retard."
+            "value": "Les données les plus récentes de votre bracelet dans NOOP datent de %@. Ouvrez NOOP pour rattraper le retard."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP non si sincronizza con la fascia da %@. Apri NOOP per recuperare."
+            "value": "I dati più recenti della tua fascia in NOOP risalgono a %@. Apri NOOP per recuperare."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP nie synchronizował się z opaską od %@. Otwórz NOOP, aby nadrobić."
+            "value": "Najnowsze dane z opaski w NOOP pochodzą z %@. Otwórz NOOP, aby nadrobić."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "O NOOP não sincroniza com a sua pulseira desde %@. Abra o NOOP para atualizar."
+            "value": "Os dados mais recentes da sua pulseira no NOOP são de %@. Abra o NOOP para atualizar."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP не синхронизировался с вашим браслетом с %@. Откройте NOOP, чтобы наверстать."
+            "value": "Самые свежие данные с вашего браслета в NOOP относятся к %@. Откройте NOOP, чтобы наверстать."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP 自 %@ 起未与你的手环同步。打开 NOOP 以补上数据。"
+            "value": "NOOP 中手环的最新数据截至 %@。打开 NOOP 以补上数据。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "NOOP 自 %@ 起未與你的手環同步。開啟 NOOP 以補上資料。"
+            "value": "NOOP 中手環的最新資料截至 %@。開啟 NOOP 以補上資料。"
           }
         }
       }

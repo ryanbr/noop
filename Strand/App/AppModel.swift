@@ -1692,6 +1692,10 @@ final class AppModel: ObservableObject {
         let battery = await repo.latestBattery()
         let lastBankedTs = await repo.latestBankedRowTs()
         guard battery != nil || lastBankedTs != nil else { return }
+        // The banked-row age is only a WHOOP sync fact: a positively non-WHOOP active device (an Oura or a
+        // generic strap) banks on its own schedule, so the stall notice stays quiet for it.
+        let activeDevice = deviceRegistry.flatMap { reg in reg.devices.first { $0.id == reg.activeDeviceId } }
+        let isWhoop = activeDevice.map { DeviceFamily.forRegistryDevice(model: $0.model, brand: $0.brand) != nil } ?? true
         BatteryNotifier.onStrapNotSeen(
             lastSocPct: battery?.soc.map { Int($0.rounded()) },
             lastTsSec: battery?.ts,
@@ -1699,7 +1703,7 @@ final class AppModel: ObservableObject {
             nowSec: Int(Date().timeIntervalSince1970),
             connected: live.connected,
             enabled: behavior.batteryAlerts,
-            lastBankedRow: lastBankedTs.map { Date(timeIntervalSince1970: TimeInterval($0)) },
+            lastBankedRow: isWhoop ? lastBankedTs.map { Date(timeIntervalSince1970: TimeInterval($0)) } : nil,
             bluetoothKnownOff: BatteryNotifier.isBluetoothKnownOff(ble.radioState))
     }
 
