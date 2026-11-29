@@ -1105,7 +1105,7 @@ final class IntelligenceEngine: ObservableObject {
         // What stops the churn instead is learning only from nights that finished before today
         // (`computeHabitualSleep(finishedBefore:)`): the night still being synced was the one moving.
         // What keeps it affordable is that the post-backfill re-score is COALESCED on both platforms: iOS
-        // debounces `lastSyncedAt` by 2 s (#755), Android gates on `analyzeAfterBackfillScheduled` plus a
+        // refreshes once on the drain-ended event (#1538; it was a 2 s debounce of `lastSyncedAt`, #755), Android gates on `analyzeAfterBackfillScheduled` plus a
         // trailing delay. So this fires once per completed backfill, not once per chunk. That coalescing is
         // load-bearing for the cache — removing it would reintroduce the #1402 storm in a form no signature
         // change can fix.

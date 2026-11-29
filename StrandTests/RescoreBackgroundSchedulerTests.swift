@@ -484,6 +484,29 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
         XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 60_000_000_000))
     }
 
+    /// A drain-ended event ends the grace: with the raw signal down, the 8 s after the fall no longer reads
+    /// as a drain, so the refresh that follows is not deferred (and no forced debt is recorded).
+    func testDrainEndedEndsTheGraceInsideTheWindow() async {
+        isolateDrainSignal()
+        stubOffload { false }
+        let t0: UInt64 = 7_000_000_000_000
+        RescoreBackgroundScheduler.noteOffloadSignalFell(now: t0)
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000), "inside the grace")
+        RescoreBackgroundScheduler.noteDrainEnded()
+        XCTAssertFalse(RescoreBackgroundScheduler.offloadDraining(now: t0 + 1_000_000_000))
+        var ran = false
+        await RescoreBackgroundScheduler.run(isBackground: false, log: { _ in }) { ran = true }
+        XCTAssertTrue(ran)
+    }
+
+    /// The raw signal still wins over a cleared grace.
+    func testDrainEndedDoesNotHideALiveSignal() {
+        isolateDrainSignal()
+        stubOffload { true }
+        RescoreBackgroundScheduler.noteDrainEnded()
+        XCTAssertTrue(RescoreBackgroundScheduler.offloadDraining())
+    }
+
     /// The decision does not start a cold pass in a chunk gap: the raw signal is down but the drain is not over.
     func testNoPassStartsInAChunkGap() async {
         isolateDrainSignal()

@@ -414,26 +414,28 @@ final class AppModel: ObservableObject {
         // A completed backfill has just written strap history. Refresh the dashboard cache,
         // but leave heavyweight analysis to its own guarded/background-friendly path.
         //
-        // #755 COALESCE: a strap whose firmware segments a deep offload into many small HISTORY_COMPLETE
-        // slices stamps `lastSyncedAt` once PER slice (BLEManager.exitBackfilling), seconds apart, for the
-        // whole multi-minute download. Without coalescing each slice fired refreshAfterCompletedBackfill()
-        // , a full repo.refresh (~50 store reads) + analyzeRecent , and every one re-fired TodayView's
-        // ~50-read loadAll, all contending with the backfill's bulk writes on the single-connection store.
-        // On a heavy + actively-syncing history that stacked into a ~10s freeze. `.debounce` collapses the
-        // slice storm: it suppresses the intermediate emissions and fires ONCE, 2s after the stream goes
-        // quiet , i.e. after the LAST slice lands (the backfill is done). Crucially it ALWAYS delivers the
-        // trailing edge, so the dashboard still refreshes with the newly-synced data , freshness is kept,
-        // we just stop re-doing it dozens of times mid-download. removeDuplicates() still drops a slice that
-        // stamped an identical second; the trailing refresh after a real change is never dropped.
-        live.$lastSyncedAt
-            .dropFirst()
-            .compactMap { $0 }
-            .removeDuplicates()
-            .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                Task { [weak self] in await self?.refreshAfterCompletedBackfill() }
-            }
-            .store(in: &hrCancellables)
+        // #1538: a WHOOP drain refreshes on ONE explicit event, `live.drainEndedCount`, which BLEManager
+        // publishes where the chain of offload sessions really ends (caught up, the auto-continue cap, a
+        // dropped link, an abort). It replaces the debounced `lastSyncedAt` sink this used to be, which
+        // fired for two wrong reasons: the value seeded from defaults at connect (so EVERY launch
+        // refreshed and re-scored within seconds of connecting, cold, beside the offload), and, for a
+        // firmware that segments a deep offload into many small HISTORY_COMPLETE slices (#755), once per
+        // slice or, under the 2 s debounce, after a gap between sessions that was not the end (1 s to 13 s
+        // observed). An Oura drain has no such event, so its stamp (`LastSync.Source.oura`) keeps driving
+        // the refresh through the same 2 s debounce and `removeDuplicates()` (#755). The two subscriptions
+        // live in `DrainRefreshWiring` so a test can drive them without building this whole object.
+        hrCancellables.formUnion(DrainRefreshWiring.subscribe(
+            to: live,
+            refreshOnOuraStamp: { [weak self] in await self?.refreshAfterCompletedBackfill() },
+            onDrainEnded: { [weak self] in
+                guard let self else { return }
+                // The drain deferred its re-score while it ran (Task 1), so the debt exists by now. Settle
+                // it here, with the offload over, rather than waiting for the next foreground or BGTask.
+                await DrainRefreshWiring.handleDrainEnded(
+                    endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
+                    refresh: { await self.refreshAfterCompletedBackfill() },
+                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed() })
+            }))
 
         moments = (UserDefaults.standard.array(forKey: "moments") as? [Double] ?? [])
             .map { Date(timeIntervalSince1970: $0) }
@@ -753,8 +755,12 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshAfterCompletedBackfill() async {
-        live.append(log: "Backfill: refreshing dashboard cache from completed sync")
+        live.append(log: "Backfill: refreshing dashboard cache after the drain ended")
+        // Timed so what this costs during a sync is measured rather than guessed (it reads ~50 store
+        // queries on the single-connection store the offload also writes to).
+        let refreshStart = Date()
         await repo.refresh(days: 120)
+        live.append(log: "refresh: 120 days in \(Int(Date().timeIntervalSince(refreshStart) * 1000))ms")
         // Score the freshly-offloaded raw data RIGHT NOW rather than waiting for the next 15-minute
         // analyzeRecent tick , otherwise a just-synced night's Charge / Effort / Rest can take up to
         // 15 minutes to appear on a strap-only (no-import) dashboard. analyzeRecent no-ops if a tick is

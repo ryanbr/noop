@@ -92,6 +92,14 @@ enum RescoreBackgroundScheduler {
         lastOffloadSignalAt = now
     }
 
+    /// `BLEManager` publishes a drain end where the whole chain of offload sessions is over, so the grace
+    /// has nothing left to ride out. Clearing it lets the refresh that follows run, or defer, through
+    /// `decide` on its merits instead of being held for up to `offloadGraceSeconds` by a drain that ended.
+    /// The raw signal still wins: if it is somehow up, `offloadDraining` re-stamps and reports a drain.
+    static func noteDrainEnded() {
+        lastOffloadSignalAt = nil
+    }
+
     /// Whether a drain is under way: the raw signal, or within `offloadGraceSeconds` of it last being up.
     /// The one reader for the decision and the hold, so the two cannot disagree about whether a drain is on.
     static func offloadDraining(now: UInt64 = DispatchTime.now().uptimeNanoseconds) -> Bool {

@@ -5,6 +5,25 @@ import WhoopProtocol
 import WhoopStore
 import OuraProtocol
 
+/// A completed-offload timestamp with its provenance, so a consumer can tell a real sync from the value
+/// restored from defaults at connect.
+public struct LastSync: Equatable {
+    public enum Source: Equatable {
+        /// Restored from persisted defaults at connect. Not a sync that happened in this process.
+        case seed
+        /// A WHOOP `HISTORY_COMPLETE` stamped it.
+        case whoop
+        /// An Oura drain that banked a record stamped it.
+        case oura
+    }
+    public let at: TimeInterval
+    public let source: Source
+    public init(at: TimeInterval, source: Source) {
+        self.at = at
+        self.source = source
+    }
+}
+
 /// Observable snapshot of the live connection + biometric state, driven by FrameRouter
 /// (from decoded frames) and BLEManager (from CoreBluetooth callbacks).
 /// `@MainActor` so SwiftUI views observe it safely; mutators are called on the main queue.
@@ -556,9 +575,27 @@ public final class LiveState: ObservableObject {
     /// won't advance (likely needs a manual reboot; ~never after high-freq-sync removal). Banner-only.
     @Published public var strapNeedsReboot = false
 
+    /// The last successfully-completed offload and where that figure came from. ONE property so a single
+    /// publish carries both: `@Published` sends on willSet, so a separate time and source would let a
+    /// subscriber see a new time beside the old source.
+    @Published public var lastSync: LastSync?
+
     /// Wall time (unix seconds) of the last successfully-completed offload (a sync, even if nothing new
-    /// came — i.e. caught up). Drives the sync tile + the staleness nudge.
-    @Published public var lastSyncedAt: TimeInterval?
+    /// came, i.e. caught up). Drives the sync tile + the staleness nudge. Derived from `lastSync`; it
+    /// includes the value seeded from defaults at connect, which is a display figure, not a new sync.
+    public var lastSyncedAt: TimeInterval? { lastSync?.at }
+
+    /// How many times a drain has ended in this process (see `noteDrainEnded`). A counter rather than a
+    /// flag so every end is a distinct publish, however close together two land.
+    @Published public private(set) var drainEndedCount = 0
+
+    /// Publish that a drain, meaning the whole chain of offload sessions, has really ended, and say why.
+    /// `AppModel` refreshes the dashboard and settles the owed re-score on this event. The caller names
+    /// only a reason it observed; it is logged as given.
+    public func noteDrainEnded(reason: String) {
+        drainEndedCount += 1
+        append(log: "Backfill: drain ended (\(reason))")
+    }
 
     /// Set when an offload ended abnormally (the idle watchdog fired — the strap went quiet mid-sync),
     /// so a stalled history download isn't silent. Cleared by the next successful HISTORY_COMPLETE.
