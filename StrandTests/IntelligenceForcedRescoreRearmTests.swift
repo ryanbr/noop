@@ -113,7 +113,7 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
         XCTAssertFalse(m.computing)                  // settled , no lingering lock, no further reruns queued
     }
 
-    // MARK: - The follow-up goes through the scheduler (F5)
+    // MARK: - The follow-up goes through the scheduler
 
     /// Drives the same call the engine's `defer` makes: a follow-up routed through
     /// `RescoreBackgroundScheduler.run` while backgrounded with a drain running is deferred and leaves the
@@ -196,7 +196,7 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
                        "the mid-pass trigger is announced once")
     }
 
-    /// The F5 fix on the real engine: with the app backgrounded and an offload draining, the follow-up the
+    /// The follow-up fix on the real engine: with the app backgrounded and an offload draining, the follow-up the
     /// first pass's `defer` queues goes through `RescoreBackgroundScheduler.run`, is deferred and left owed,
     /// and no second pass runs. Reverting the `defer` to a bare `analyzeRecent` call fails this: a second
     /// `re-score: done` appears and nothing is logged as deferred.

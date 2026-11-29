@@ -34,7 +34,8 @@ struct DayScanCacheStore {
     private static let queue = DispatchQueue(label: "noop.dayscan-cache", qos: .utility)
 
     /// Header and payload share one file. The header decodes on its own (a plist decoder ignores the keys a
-    /// type does not name), so a stale file is rejected without building any of the `DayResult` graph.
+    /// type does not name), so a stale file is rejected on the header alone,
+    /// and the Codable `DayResult` values are not built for it.
     private struct Header: Codable {
         var formatVersion: Int
         var executableID: String

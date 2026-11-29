@@ -823,7 +823,7 @@ final class IntelligenceEngine: ObservableObject {
                 let followUpDays = preserveUnscoredHistory ? 21 : maxDays
                 let followUpGated = pendingForcedRescoreAllGated
                 pendingForcedRescoreAllGated = true
-                // Through the scheduler like every other trigger (F5): a backgrounded follow-up used to run
+                // Through the scheduler like every other trigger: a backgrounded follow-up used to run
                 // with no deferral, no spacing and no offload hold, which was the 1,104 s pass in the field log.
                 Task {
                     await RescoreBackgroundScheduler.run(
@@ -1161,10 +1161,13 @@ final class IntelligenceEngine: ObservableObject {
         // the in-memory cache would have held had it survived. Nothing restored leaves the signature unset, so
         // the first pass reports `configDropped` as it always did.
         var dayCacheRestored = 0
-        let persistStore = dayScanStore
+        // Only a normal-window pass writes to disk: a deep heal pass (long maxDays, or preserving unscored
+        // history) would otherwise write and prune a window the resume never reads. The in-memory cache is
+        // unaffected, and the seed below still reads whatever an earlier launch left.
+        let persistStore = (maxDays <= 21 && !preserveUnscoredHistory) ? dayScanStore : nil
         if !dayScanCacheLoaded {
             dayScanCacheLoaded = true
-            if let store = persistStore {
+            if let store = dayScanStore {
                 let restored = await Task.detached(priority: .utility) {
                     store.load(configSig: dayCacheConfigSig)
                 }.value

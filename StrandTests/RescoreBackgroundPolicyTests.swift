@@ -167,7 +167,7 @@ final class RescoreBackgroundPolicyTests: XCTestCase {
 
     // MARK: - An offload is draining
 
-    /// F4: the drain's own decode and writes already use CPU, and a cold re-score beside them is what took
+    /// The drain's own decode and writes already use CPU, and a cold re-score beside them is what took
     /// the process past the background limit. While backgrounded, a new pass waits for the drain to end.
     func testBackgroundOffloadDefers() {
         XCTAssertEqual(
