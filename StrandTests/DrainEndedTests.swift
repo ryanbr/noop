@@ -245,6 +245,8 @@ final class DrainEndedTests: XCTestCase {
         live.noteDrainEnded(reason: "auto-continue cap")
         XCTAssertEqual(live.drainEndedCount, 1)
         XCTAssertTrue(live.log.contains { $0.contains("Backfill: drain ended (auto-continue cap)") })
+        XCTAssertTrue(live.log.contains { $0.contains("Backfill: drain ended (auto-continue cap) processCpuTotal=") },
+                      "the drain-end line carries the process CPU total")
     }
 
     // MARK: Call sites in BLEManager (source guards)

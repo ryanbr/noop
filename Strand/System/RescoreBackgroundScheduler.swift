@@ -284,6 +284,23 @@ enum RescoreBackgroundScheduler {
         return seconds(usage.ru_utime) + seconds(usage.ru_stime)
     }
 
+    /// The ` processCpuTotal=<s>s` suffix for a log line: the process CPU total as read, one decimal, or `n/a`
+    /// when the read failed. A cumulative total rather than a delta, so any two lines can be subtracted
+    /// offline (for example hold start to hold end) and each line asserts only what it read.
+    nonisolated static func processCpuField(_ cpuSeconds: Double?) -> String {
+        " processCpuTotal=" + (cpuSeconds.map { String(format: "%.1fs", max(0, $0)) } ?? "n/a")
+    }
+
+    /// The dashboard-refresh timing line, with the process CPU total beside it.
+    nonisolated static func refreshLogLine(milliseconds: Int, cpuSeconds: Double?) -> String {
+        "refresh: 120 days in \(milliseconds)ms" + processCpuField(cpuSeconds)
+    }
+
+    /// Logged once when the `BGProcessingTask` handler begins, so a strap log shows whether the task ever ran.
+    nonisolated static func processingTaskStartedLine(cpuSeconds: Double?) -> String {
+        "re-score: processing task started" + processCpuField(cpuSeconds)
+    }
+
     /// What a completed pass cost, and whether it outlived its background grant.
     ///
     /// The `re-score: done` duration is uptime, which keeps running while the process is suspended, so on
@@ -325,12 +342,12 @@ enum RescoreBackgroundScheduler {
     ) async -> Bool {
         guard await MainActor.run(body: { isHeld() }) else { return false }
         let heldSince = DispatchTime.now().uptimeNanoseconds
-        await MainActor.run { holdLog("re-score: holding while an offload is in progress") }
+        await MainActor.run { holdLog("re-score: holding while an offload is in progress" + processCpuField(processCPUSeconds())) }
         while await MainActor.run(body: { isHeld() }), !Task.isCancelled {
             try? await Task.sleep(nanoseconds: UInt64(pollSeconds * 1_000_000_000))
         }
         let heldSeconds = Int(Double(DispatchTime.now().uptimeNanoseconds &- heldSince) / 1_000_000_000)
-        await MainActor.run { holdLog("re-score: hold ended, resuming (held \(heldSeconds)s)") }
+        await MainActor.run { holdLog("re-score: hold ended, resuming (held \(heldSeconds)s)" + processCpuField(processCPUSeconds())) }
         return true
     }
 
@@ -379,6 +396,7 @@ enum RescoreBackgroundScheduler {
             LaunchSignals.shared.noteBackgroundTask()
             let completion = TaskCompletionGuard(task: task)
             let worker = Task { @MainActor in
+                holdLog(processingTaskStartedLine(cpuSeconds: processCPUSeconds()))
                 await operation()
                 guard !Task.isCancelled else { return }
                 // Re-arm only while work remains. A processing task is single-shot, and re-submitting

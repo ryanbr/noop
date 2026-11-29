@@ -352,6 +352,26 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
                        "re-score: cost cpu=n/a elapsed=3.0s cpuShare=n/a assertionExpired=0 backgrounded=false")
     }
 
+    func testProcessCpuFieldFormats() {
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(12.34), " processCpuTotal=12.3s")
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(nil), " processCpuTotal=n/a")
+        XCTAssertEqual(RescoreBackgroundScheduler.processCpuField(-1), " processCpuTotal=0.0s")
+    }
+
+    func testRefreshLineCarriesCpu() {
+        XCTAssertEqual(RescoreBackgroundScheduler.refreshLogLine(milliseconds: 412, cpuSeconds: 3.26),
+                       "refresh: 120 days in 412ms processCpuTotal=3.3s")
+        XCTAssertEqual(RescoreBackgroundScheduler.refreshLogLine(milliseconds: 0, cpuSeconds: nil),
+                       "refresh: 120 days in 0ms processCpuTotal=n/a")
+    }
+
+    func testProcessingTaskStartedLine() {
+        XCTAssertEqual(RescoreBackgroundScheduler.processingTaskStartedLine(cpuSeconds: 7),
+                       "re-score: processing task started processCpuTotal=7.0s")
+        XCTAssertEqual(RescoreBackgroundScheduler.processingTaskStartedLine(cpuSeconds: nil),
+                       "re-score: processing task started processCpuTotal=n/a")
+    }
+
     func testProcessCPUTimeAdvances() {
         let start = RescoreBackgroundScheduler.processCPUSeconds() ?? 0
         var x = 0.0
@@ -427,8 +447,10 @@ final class RescoreBackgroundSchedulerTests: XCTestCase {
 
         XCTAssertTrue(waited)
         XCTAssertEqual(logged.count, 2, "one line to hold and one to resume, not one per poll")
-        XCTAssertEqual(logged.first, "re-score: holding while an offload is in progress")
+        XCTAssertTrue(logged.first?.hasPrefix("re-score: holding while an offload is in progress processCpuTotal=") == true,
+                      logged.first ?? "")
         XCTAssertTrue(logged.last?.hasPrefix("re-score: hold ended, resuming (held ") == true, logged.last ?? "")
+        XCTAssertTrue(logged.last!.contains(" processCpuTotal="), logged.last ?? "")
     }
 
     /// With nothing to hold for, the pace point returns at once and logs nothing.

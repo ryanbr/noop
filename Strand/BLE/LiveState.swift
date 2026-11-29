@@ -594,7 +594,8 @@ public final class LiveState: ObservableObject {
     /// only a reason it observed; it is logged as given.
     public func noteDrainEnded(reason: String) {
         drainEndedCount += 1
-        append(log: "Backfill: drain ended (\(reason))")
+        append(log: "Backfill: drain ended (\(reason))"
+            + RescoreBackgroundScheduler.processCpuField(RescoreBackgroundScheduler.processCPUSeconds()))
     }
 
     /// Set when an offload ended abnormally (the idle watchdog fired — the strap went quiet mid-sync),

@@ -759,7 +759,9 @@ final class AppModel: ObservableObject {
         // queries on the single-connection store the offload also writes to).
         let refreshStart = Date()
         await repo.refresh(days: 120)
-        live.append(log: "refresh: 120 days in \(Int(Date().timeIntervalSince(refreshStart) * 1000))ms")
+        live.append(log: RescoreBackgroundScheduler.refreshLogLine(
+            milliseconds: Int(Date().timeIntervalSince(refreshStart) * 1000),
+            cpuSeconds: RescoreBackgroundScheduler.processCPUSeconds()))
         // Score the freshly-offloaded raw data RIGHT NOW rather than waiting for the next 15-minute
         // analyzeRecent tick , otherwise a just-synced night's Charge / Effort / Rest can take up to
         // 15 minutes to appear on a strap-only (no-import) dashboard. analyzeRecent no-ops if a tick is
