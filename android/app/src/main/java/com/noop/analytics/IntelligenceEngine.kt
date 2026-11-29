@@ -861,6 +861,7 @@ object IntelligenceEngine {
         val dayCacheConfigSig = listOf(
             baselines1.hrv.toString(), baselines1.restingHR.toString(),
             profile.age.toString(), profile.sex.toString(), profile.stepTicksPerStep.toString(),
+            profile.weightKg.toString(), profile.heightCm.toString(),
             maxHROverride?.toString() ?: "nil",
             tzOffsetSeconds.toString(), sleepNeedHours.toString(),
             sleepConsistency?.toString() ?: "nil", habitualMidsleepSec?.toString() ?: "nil",
@@ -2923,8 +2924,8 @@ object IntelligenceEngine {
      *  budget to say something only this diagnostic needs. The cost is that the two must stay in step,
      *  which [changedConfigField] refuses to guess about when they are not. */
     internal val DAY_CACHE_CONFIG_FIELDS: List<String> = listOf(
-        "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "maxHROverride",
-        "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
+        "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "weightKg", "heightCm",
+        "maxHROverride", "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
         "experimentalSleepV2", "motionAwareWake", "deepHrvWindow", "spo2CandidateDisplay",
         "effortMethod", "dayCycleMode",
     )
