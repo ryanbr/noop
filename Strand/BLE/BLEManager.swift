@@ -1259,6 +1259,8 @@ public final class BLEManager: NSObject, ObservableObject {
     private var bondLoopPausedAt: Date?
     /// NotificationCenter token for the app-foreground salvage probe (installForegroundSalvageProbe).
     private var foregroundSalvageObserver: NSObjectProtocol?
+    /// NotificationCenter token for the leave-the-screen scan handoff (installBackgroundScanHandoff).
+    private var backgroundScanHandoffObserver: NSObjectProtocol?
     /// Multi-WHOOP stale-pin recovery (#52). Consecutive "Encryption/Authentication is insufficient" bond
     /// refusals on the CURRENTLY PINNED peripheral. A stale registry pin (pointing at a strap that bonds to
     /// the official app / isn't really here) makes `connect()` drop the strap that DOES bond and loop
@@ -1384,6 +1386,7 @@ public final class BLEManager: NSObject, ObservableObject {
         router.onStrapSerial = { [weak self] serial in self?.noteHarvardSerial(serial) }   // #1193
         // #78 hole-4: a paused-for-bond-loop strap gets one bounded salvage attempt per app-foreground.
         installForegroundSalvageProbe()
+        installBackgroundScanHandoff()
     }
 
     /// Build the WhoopStore + Collector + Backfiller asynchronously. Safe to call multiple
@@ -1596,6 +1599,7 @@ public final class BLEManager: NSObject, ObservableObject {
         router.onStrapSerial = { [weak self] serial in self?.noteHarvardSerial(serial) }   // #1193
         // #78 hole-4: a paused-for-bond-loop strap gets one bounded salvage attempt per app-foreground.
         installForegroundSalvageProbe()
+        installBackgroundScanHandoff()
     }
 
     // MARK: Public API
@@ -1979,6 +1983,56 @@ public final class BLEManager: NSObject, ObservableObject {
             Task { @MainActor in self?.salvageProbeIfBondLoopPaused() }
         }
         #endif
+    }
+
+    /// Whether a scan still running as the app leaves the screen should become a targeted connect.
+    ///
+    /// `connectCore` already reconnects by identifier when it STARTS off-screen, because iOS throttles
+    /// background scanning until it finds nothing. A scan that started on screen kept scanning after the
+    /// app left, and its family-rotation timer stops while the app is suspended. A field log showed both
+    /// halves: a fresh launch rotated to the WHOOP 4.0 service 9 s in, the user left the app, and the
+    /// phone scanned for a 4.0 for 84 minutes while the paired 5.0 sat in range. It connected one second
+    /// after the next foreground rotated back. A second launch the same evening stalled 25 minutes.
+    ///
+    /// Only with a strap to target (the pinned strap or the last one connected): without one the targeted
+    /// path does not exist and the scan is the only way to find a strap. Never after the user's own
+    /// Disconnect, and never while connected (no scan to hand off). Pure so the policy is tested without
+    /// CoreBluetooth.
+    nonisolated static func shouldHandOffScanOnBackground(isScanning: Bool,
+                                                          connected: Bool,
+                                                          intentionalDisconnect: Bool,
+                                                          hasKnownStrap: Bool) -> Bool {
+        isScanning && !connected && !intentionalDisconnect && hasKnownStrap
+    }
+
+    /// Observe the app leaving the screen and hand a still-running scan to the targeted connect.
+    /// iOS only: macOS apps are not suspended in the background, so their scan keeps working.
+    private func installBackgroundScanHandoff() {
+        #if os(iOS)
+        backgroundScanHandoffObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handOffScanOnBackground() }
+        }
+        #endif
+    }
+
+    /// Stop the on-screen scan and re-enter `connectCore` (behind the same gate as `connectFromSystem`),
+    /// which now takes its off-screen branch: the pinned strap, else the last connected strap, by identifier. That connect has
+    /// no timeout and iOS completes it when the strap advertises, with the app suspended. It also resets
+    /// the scanned family to the persisted one, undoing a rotation that went to the wrong family.
+    private func handOffScanOnBackground() {
+        let hasKnownStrap = preferredPeripheralUUID != nil || Self.lastConnectedPeripheralUUID != nil
+        guard Self.shouldHandOffScanOnBackground(isScanning: central.isScanning,
+                                                 connected: state.connected,
+                                                 intentionalDisconnect: intentionalDisconnect,
+                                                 hasKnownStrap: hasKnownStrap) else { return }
+        // The system-connect gate BEFORE touching the scan, so a refusal leaves the running scan alone.
+        guard whoopConnectAllowed("background-scan-handoff") else { return }
+        log("Left the screen while still scanning - switching to a direct reconnect to the known strap (a background scan rarely finds it)")
+        cancelScanFallback()
+        central.stopScan()
+        connectCore(model: .persisted)
     }
 
     // MARK: Multi-WHOOP (additive — inert on the single-WHOOP path)

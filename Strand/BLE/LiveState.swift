@@ -509,6 +509,26 @@ public final class LiveState: ObservableObject {
     /// The backing store. Mutated only by `append(log:)`.
     private var logBuffer: [String] = []
 
+    /// Lines ever appended to `logBuffer`, so a line's absolute position survives the ring trim.
+    private var logLinesAppended = 0
+
+    /// The newest "Clock correlated:" line's absolute position in the log and the device clock it carries.
+    private var clockCorrelation: (seq: Int, device: Int?)?
+
+    /// #987: the device-side clock from the newest "Clock correlated:" line still in `log`, the same value
+    /// `ConnectionReadout.clockCorrelatedDevice(logLines: log)` returns, kept current at the single log sink.
+    ///
+    /// Recorded per line instead of scanned per read. The Devices and Test Centre readouts read this inside
+    /// a SwiftUI `body`, which runs on every published `LiveState` change. A WHOOP 5/MG never writes the
+    /// line (its clock reply never reaches the correlation path), so the old scan walked all ~5,000 lines
+    /// to the end on each render. During a history drain with the Devices screen open, that held the main
+    /// thread at about 85% CPU and iOS killed the app in the background (`cpu_resource_fatal`), which
+    /// restarted the offload every time the user left the app.
+    public var clockCorrelatedDevice: Int? {
+        guard let c = clockCorrelation, c.seq >= logLinesAppended - logBuffer.count else { return nil }
+        return c.device
+    }
+
     /// Ticks when the log has changed, at most once per `publishCoalesceSeconds` however fast lines arrive.
     ///
     /// This is the property SwiftUI observes for the log. The Android twin is
@@ -813,6 +833,11 @@ public final class LiveState: ObservableObject {
         let tagged = domain.map { "[\($0.id)] " + line } ?? line
         let safe = Self.redactPii(tagged)
         logBuffer.append(safe)
+        logLinesAppended += 1
+        // #987: the same pure parser the readouts used, applied to this one line (see `clockCorrelatedDevice`).
+        if safe.contains("Clock correlated:") {
+            clockCorrelation = (logLinesAppended - 1, ConnectionReadout.clockCorrelatedDevice(logLines: [safe]))
+        }
         // Batched trim: overrun by `trimSlack`, then trim back to the cap in one shot (amortized O(1)/line).
         if logBuffer.count > Self.maxLogLines + Self.trimSlack {
             logBuffer.removeFirst(logBuffer.count - Self.maxLogLines)

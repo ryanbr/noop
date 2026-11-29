@@ -1077,7 +1077,7 @@ private struct ConnectionReadoutPanel: View {
         // #987: clock latch + frame liveness. The correlated device clock is parsed from the same log the
         // export ships (pure ConnectionReadout parsers), the last-frame stamp off the non-published
         // LiveState field FrameRouter writes.
-        let deviceClock = ConnectionReadout.clockCorrelatedDevice(logLines: live.log)
+        let deviceClock = live.clockCorrelatedDevice
         let rtcWarning = ConnectionReadout.rtcWarning(deviceClockUnix: deviceClock,
                                                       strapNewestUnix: live.strapRange?.newestUnix,
                                                       batteryPct: live.batterySamples.last?.soc)
