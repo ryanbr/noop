@@ -60,4 +60,31 @@ enum DrainRefreshWiring {
         guard after == before else { return }
         await settleDeferredRescore()
     }
+
+    /// Settles an owed re-score. `gated` is the drain-end path: it asks the #1146 fingerprint whether any
+    /// input moved, so a drain that banked nothing new does not force a 21-day pass in the background.
+    /// The foreground and BGTask callers pass `false` and force, because they are the moment to finish a
+    /// pass an earlier attempt may have left unfinished.
+    ///
+    /// `analyze` receives `(skipIfUnchanged, triggerLabel)`. A test passes a spy; `AppModel` passes the engine.
+    /// Returns whether a pass was started, so the caller can skip its post-pass publishing when nothing ran.
+    @discardableResult
+    static func settleOwedRescore(gated: Bool,
+                                  computing: Bool,
+                                  log: (String) -> Void,
+                                  analyze: (Bool, String) async -> Void) async -> Bool {
+        // A pass already running holds the owed mark itself and settles it when it finishes; forcing
+        // another would only queue a second full pass behind it.
+        guard RescoreBackgroundScheduler.isRescoreOwed, !computing else { return false }
+        // #2238: force only when the debt is UNPROVEN. A pass that completed and was merely outvoted by a
+        // newer token did advance the watermark, so the fingerprint answers the question.
+        let fromCompletedPass = RescoreBackgroundScheduler.isOwedAfterCompletedPass
+        let skipIfUnchanged = gated || fromCompletedPass
+        let label = skipIfUnchanged ? "resume-gated" : "resume-forced"
+        log("re-score: settling an owed re-score (#1538)"
+            + (gated ? ", gated on the fingerprint at the drain end (#1146)" : "")
+            + (fromCompletedPass ? ", debt is from a completed pass (#2238)" : ""))
+        await analyze(skipIfUnchanged, label)
+        return true
+    }
 }

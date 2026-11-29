@@ -115,6 +115,39 @@ final class DrainEndedTests: XCTestCase {
         XCTAssertTrue(RescoreBackgroundScheduler.isRescoreOwed, "the deferral keeps its debt for a later settle")
     }
 
+    /// Backgrounded, the last attempt 45 min ago, a deferral left a debt, the fingerprint equals the
+    /// watermark so the refresh's gated pass skipped and the token is unchanged. The drain-end settle must
+    /// ask the fingerprint (skipIfUnchanged: true), never force a pass.
+    func testDrainEndSettleNeverForcesAPass() async {
+        UserDefaults.standard.set(Date().timeIntervalSince1970 - 45 * 60,
+                                  forKey: RescoreBackgroundScheduler.lastAttemptStartedAtKey)
+        RescoreBackgroundScheduler.markRescoreOwed()
+        XCTAssertFalse(RescoreBackgroundScheduler.isOwedAfterCompletedPass, "a deferral debt is unproven")
+        var analyzeCalls: [(skip: Bool, label: String)] = []
+        var logs: [String] = []
+        await DrainRefreshWiring.handleDrainEnded(
+            endGrace: {},
+            owedToken: { RescoreBackgroundScheduler.currentOwedToken },
+            refresh: {},
+            settleDeferredRescore: {
+                await DrainRefreshWiring.settleOwedRescore(
+                    gated: true, computing: false, log: { logs.append($0) },
+                    analyze: { analyzeCalls.append(($0, $1)) })
+            })
+        XCTAssertEqual(analyzeCalls.count, 1)
+        XCTAssertTrue(analyzeCalls.allSatisfy { $0.skip }, "no forced pass from a drain end")
+        XCTAssertFalse(logs.joined().contains("could not finish"), "the log must not claim an interruption")
+    }
+
+    /// The foreground and BGTask callers keep forcing an unproven debt.
+    func testUngatedSettleStillForcesAnUnprovenDebt() async {
+        RescoreBackgroundScheduler.markRescoreOwed()
+        var skips: [Bool] = []
+        await DrainRefreshWiring.settleOwedRescore(gated: false, computing: false, log: { _ in },
+                                                   analyze: { s, _ in skips.append(s) })
+        XCTAssertEqual(skips, [false])
+    }
+
     /// A debt that existed before the drain ended, and that the refresh left alone, is still settled here.
     func testDebtOwedBeforeTheDrainEndedIsStillSettled() async {
         RescoreBackgroundScheduler.markRescoreOwed()

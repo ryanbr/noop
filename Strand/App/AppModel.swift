@@ -438,7 +438,7 @@ final class AppModel: ObservableObject {
                     endGrace: { RescoreBackgroundScheduler.noteDrainEnded() },
                     owedToken: { RescoreBackgroundScheduler.currentOwedToken },
                     refresh: { await self.refreshAfterCompletedBackfill() },
-                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed() })
+                    settleDeferredRescore: { await self.runDeferredRescoreIfOwed(gated: true) })
             }))
 
         moments = (UserDefaults.standard.array(forKey: "moments") as? [Double] ?? [])
@@ -728,24 +728,18 @@ final class AppModel: ObservableObject {
     /// Forced rather than `skipIfUnchanged`: an interrupted pass never advanced the watermark — by design,
     /// so that it cannot mark unscored data as scored — so gating on the fingerprint here would be asking
     /// a question whose answer is already known to be "yes, there is work".
-    func runDeferredRescoreIfOwed() async {
+    ///
+    /// `gated` is the drain-end caller only: it asks the #1146 fingerprint instead of forcing, because a
+    /// drain that banked nothing new must not start a 21-day background pass.
+    func runDeferredRescoreIfOwed(gated: Bool = false) async {
         await intelligence.runSleepWearRescoreIfNeeded()
-        // A pass already running here holds the owed mark itself and settles it when it finishes; forcing
-        // another would only queue a second full pass behind it.
-        guard RescoreBackgroundScheduler.isRescoreOwed, !intelligence.computing else { return }
-        // #2238: force only when the debt is UNPROVEN — an interrupted pass, whose watermark was
-        // deliberately never advanced. A pass that COMPLETED and was merely outvoted by a token recorded
-        // mid-pass did advance it, so asking the fingerprint is a real question with a real answer, and a
-        // "nothing changed" answer is the only thing that lets this chain stop.
-        //
-        // Without it a ring draining every 5 minutes re-scores 21 nights continuously while the app is
-        // awake: each pass runs longer than the drain interval, so it always finishes owing a newer debt,
-        // and the resume forces the next one whether or not a single row moved.
-        let fromCompletedPass = RescoreBackgroundScheduler.isOwedAfterCompletedPass
-        live.append(log: "re-score: resuming a pass an earlier attempt could not finish (#1538)"
-                    + (fromCompletedPass ? " — debt is from a completed pass, gating on the fingerprint (#2238)" : ""))
-        await intelligence.analyzeRecent(skipIfUnchanged: fromCompletedPass,
-                                         triggerLabel: fromCompletedPass ? "resume-gated" : "resume-forced")
+        let ran = await DrainRefreshWiring.settleOwedRescore(
+            gated: gated, computing: intelligence.computing,
+            log: { [live] in live.append(log: $0) },
+            analyze: { skip, label in
+                await intelligence.analyzeRecent(skipIfUnchanged: skip, triggerLabel: label)
+            })
+        guard ran else { return }
         #if os(iOS)
         // The deferred pass is the one that finally produces today's score, and it runs with no UI
         // attached — so publish the snapshot here too, for the same reason the post-offload path does.
