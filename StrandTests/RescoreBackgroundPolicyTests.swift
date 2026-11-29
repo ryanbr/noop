@@ -172,7 +172,7 @@ final class RescoreBackgroundPolicyTests: XCTestCase {
     func testBackgroundOffloadDefers() {
         XCTAssertEqual(
             RescoreBackgroundPolicy.decide(isBackground: true, rescoreAlreadyOwed: false, offloadActive: true),
-            .deferToBackgroundTask(reason: "an offload is in progress; the re-score runs once it ends"))
+            .deferToBackgroundTask(reason: "an offload is in progress; the re-score stays owed until a later trigger after it ends"))
     }
 
     /// The user opened the app mid-drain: nothing holds, and Today refreshes without waiting.

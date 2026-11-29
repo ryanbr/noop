@@ -109,7 +109,7 @@ enum RescoreBackgroundPolicy {
 
         if offloadActive, !passInProgress {
             return .deferToBackgroundTask(
-                reason: "an offload is in progress; the re-score runs once it ends")
+                reason: "an offload is in progress; the re-score stays owed until a later trigger after it ends")
         }
 
         if rescoreAlreadyOwed, !passInProgress,
