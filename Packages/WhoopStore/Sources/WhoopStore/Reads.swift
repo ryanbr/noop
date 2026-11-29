@@ -237,6 +237,10 @@ extension WhoopStore {
         }
     }
 
+    /// Whether device `:d` has ever banked a tagged WHOOP 5 beat (channels 5, 6, 7): the `ownerTagged` figure of
+    /// [dayStreamFingerprint]. Shared with the test that pins its query plan.
+    static let ownerTaggedRRSubselect = "EXISTS(SELECT 1 FROM rrInterval WHERE +deviceId = :d AND srcChannel IN (5, 6, 7))"
+
     /// Per-day, per-owner change detector for every scored stream that [hrFingerprint] does NOT witness.
     ///
     /// [analysisFingerprint] answers "did anything change anywhere"; this answers "did THIS night's scored
@@ -254,6 +258,8 @@ extension WhoopStore {
     /// `tsSuspect`, which the key index does not hold, so every beat in the window costs a table lookup;
     /// as five sub-selects they paid it up to five times, and on a 54-hour WHOOP 5 window (~280k beats)
     /// that was 44% of a warm re-score's CPU. The values are unchanged.
+    /// The `ownerTagged` check's unary `+` stops the planner choosing the `(deviceId, ts)` index, which walks every row
+    /// of a WHOOP 4.0 to prove it has no tagged rows.
     ///
     /// The streams are exactly the ones the per-day loop reads and hands to `analyzeDay`:
     /// - `ppgHrSample`: the day's HR read is measured ∪ PPG-derived ([hrSamples]), so a PPG row for a second
@@ -277,7 +283,7 @@ extension WhoopStore {
                   (SELECT COUNT(*) FROM ppgHrSample WHERE deviceId = :d AND ts >= :f AND ts <= :t) AS pc,
                   (SELECT COALESCE(MAX(ts), 0) FROM ppgHrSample WHERE deviceId = :d AND ts >= :f AND ts <= :t) AS pm,
                   rr.rc AS rc, rr.rm AS rm, rr.w5 AS w5, rr.w7 AS w7,
-                  EXISTS(SELECT 1 FROM rrInterval WHERE deviceId = :d AND srcChannel IN (5, 6, 7)) AS w5owner,
+                  \(Self.ownerTaggedRRSubselect) AS w5owner,
                   rr.w4h AS w4h,
                   COALESCE((SELECT QUOTE(brand) || ':' || QUOTE(model) FROM pairedDevice
                             WHERE id = :d), 'absent') AS registry,
