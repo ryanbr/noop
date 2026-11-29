@@ -214,6 +214,8 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
         let saved = keys.map { ($0, defaults.object(forKey: $0)) }
         let savedProvider = RescoreBackgroundScheduler.offloadActive
         let savedStamp = RescoreBackgroundScheduler.lastOffloadSignalAt
+        let savedProbe = RescoreBackgroundScheduler.cpuProbe
+        let savedRestSleep = RescoreBackgroundScheduler.restSleep
         defer {
             for (key, value) in saved {
                 if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
@@ -221,7 +223,15 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
             RescoreBackgroundScheduler.offloadActive = savedProvider
             RescoreBackgroundScheduler.isBackgroundedOverride = nil
             RescoreBackgroundScheduler.lastOffloadSignalAt = savedStamp
+            RescoreBackgroundScheduler.cpuProbe = savedProbe
+            RescoreBackgroundScheduler.restSleep = savedRestSleep
+            RescoreBackgroundScheduler.resetCPUSamplesForTesting()
         }
+        // The backgrounded pass paces by process CPU. The test process has used far more than the budget, so a
+        // real probe would rest up to a minute per pace point for real. A flat probe reads an idle window.
+        RescoreBackgroundScheduler.resetCPUSamplesForTesting()
+        RescoreBackgroundScheduler.cpuProbe = { 0 }
+        RescoreBackgroundScheduler.restSleep = { _ in }
         for key in keys { defaults.removeObject(forKey: key) }
         RescoreBackgroundScheduler.lastOffloadSignalAt = nil
 

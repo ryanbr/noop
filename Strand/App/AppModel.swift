@@ -759,6 +759,8 @@ final class AppModel: ObservableObject {
         // queries on the single-connection store the offload also writes to).
         let refreshStart = Date()
         await repo.refresh(days: 120)
+        // The refresh is a CPU spike right before the pass this function starts; its pace points must see it.
+        RescoreBackgroundScheduler.recordCPUSample()
         live.append(log: RescoreBackgroundScheduler.refreshLogLine(
             milliseconds: Int(Date().timeIntervalSince(refreshStart) * 1000),
             cpuSeconds: RescoreBackgroundScheduler.processCPUSeconds()))

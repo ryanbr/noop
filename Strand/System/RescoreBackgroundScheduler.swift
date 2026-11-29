@@ -98,8 +98,10 @@ enum RescoreBackgroundScheduler {
     /// has nothing left to ride out. Clearing it lets the refresh that follows run, or defer, through
     /// `decide` on its merits instead of being held for up to `offloadGraceSeconds` by a drain that ended.
     /// The raw signal still wins: if it is somehow up, `offloadDraining` re-stamps and reports a drain.
+    /// It also records a process-CPU sample, so the drain's CPU is visible to the next pace point.
     static func noteDrainEnded() {
         lastOffloadSignalAt = nil
+        recordCPUSample()
     }
 
     /// Whether a drain is under way: the raw signal, or within `offloadGraceSeconds` of it last being up.
@@ -316,34 +318,200 @@ enum RescoreBackgroundScheduler {
             + " backgrounded=\(backgroundedAtEnd)"
     }
 
+    // MARK: - Pacing by process CPU
+
+    /// Test seam: reads the process CPU total for a pacing sample.
+    static var cpuProbe: () -> Double? = { processCPUSeconds() }
+
+    /// Test seam: the uptime clock a pacing sample is stamped with, in seconds.
+    static var uptimeProbe: () -> Double = { Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 }
+
+    /// Test seam: how a pace point rests.
+    static var restSleep: (Double) async -> Void = { seconds in
+        _ = try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+
+    /// Test seam: whether each rest is logged. Only under the Test Centre Display and Performance domain;
+    /// there is no re-score domain.
+    static var perRestLogEnabled: () -> Bool = { TestCentre.active(.display) }
+
+    /// Process-CPU samples that `CPUPacingPolicy` reads the trailing window from. Recorded at pace points, on
+    /// every hold poll, at drain end and after the dashboard refresh. Never cleared on backgrounding or after a
+    /// hold: the CPU spent before either still counts against the kernel's window.
+    private(set) static var cpuSamples: [CPUSample] = []
+
+    /// What one pass's pacing did, for the `re-score: pacing` line.
+    struct PassPacingStats: Equatable {
+        var rests = 0
+        var restTotal = 0.0
+        /// The largest process CPU between one pace point's exit and the next one's entry; the policy's headroom.
+        var maxGapCpu = 0.0
+        /// The largest window read from samples alone, counted only when the window was measured: its anchor
+        /// sample sits within `offloadHoldPollSeconds` before the window's start.
+        var maxWindowCpuSampled = 0.0
+        /// Samples whose window was only an upper bound (no sample near the window's start, so it holds CPU
+        /// since launch or since a stale anchor) and so did not raise `maxWindowCpuSampled`.
+        var unboundedWindows = 0
+        var lastPointLabel: String?
+        var lastPointCpu: Double?
+    }
+
+    /// The current pass's pacing, reset by `beginPassPacing`.
+    private(set) static var passPacing = PassPacingStats()
+
+    /// Starts a pass's pacing stats. Samples are kept: CPU from before the pass is still in the window.
+    static func beginPassPacing() {
+        passPacing = PassPacingStats()
+    }
+
+    static func resetCPUSamplesForTesting() {
+        cpuSamples = []
+        passPacing = PassPacingStats()
+    }
+
+    /// Appends a process-CPU sample on the uptime clock and prunes old ones. Records nothing, and returns nil,
+    /// when the CPU read fails. Only a measured window raises `maxWindowCpuSampled`; an upper bound is counted
+    /// in `unboundedWindows` instead, so the pacing line never reports a window it did not observe.
+    @discardableResult
+    static func recordCPUSample() -> CPUSample? {
+        guard let cpu = cpuProbe() else { return nil }
+        let sample = CPUSample(uptime: uptimeProbe(), cpu: cpu)
+        if let window = CPUPacingPolicy.windowCPU(cpuSamples, now: sample) {
+            let start = sample.uptime - CPUPacingPolicy.windowSeconds
+            if let anchor = cpuSamples.last(where: { $0.uptime <= start }),
+               anchor.uptime >= start - offloadHoldPollSeconds {
+                passPacing.maxWindowCpuSampled = max(passPacing.maxWindowCpuSampled, window)
+            } else {
+                passPacing.unboundedWindows += 1
+            }
+        }
+        cpuSamples = CPUPacingPolicy.pruned(cpuSamples + [sample], now: sample.uptime)
+        return sample
+    }
+
+    /// Once per pass, beside `re-score: cost`.
+    nonisolated static func pacingLogLine(_ s: PassPacingStats) -> String {
+        func f(_ v: Double) -> String { String(format: "%.1f", v) }
+        return "re-score: pacing processCpuBudget=\(f(CPUPacingPolicy.budgetSeconds))s/"
+            + "\(Int(CPUPacingPolicy.windowSeconds))s rests=\(s.rests) restTotal=\(f(s.restTotal))s"
+            + " maxGapCpu=\(f(s.maxGapCpu))s maxWindowCpuSampled=\(f(s.maxWindowCpuSampled))s"
+            + " unboundedWindows=\(s.unboundedWindows)"
+    }
+
+    /// A pace point's entry: samples and measures the gap from the previous point's exit. Logs a gap above
+    /// `gapLogThresholdSeconds`, naming both points, so a long unit can be found.
+    private static func enterPacePoint(label: String) -> CPUSample? {
+        let entry = recordCPUSample()
+        if let entry, let from = passPacing.lastPointCpu {
+            let gap = max(0, entry.cpu - from)
+            passPacing.maxGapCpu = max(passPacing.maxGapCpu, gap)
+            if gap > CPUPacingPolicy.gapLogThresholdSeconds {
+                holdLog("re-score: process CPU gap \(String(format: "%.1f", gap))s between "
+                        + "\(passPacing.lastPointLabel ?? "?") and \(label)")
+            }
+        }
+        return entry
+    }
+
+    /// A pace point's exit, after any hold and rests, so neither counts toward the next gap.
+    private static func exitPacePoint(label: String, sample: CPUSample?) {
+        passPacing.lastPointLabel = label
+        passPacing.lastPointCpu = sample?.cpu
+    }
+
+    /// The CPU policy's rest, the window it read, and whether the app is still backgrounded, in one main-actor
+    /// hop. A hold or a rest can span a foregrounding, so the state is re-read here rather than trusted from
+    /// the pace point's entry. The window ends at the newest sample, not at `now`: another caller (drain end,
+    /// the refresh, a hold poll) may have recorded one since, and a window ending before it reads a series
+    /// that goes backwards. A nil rest means there is no usable CPU reading.
+    private static func restStep(now: CPUSample?) -> (rest: Double?, window: Double?, background: Bool) {
+        let background = isBackgrounded
+        guard let now else { return (nil, nil, background) }
+        let end = cpuSamples.last ?? now
+        return (CPUPacingPolicy.restSeconds(cpuSamples, now: end, headroom: passPacing.maxGapCpu),
+                CPUPacingPolicy.windowCPU(cpuSamples, now: end), background)
+    }
+
+    /// Counts a rest that just ended, at the length actually slept, logs it when enabled, and takes the sample
+    /// after it.
+    private static func noteRest(_ seconds: Double, window: Double?) -> CPUSample? {
+        passPacing.rests += 1
+        passPacing.restTotal += seconds
+        if perRestLogEnabled() {
+            holdLog("re-score: pacing rest \(String(format: "%.1f", seconds))s window="
+                    + (window.map { String(format: "%.1fs", $0) } ?? "n/a"))
+        }
+        return recordCPUSample()
+    }
+
     /// Rest between units of re-score work when backgrounded, so the pass stays under iOS's background CPU
-    /// limit instead of being killed by it (`RescoreBackgroundPolicy.backgroundRestPerWorkSecond`). `mark` is
-    /// the uptime the work since the last rest started at, in nanoseconds. It is left alone until a quantum of
-    /// work has built up (`backgroundWorkQuantumSeconds`), so short units run back to back, and it is reset
-    /// after a rest or in the foreground.
-    nonisolated static func paceIfBackgrounded(since mark: inout UInt64) async {
+    /// limit instead of being killed by it. `CPUPacingPolicy` decides from measured process CPU, which also
+    /// counts the drain, the refresh and BLE beside the pass; the wall-time rule
+    /// (`RescoreBackgroundPolicy.restSeconds`) is the fallback when the CPU read fails. `mark` is the uptime the
+    /// work since the last rest started at, in nanoseconds, read only by that fallback. It is reset after a
+    /// hold, a rest, or in the foreground. `label` names this point in the gap line.
+    ///
+    /// In order: an entry sample closes the gap since the previous point; a backgrounded drain holds the pass,
+    /// sampling every poll; then up to `maxRestsPerPacePoint` rests while the window is over budget and the app
+    /// is still backgrounded, re-read before each rest. The foreground samples and never rests.
+    nonisolated static func paceIfBackgrounded(since mark: inout UInt64, label: String) async {
+        let (entry, background) = await MainActor.run { () -> (CPUSample?, Bool) in
+            let entry = enterPacePoint(label: label)
+            let background = isBackgrounded
+            if !background { exitPacePoint(label: label, sample: entry) }
+            return (entry, background)
+        }
+        guard background else {
+            mark = DispatchTime.now().uptimeNanoseconds
+            return
+        }
+        var exit = entry
         // An offload is draining while backgrounded: do no work at all until it ends. BLE keeps the process
-        // awake, so the wait costs no CPU, and the drain's own decode and writes get the whole budget.
-        if await holdWhileOffloadActive() { mark = DispatchTime.now().uptimeNanoseconds }
-        let workSeconds = Double(DispatchTime.now().uptimeNanoseconds &- mark) / 1_000_000_000
-        let background = await MainActor.run { isBackgrounded }
-        let rest = RescoreBackgroundPolicy.restSeconds(afterWorkSeconds: workSeconds, isBackground: background)
-        if rest > 0 { try? await Task.sleep(nanoseconds: UInt64(rest * 1_000_000_000)) }
-        if rest > 0 || !background { mark = DispatchTime.now().uptimeNanoseconds }
+        // awake, so the wait costs no CPU, and the drain's own decode and writes get the whole budget. The
+        // window is not reset after it: the drain's CPU is exactly what the rests below must see.
+        if await holdWhileOffloadActive() {
+            mark = DispatchTime.now().uptimeNanoseconds
+            exit = await MainActor.run { recordCPUSample() }
+        }
+        for _ in 0..<CPUPacingPolicy.maxRestsPerPacePoint {
+            let (policyRest, window, background) = await MainActor.run { [exit] in restStep(now: exit) }
+            // Foregrounded during the hold or a rest: never rest there, whatever the window holds.
+            guard background else {
+                mark = DispatchTime.now().uptimeNanoseconds
+                break
+            }
+            let rest = policyRest ?? RescoreBackgroundPolicy.restSeconds(
+                afterWorkSeconds: Double(DispatchTime.now().uptimeNanoseconds &- mark) / 1_000_000_000,
+                isBackground: background)
+            guard rest > 0 else { break }
+            let sleep = await MainActor.run { restSleep }
+            let restStart = DispatchTime.now().uptimeNanoseconds
+            await sleep(rest)
+            mark = DispatchTime.now().uptimeNanoseconds
+            // A cancelled task (the processing task expired) returns from the sleep at once, so the rest is
+            // counted as measured, not as requested.
+            let slept = Double(mark &- restStart) / 1_000_000_000
+            exit = await MainActor.run { noteRest(slept, window: window) }
+            // The wall-time fallback rests once per point, as it always did. A cancelled task cannot rest.
+            if policyRest == nil || Task.isCancelled { break }
+        }
+        await MainActor.run { exitPacePoint(label: label, sample: exit) }
     }
 
     /// Wait, without consuming CPU, while the app is backgrounded and an offload is draining. Returns whether
     /// it waited at all, so the caller can reset its work mark: time spent held is not work.
     /// `isHeld` defaults to the real condition and is a parameter only so a test can drive it, since
     /// `isBackgrounded` is always false on macOS.
+    /// `onPoll` runs at every poll; it records a CPU sample, so the drain's CPU is in the pacing window.
     nonisolated static func holdWhileOffloadActive(
         pollSeconds: Double = offloadHoldPollSeconds,
-        isHeld: @MainActor () -> Bool = { isBackgrounded && offloadDraining() }
+        isHeld: @MainActor () -> Bool = { isBackgrounded && offloadDraining() },
+        onPoll: @MainActor () -> Void = { recordCPUSample() }
     ) async -> Bool {
         guard await MainActor.run(body: { isHeld() }) else { return false }
         let heldSince = DispatchTime.now().uptimeNanoseconds
         await MainActor.run { holdLog("re-score: holding while an offload is in progress" + processCpuField(processCPUSeconds())) }
-        while await MainActor.run(body: { isHeld() }), !Task.isCancelled {
+        while await MainActor.run(body: { onPoll(); return isHeld() }), !Task.isCancelled {
             try? await Task.sleep(nanoseconds: UInt64(pollSeconds * 1_000_000_000))
         }
         let heldSeconds = Int(Double(DispatchTime.now().uptimeNanoseconds &- heldSince) / 1_000_000_000)

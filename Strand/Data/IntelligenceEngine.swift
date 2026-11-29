@@ -933,6 +933,12 @@ final class IntelligenceEngine: ObservableObject {
         // Kotlin post-offload gate makes the same point in its own words: "captured before the run,
         // written only on success".
         let owedToken = RescoreBackgroundScheduler.markRescoreOwed(passStarting: true)
+        // Pace before night 0 too: the night loop's point skips offset 0, and a post-offload pass starts
+        // right after the drain, with its CPU still in the kernel's window. After the debt is marked, so a
+        // process killed while this point holds or rests still leaves the work owed.
+        RescoreBackgroundScheduler.beginPassPacing()
+        var passStartPaceMark = DispatchTime.now().uptimeNanoseconds
+        await RescoreBackgroundScheduler.paceIfBackgrounded(since: &passStartPaceMark, label: "pass-start")
         let up = UserProfile(weightKg: profile.weightKg, heightCm: profile.heightCm,
                              age: Double(profile.age), sex: profile.sex,
                              stepTicksPerStep: profile.stepTicksPerStep)
@@ -1256,7 +1262,9 @@ final class IntelligenceEngine: ObservableObject {
             }
             var paceMark = DispatchTime.now().uptimeNanoseconds
             for offset in 0..<maxDays {
-                if offset > 0 { await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark) }
+                if offset > 0 {
+                    await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark, label: "night-\(offset)")
+                }
                 let dayStart = nowLocalMidnight - offset * 86_400
                 let day = AnalyticsEngine.dayString(dayStart, offsetSec: tzOffset)
                 // #2517: the day window is a fixed 86,400 seconds and a transition day is not, so the
@@ -2293,8 +2301,8 @@ final class IntelligenceEngine: ObservableObject {
             maxDays: maxDays, strictCanonicalAlias: strictCanonicalAlias)
         var appliedLegacySnapshots: [String: LegacyScoreSnapshot] = [:]
         var paceMark = DispatchTime.now().uptimeNanoseconds
-        for night in scoredNights {
-            await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark)
+        for (index, night) in scoredNights.enumerated() {
+            await RescoreBackgroundScheduler.paceIfBackgrounded(since: &paceMark, label: "pass2-\(index)")
             // #299: scope the edits to THIS day before folding. A userEdited row / hand-logged nap belongs
             // to exactly ONE day — the day its night ENDS on, matching the daily's end-day bucket. `endTs`
             // is stable under a bedtime edit (only the onset/`startTsAdjusted` moves), so end-day is the
@@ -2818,7 +2826,10 @@ final class IntelligenceEngine: ObservableObject {
             var motionReused = 0
             var motionFolded = 0
             var motionWindow: Set<String> = []
+            // Declared inside the detached closure: a captured var cannot be mutated from here.
+            var stepsPaceMark = DispatchTime.now().uptimeNanoseconds
             for off in 0..<stepsCalDays {
+                if off > 0 { await RescoreBackgroundScheduler.paceIfBackgrounded(since: &stepsPaceMark, label: "steps-\(off)") }
                 let dayMid = Self.midnightLocal(nowLocalMidnight - off * 86_400, offsetSec: tzOffset)
                 let dayEnd = dayMid + 86_400 - 1
                 let dayKey = AnalyticsEngine.dayString(dayMid, offsetSec: tzOffset)
@@ -3130,6 +3141,7 @@ final class IntelligenceEngine: ObservableObject {
             elapsedSeconds: elapsed,
             assertionExpiries: RescoreBackgroundScheduler.assertionExpiries - reScoreExpiriesAtStart,
             backgroundedAtEnd: RescoreBackgroundScheduler.isBackgrounded), nil)
+        diagnosticSink?(RescoreBackgroundScheduler.pacingLogLine(RescoreBackgroundScheduler.passPacing), nil)
         // #1681: a pass that completes while leaving the mark SET looks identical in a capture to one that
         // cleared it. Rare-event evidence, so always-on: it costs a line only when it actually happens,
         // and it is exactly what is missing when someone reports the app re-scoring on every launch.

@@ -37,7 +37,8 @@ enum RescoreBackgroundPolicy {
         case deferToBackgroundTask(reason: String)
     }
 
-    /// How long a backgrounded pass rests per second of work it just did.
+    /// How long a backgrounded pass rests per second of work it just did, under the wall-time fallback
+    /// (`restSeconds`), used only when the process CPU read fails. `CPUPacingPolicy` paces otherwise.
     ///
     /// What actually killed the background passes was CPU, not time: iOS terminates a background process
     /// that holds more than 80% CPU over 60 s (`cpu_resource_fatal`). A cold pass is roughly 144 s of
@@ -63,7 +64,8 @@ enum RescoreBackgroundPolicy {
     /// opportunity per ten seconds of work instead of one per night.
     static let backgroundWorkQuantumSeconds: Double = 10
 
-    /// Seconds to rest after `workSeconds` of re-score work done since the last rest. Zero until a quantum of
+    /// The fallback rest when the process CPU read fails (`CPUPacingPolicy` decides otherwise): seconds to
+    /// rest after `workSeconds` of re-score work done since the last rest. Zero until a quantum of
     /// work has accumulated (`backgroundWorkQuantumSeconds`), and always zero in the foreground, where no CPU
     /// limit applies and the user is waiting on the result. A non-finite measurement rests zero.
     static func restSeconds(afterWorkSeconds workSeconds: Double, isBackground: Bool) -> Double {
@@ -133,8 +135,9 @@ enum RescoreBackgroundPolicy {
     /// routinely terminated by iOS for memory, not CPU, so a pass interrupted that way is ordinary, and the
     /// processing task it escalates to is granted rarely if ever. On one phone a pass left unfinished at
     /// 11:25 deferred every offload until the app was next opened: 19 hours, with no score for the night
-    /// in between. Pacing (`backgroundRestPerWorkSecond`) is what keeps a background attempt under the CPU
-    /// limit now, so this only needs to stop a retry on every offload, not forever.
+    /// in between. Pacing (`CPUPacingPolicy`, with `restSeconds` as the fallback when the CPU read fails) is
+    /// what keeps a background attempt under the CPU limit now, so this only needs to stop a retry on every
+    /// offload, not forever.
     static let interruptedRetryCooldownSeconds: Double = 30 * 60
 
     /// The least time between the starts of two backgrounded offload re-scores.
