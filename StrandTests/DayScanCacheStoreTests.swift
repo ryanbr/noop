@@ -113,7 +113,7 @@ final class DayScanCacheStoreTests: XCTestCase {
         XCTAssertNotNil(UUID(uuidString: String(id.split(separator: "+")[0])))
     }
 
-    func testNoGravityRule() {
+    func testDayPersistsOnlyWithAtLeastTwoGravityRows() {
         XCTAssertFalse(DayScanCacheStore.persistsDay(gravityRows: 0))
         XCTAssertFalse(DayScanCacheStore.persistsDay(gravityRows: 1))
         XCTAssertTrue(DayScanCacheStore.persistsDay(gravityRows: 2))

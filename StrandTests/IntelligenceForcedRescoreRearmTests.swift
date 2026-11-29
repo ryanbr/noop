@@ -196,7 +196,7 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
                        "the mid-pass trigger is announced once")
     }
 
-    /// The follow-up fix on the real engine: with the app backgrounded and an offload draining, the follow-up the
+    /// The follow-up on the real engine: with the app backgrounded and an offload draining, the follow-up the
     /// first pass's `defer` queues goes through `RescoreBackgroundScheduler.run`, is deferred and left owed,
     /// and no second pass runs. Reverting the `defer` to a bare `analyzeRecent` call fails this: a second
     /// `re-score: done` appears and nothing is logged as deferred.
@@ -228,7 +228,7 @@ final class IntelligenceForcedRescoreRearmTests: XCTestCase {
             RescoreBackgroundScheduler.resetCPUSamplesForTesting()
         }
         // The backgrounded pass paces by process CPU. The test process has used far more than the budget, so a
-        // real probe would rest up to a minute per pace point for real. A flat probe reads an idle window.
+        // real probe would make each pace point rest for up to a minute. A flat probe reads an idle window.
         RescoreBackgroundScheduler.resetCPUSamplesForTesting()
         RescoreBackgroundScheduler.cpuProbe = { 0 }
         RescoreBackgroundScheduler.restSleep = { _ in }

@@ -867,7 +867,7 @@ public final class OuraLiveSource: NSObject, ObservableObject {
         }
     }
 
-    /// Stamp `LiveState.lastSyncedAt` after a drain that COMPLETED and actually banked something, so the
+    /// Stamp `LiveState.lastSync` (source `.oura`) after a drain that COMPLETED and actually banked something, so the
     /// ring's freshly-offloaded history gets scored now instead of waiting on the 15-minute periodic tick.
     ///
     /// WHY THIS EXISTS: `AppModel` re-scores off a debounced `live.$lastSync` sink (the `.oura` source)

@@ -2,14 +2,13 @@ import XCTest
 import Combine
 @testable import Strand
 
-/// Pins the drain-ended refresh contract (#1538, follow-up to the held background re-score).
+/// Pins the drain-ended refresh contract (#1538).
 ///
-/// The dashboard refresh and the owed re-score used to hang off a debounced `lastSyncedAt` change. The
-/// connect-time seed of a persisted value produced that change on every launch, so every launch refreshed
-/// and re-scored within seconds of connecting, and a WHOOP drain split into many `HISTORY_COMPLETE` slices
-/// could not say when it was actually done. `BLEManager` now publishes one explicit event where a drain
-/// really ends; these tests drive `LiveState` and the wiring `AppModel` installs, with spies in place of
-/// the refresh and re-score work.
+/// The dashboard refresh and the owed re-score run on one explicit drain-ended event that `BLEManager`
+/// publishes where a drain really ends. A debounced `lastSyncedAt` change cannot drive them: the
+/// connect-time seed of a persisted value would refresh and re-score on every launch, and a WHOOP drain
+/// split into many `HISTORY_COMPLETE` slices cannot say when it is done. These tests drive `LiveState` and
+/// the wiring `AppModel` installs, with spies in place of the refresh and re-score work.
 @MainActor
 final class DrainEndedTests: XCTestCase {
 
@@ -36,7 +35,7 @@ final class DrainEndedTests: XCTestCase {
 
     private func total(_ spy: Spy) -> Int { spy.ouraRefreshes + spy.drainRefreshes }
 
-    /// The case this whole change exists for: the persisted value seeded at connect is not a sync.
+    /// The persisted value seeded at connect is not a sync.
     func testSeedDoesNotRefresh() async throws {
         let (live, spy, bag) = makeWired()
         live.lastSync = LastSync(at: 1, source: .seed)
@@ -231,7 +230,7 @@ final class DrainEndedTests: XCTestCase {
         withExtendedLifetime(bag) {}
     }
 
-    /// One publish carries the time and the source together, and the old readers keep working.
+    /// One publish carries the time and the source together, and `lastSyncedAt` stays derived from it.
     func testLastSyncedAtIsDerivedFromLastSync() {
         let live = LiveState()
         XCTAssertNil(live.lastSyncedAt)

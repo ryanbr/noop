@@ -6,10 +6,9 @@ import Foundation
 /// opened from the Home Screen, so it says the state came back, not that iOS started the process. Only the
 /// launch options' `.bluetoothCentrals` key says that. Restored state is logged beside the cause instead.
 ///
-/// A strap log with a long gap and no disconnect line could not say whether iOS had relaunched the app for
-/// Bluetooth, woken it for a background task, or the person had opened it. Each fact below is something the
-/// process saw happen; nothing here infers a cause from timing, scene order or the absence of a signal, so
-/// `unknown` is a real answer.
+/// The line tells a Bluetooth relaunch, a background-task wake and an opened app apart. Each fact below is
+/// something the process saw happen; nothing here infers a cause from timing, scene order or the absence of
+/// a signal, so `unknown` is a real answer.
 enum LaunchCause: String {
     case bluetoothRelaunch = "bluetooth-relaunch"
     case backgroundTask = "background-task"

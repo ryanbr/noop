@@ -417,16 +417,14 @@ final class AppModel: ObservableObject {
         // A completed backfill has just written strap history. Refresh the dashboard cache,
         // but leave heavyweight analysis to its own guarded/background-friendly path.
         //
-        // #1538: a WHOOP drain refreshes on ONE explicit event, `live.drainEndedCount`, which BLEManager
-        // publishes where the chain of offload sessions really ends (caught up, the auto-continue cap, a
-        // dropped link, an abort). It replaces the debounced `lastSyncedAt` sink this used to be, which
-        // fired for two wrong reasons: the value seeded from defaults at connect (so EVERY launch
-        // refreshed and re-scored within seconds of connecting, cold, beside the offload), and, for a
-        // firmware that segments a deep offload into many small HISTORY_COMPLETE slices (#755), once per
-        // slice or, under the 2 s debounce, after a gap between sessions that was not the end (1 s to 13 s
-        // observed). An Oura drain has no such event, so its stamp (`LastSync.Source.oura`) keeps driving
-        // the refresh through the same 2 s debounce and `removeDuplicates()` (#755). The two subscriptions
-        // live in `DrainRefreshWiring` so a test can drive them without building this whole object.
+        // #1538: a WHOOP drain refreshes once, on `live.drainEndedCount`, which BLEManager publishes where
+        // the chain of offload sessions really ends (caught up, the auto-continue cap, a dropped link, an
+        // abort). A `lastSyncedAt` change cannot mark that end: the value seeded from defaults at connect
+        // changes it on every launch, and a firmware that segments a deep offload into many small
+        // HISTORY_COMPLETE slices (#755) changes it once per slice, with gaps of 1 s to 13 s between
+        // sessions. An Oura drain has no such event, so its stamp (`LastSync.Source.oura`) drives the
+        // refresh through a 2 s debounce and `removeDuplicates()` (#755). The two subscriptions live in
+        // `DrainRefreshWiring` so a test can drive them without building this whole object.
         hrCancellables.formUnion(DrainRefreshWiring.subscribe(
             to: live,
             refreshOnOuraStamp: { [weak self] in await self?.refreshAfterCompletedBackfill() },

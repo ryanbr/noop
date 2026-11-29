@@ -1,7 +1,7 @@
 import XCTest
 @testable import Strand
 
-/// The pure CPU pacing policy behind the background re-score (R4.1 to R4.5).
+/// The pure CPU pacing policy behind the background re-score.
 ///
 /// iOS kills a background process that uses more than 48 CPU-s in a 60 s window. The policy reads that
 /// window from process-CPU samples, so the cases below pin the arithmetic (budget 30, hysteresis 10) and the
@@ -165,7 +165,7 @@ final class CPUPacingPolicyTests: XCTestCase {
     /// Drain held for 120 s at 0.75 CPU-s/s with a sample on every 5 s hold poll, then Bluetooth at 0.2 and
     /// six re-score units of 10 s CPU, a pace point before each.
     func testDrainThenUnitStaysUnderTheLedger() {
-        // Today's rule: the work mark is reset after the hold, so the first unit lands on the drain.
+        // Baseline: the wall-time rule resets its work mark after the hold, so the first unit lands on the drain.
         var old = Sim()
         old.idleRate = 0.2
         for _ in 0..<24 { old.advance(5, rate: 0.75) }

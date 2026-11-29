@@ -749,7 +749,9 @@ final class IntelligenceEngine: ObservableObject {
     /// re-running is harmless, but a persisted flag skips it on every later launch. Runs BEFORE the normal
     /// `analyzeRecent` loop so the rescore it triggers operates on an already-cleaned DB.
     func runTimestampHealIfNeeded(historyDays: Int = 4000) async {
-        guard !RescoreBackgroundScheduler.isBackgrounded else { return }   // same guard as runHistoryRepairIfNeeded
+        // The heal can start a full-history re-score, so like `runHistoryRepairIfNeeded` it waits for the
+        // foreground and leaves its flags for the next foreground run.
+        guard !RescoreBackgroundScheduler.isBackgrounded else { return }
         // Run when the one-shot heal hasn't run yet OR a sync just flagged a re-heal (#547 re-pollution): a
         // wandering-clock strap re-sends bad-dated records across syncs, so a single on-upgrade pass can't
         // be the only line of defence. The pending flag is cleared below once the re-heal completes.
@@ -1131,8 +1133,8 @@ final class IntelligenceEngine: ObservableObject {
         // What stops the churn instead is learning only from nights that finished before today
         // (`computeHabitualSleep(finishedBefore:)`): the night still being synced was the one moving.
         // What keeps it affordable is that the post-backfill re-score is COALESCED on both platforms: iOS
-        // refreshes once on the drain-ended event (#1538; it was a 2 s debounce of `lastSyncedAt`, #755), Android gates on `analyzeAfterBackfillScheduled` plus a
-        // trailing delay. So this fires once per completed backfill, not once per chunk. That coalescing is
+        // refreshes once on the drain-ended event (#1538), Android gates on `analyzeAfterBackfillScheduled`
+        // plus a trailing delay. So this fires once per completed backfill, not once per chunk. That coalescing is
         // load-bearing for the cache — removing it would reintroduce the #1402 storm in a form no signature
         // change can fix.
         // Field names live in `dayCacheConfigFields`, in this exact order. Kept there rather than here so
@@ -1295,7 +1297,8 @@ final class IntelligenceEngine: ObservableObject {
 
                 // ── #1005 BATTERY: per-day reuse (see `dayScanCache`) ───────────────────────────────
                 // Reuse this night's already-scored `DayScan` when its scored inputs are provably unchanged
-                // since we last scored it in an earlier pass (possibly an earlier launch of this build), skipping the 7 stream reads + `analyzeDay`. Gated to a
+                // since we last scored it in an earlier pass (possibly an earlier launch of this build),
+                // skipping the 7 stream reads + `analyzeDay`. Gated to a
                 // registered WHOOP owner (4.0 or 5/MG) via the UN-coalesced `forRegistryDevice` — which
                 // returns nil for a ring/import/unknown, so the cache never treats one as a WHOOP (a ring's
                 // `providedSleep` could change a day without an HR move; a WHOOP normally streams gravity, so

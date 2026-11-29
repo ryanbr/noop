@@ -94,8 +94,9 @@ enum RescoreBackgroundPolicy {
     ///   - offloadActive: a strap offload is draining right now. While backgrounded, a NEW pass does not start
     ///     beside it: the decode and writes already cost CPU, and a cold re-score on top of them is what
     ///     pushed the process past iOS's background CPU limit. The work is owed, not dropped, until a later
-    ///     trigger settles it: the drain-end refresh, the processing task, or the next foreground. A pass already running (`passInProgress`) is not blocked here, it waits at
-    ///     its own pace points (`RescoreBackgroundScheduler.paceIfBackgrounded`).
+    ///     trigger settles it: the drain-end refresh, the processing task, or the next foreground. A pass
+    ///     already running (`passInProgress`) is not blocked here; it waits at its own pace points
+    ///     (`RescoreBackgroundScheduler.paceIfBackgrounded`).
     static func decide(isBackground: Bool,
                        isRealUpdate: Bool = true,
                        rescoreAlreadyOwed: Bool,

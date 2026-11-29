@@ -3,7 +3,7 @@ import WhoopProtocol
 import WhoopStore
 @testable import Strand
 
-/// Pins R5: the #547 timestamp heal does not start in a background wake. The heal can trigger a full-history
+/// Pins that the #547 timestamp heal does not start in a background wake. The heal can trigger a full-history
 /// rescore, which a backgrounded process cannot afford under the iOS CPU limit, so it waits for the
 /// foreground the same way `runHistoryRepairIfNeeded` does, leaving both flags as they were so it still runs.
 final class TimestampHealBackgroundGuardTests: XCTestCase {
