@@ -2470,6 +2470,15 @@ public final class BLEManager: NSObject, ObservableObject {
         seq = seq &+ 1
         let frame = command.frame(seq: seq, payload: payload)
         p.writeValue(Data(frame), for: ch, type: writeType)
+        if command == .historicalDataResult {
+            // Same throttle as the puffin path above, sharing its counter: one ack per history chunk
+            // otherwise, and the chunk count is the thing that scales with the backlog.
+            historicalAckLogCounter += 1
+            if historicalAckLogCounter == 1 || historicalAckLogCounter.isMultiple(of: 25) {
+                log("→ \(command.label) ack #\(historicalAckLogCounter) payload=\(hex(payload))")
+            }
+            return
+        }
         log("→ \(command.label) payload=\(hex(payload))")
     }
 
@@ -2742,6 +2751,7 @@ public final class BLEManager: NSObject, ObservableObject {
     /// "between two sessions" from "done" (a gap between auto-continued sessions ranged 1 s to 13 s).
     private func publishDrainEnded(reason: String) {
         guard drainEndGate.takeEnd() else { return }
+        router.flushStrapConsoleSuppressionSummary()
         state.noteDrainEnded(reason: reason)
     }
 

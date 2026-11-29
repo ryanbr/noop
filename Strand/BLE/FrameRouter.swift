@@ -822,12 +822,43 @@ public final class FrameRouter {
         rejectTally.absorbReassemblerHeaderDrops(monotonicTotal)
     }
 
+    /// Whether a strap console line reaches the log. Outside a drain every line does. During a drain the
+    /// strap narrates each burst (about a quarter of a WHOOP 4.0 drain log, the per-burst
+    /// "History burst success. Trim:" line alone is 527 of 6,950), so the lines move behind the Test
+    /// Centre Connection mode. Pure so the four combinations are testable without a strap.
+    nonisolated static func shouldMirrorStrapConsole(backfilling: Bool, connectionModeOn: Bool) -> Bool {
+        !backfilling || connectionModeOn
+    }
+
+    /// Console lines withheld since the last `flushStrapConsoleSuppressionSummary`. Counted, never dropped
+    /// silently: the summary line below is what keeps this path from going quiet.
+    private var strapConsoleSuppressed = 0
+
     /// The one place the strap's own narration reaches the log, so the live and offload paths cannot
-    /// drift in what they emit. Capped at 300 characters to match the Kotlin twin exactly.
+    /// drift in what they emit. Capped at 300 characters. The Kotlin twin (`WhoopBleClient`) still
+    /// mirrors every line during a drain, so the two platforms no longer match exactly here.
     private func appendStrapConsole(_ parsed: ParsedFrame) {
         guard parsed.typeName == "CONSOLE_LOGS",
               let txt = parsed.parsed["log"]?.stringValue, !txt.isEmpty else { return }
-        state.append(log: "strap: \(String(txt.prefix(300)))")
+        mirrorStrapConsole(text: txt, backfilling: state.backfilling,
+                           connectionModeOn: TestCentre.active(.connection))
+    }
+
+    func mirrorStrapConsole(text: String, backfilling: Bool, connectionModeOn: Bool) {
+        guard Self.shouldMirrorStrapConsole(backfilling: backfilling, connectionModeOn: connectionModeOn) else {
+            strapConsoleSuppressed += 1
+            return
+        }
+        state.append(log: "strap: \(String(text.prefix(300)))")
+    }
+
+    /// Say how many console lines this drain withheld, once, then reset. Silent when none were. Called
+    /// when the drain ends; the count covers every session of the drain, hence "this drain".
+    func flushStrapConsoleSuppressionSummary() {
+        guard strapConsoleSuppressed > 0 else { return }
+        let n = strapConsoleSuppressed
+        strapConsoleSuppressed = 0
+        state.append(log: "strap console: \(n) lines not mirrored during this drain (Connection mode off)")
     }
 
     func dispatchLiveGestureIfFresh(frame: [UInt8], now: Int = Int(Date().timeIntervalSince1970)) {

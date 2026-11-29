@@ -1127,6 +1127,37 @@ public final class LiveState: ObservableObject {
         return safe.isEmpty ? "<name>" : "<name> " + safe.joined(separator: " ")
     }
 
+    // The text rules of `redactPii`, compiled once. `replacingOccurrences(.regularExpression)` compiled
+    // every pattern on every call, and a WHOOP 4.0 drain logs thousands of lines. Patterns, options and
+    // replacement templates are exactly the ones the call sites carried, and the call sites keep their
+    // order. A pattern that failed to compile would silently stop redacting, so these trap instead
+    // (the redaction suites compile all of them on first use).
+    nonisolated private static func rx(_ pattern: String,
+                                       _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
+        do { return try NSRegularExpression(pattern: pattern, options: options) }
+        catch { preconditionFailure("redactPii pattern does not compile: \(pattern)") }
+    }
+
+    nonisolated private static func replaceAll(_ re: NSRegularExpression, _ template: String,
+                                               in s: String) -> String {
+        re.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length),
+                                    withTemplate: template)
+    }
+
+    private static let macRegex = rx(
+        "([0-9A-Fa-f]{2}):[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:([0-9A-Fa-f]{2})")
+    private static let whoopSerialRegex = rx(
+        "WHOOP (?=[0-9A-Za-z]{6,})[0-9A-Za-z]*[0-9][0-9A-Za-z]*")
+    private static let peripheralUUIDRegex = rx(
+        "(?![0-9A-Fa-f]{8}-(?:0000-1000-8000-00805f9b34fb|8d6d-82b8-614a-1c8cb0f8dcc6))[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}",
+        .caseInsensitive)
+    private static let whoopIdNoopRegex = rx("whoop-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}(-noop)")
+    private static let whoopIdRegex = rx("whoop-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}")
+    private static let ouraIdNoopRegex = rx("oura-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}(-noop)")
+    private static let ouraIdRegex = rx("oura-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}")
+    private static let possessiveDeviceNameRegex = rx(
+        "[\\p{L}\\p{N}_.\\-]+(['\u{2019}]s\\s+(?i:whoop))")
+
     private static let hexRunRegex = try? NSRegularExpression(pattern: "[0-9a-fA-F]{16,}")
 
     nonisolated static func redactPii(_ s: String) -> String {
@@ -1147,9 +1178,7 @@ public final class LiveState: ObservableObject {
                 out = rebuilt
             }
         }
-        out = out.replacingOccurrences(
-            of: "([0-9A-Fa-f]{2}):[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:([0-9A-Fa-f]{2})",
-            with: "$1:••:••:••:••:$2", options: .regularExpression)
+        out = Self.replaceAll(Self.macRegex, "$1:••:••:••:••:$2", in: out)
         // #1193 field capture: the old rule required a DIGIT straight after "WHOOP ", but real serials
         // start with letters as often as digits - "WHOOP MGB0779473" sat unredacted in a log attached to
         // an issue while "WHOOP 4C1594026" beside it was masked. The rule now accepts any alnum run of 6+
@@ -1159,12 +1188,9 @@ public final class LiveState: ObservableObject {
         // service 1150" is a real diagnostic line, and PUFFIN is six alnum characters. A serial always
         // carries a digit; a word does not. "WHOOP 4.0" stays untouched for a different reason - the dot
         // stops the run at one character, short of the six the lookahead demands.
-        out = out.replacingOccurrences(
-            of: "WHOOP (?=[0-9A-Za-z]{6,})[0-9A-Za-z]*[0-9][0-9A-Za-z]*", with: "WHOOP <serial>", options: .regularExpression)
+        out = Self.replaceAll(Self.whoopSerialRegex, "WHOOP <serial>", in: out)
         // Mask a CoreBluetooth peripheral UUID, but NOT a standard-BLE / WHOOP-vendor service UUID.
-        out = out.replacingOccurrences(
-            of: "(?![0-9A-Fa-f]{8}-(?:0000-1000-8000-00805f9b34fb|8d6d-82b8-614a-1c8cb0f8dcc6))[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}",
-            with: "<device>", options: [.regularExpression, .caseInsensitive])
+        out = Self.replaceAll(Self.peripheralUUIDRegex, "<device>", in: out)
         // #1303: an ADOPTED device id (`whoop-<SERIAL>`) is a device identifier in every line that prints
         // an id. Neither rule above catches it — the MAC rule wants MAC shape and the serial rule wants the
         // literal "WHOOP " then a DIGIT, while an adopted id is `whoop-` + a serial commonly starting with
@@ -1173,24 +1199,16 @@ public final class LiveState: ObservableObject {
         // what lets a reader tell derived rows from measured ones. Six-character minimum matches
         // `minSerialLength`, so `my-whoop` and `my-whoop-noop` are untouched. Kotlin twin in
         // `redactStrapLogPii`.
-        out = out.replacingOccurrences(
-            of: "whoop-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}(-noop)",
-            with: "whoop-$1…$2", options: .regularExpression)
-        out = out.replacingOccurrences(
-            of: "whoop-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}",
-            with: "whoop-$1…", options: .regularExpression)
+        out = Self.replaceAll(Self.whoopIdNoopRegex, "whoop-$1…$2", in: out)
+        out = Self.replaceAll(Self.whoopIdRegex, "whoop-$1…", in: out)
         // #2092: an Oura device id (`oura-<serial>`) is the same #1303 gap for the OTHER brand — neither
         // rule above catches it, since the prefix isn't "whoop-". Exact same shape (3-character prefix +
         // `…`, matching `OuraSerialIdentity.logSafe`) and the same `-noop`-suffix-preserving pair, since
         // `DeviceRegistryStore.computedSuffix` is brand-agnostic — an Oura device gets a `oura-<serial>
         // -noop` sibling the same way a WHOOP strap does. Applied AFTER the WHOOP rules but that ordering
         // is not load-bearing: the two prefixes never overlap. Kotlin twin in `redactStrapLogPii`.
-        out = out.replacingOccurrences(
-            of: "oura-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}(-noop)",
-            with: "oura-$1…$2", options: .regularExpression)
-        out = out.replacingOccurrences(
-            of: "oura-([A-Za-z0-9]{3})[A-Za-z0-9-]{3,}",
-            with: "oura-$1…", options: .regularExpression)
+        out = Self.replaceAll(Self.ouraIdNoopRegex, "oura-$1…$2", in: out)
+        out = Self.replaceAll(Self.ouraIdRegex, "oura-$1…", in: out)
         // The account holder's NAME, as WHOOP writes it into the advertised local name. WHOOP names a
         // strap "<FirstName>'s Whoop" by default and the scan path logs that name on every discovery, so
         // the shareable log (#445) we ask people to attach to public issues carried a real person's name.
@@ -1204,9 +1222,7 @@ public final class LiveState: ObservableObject {
         // "Ryan". A multi-token rule cannot tell a name from the surrounding log text and would swallow
         // "Discovered" with it. A fully custom name with no possessive stays a known gap. Kotlin twin in
         // `redactStrapLogPii` as `PII_DEVICE_NAME_RE`.
-        out = out.replacingOccurrences(
-            of: "[\\p{L}\\p{N}_.\\-]+(['\u{2019}]s\\s+(?i:whoop))",
-            with: "<name>$1", options: .regularExpression)
+        out = Self.replaceAll(Self.possessiveDeviceNameRegex, "<name>$1", in: out)
         return out
     }
 

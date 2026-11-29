@@ -46,4 +46,56 @@ final class StrapConsoleMirrorTests: XCTestCase {
                           + "redundant with `handle` and silent during a sync")
         }
     }
+
+    // MARK: - Per-drain suppression (#1538)
+
+    /// Outside a drain every line mirrors; during one, only with the Connection mode on.
+    func testPredicateFourCombinations() {
+        XCTAssertTrue(FrameRouter.shouldMirrorStrapConsole(backfilling: false, connectionModeOn: false))
+        XCTAssertTrue(FrameRouter.shouldMirrorStrapConsole(backfilling: false, connectionModeOn: true))
+        XCTAssertFalse(FrameRouter.shouldMirrorStrapConsole(backfilling: true, connectionModeOn: false))
+        XCTAssertTrue(FrameRouter.shouldMirrorStrapConsole(backfilling: true, connectionModeOn: true))
+    }
+
+    private func summaryLines(_ live: LiveState) -> [String] {
+        live.log.filter { $0.contains("lines not mirrored during this drain") }
+    }
+
+    /// Three withheld lines produce exactly one summary, carrying the count, and nothing else reaches the log.
+    func testSuppressedLinesAreSummarisedOnce() {
+        let live = LiveState()
+        let router = FrameRouter(state: live)
+        for i in 0..<3 {
+            router.mirrorStrapConsole(text: "History burst success. Trim: \(i)",
+                                      backfilling: true, connectionModeOn: false)
+        }
+        XCTAssertTrue(live.log.filter { $0.contains("strap:") }.isEmpty, "withheld lines must not be logged")
+        XCTAssertTrue(summaryLines(live).isEmpty, "the summary is written at drain end, not per line")
+
+        router.flushStrapConsoleSuppressionSummary()
+        XCTAssertEqual(summaryLines(live).count, 1)
+        XCTAssertTrue(summaryLines(live)[0].contains("strap console: 3 lines not mirrored during this drain "
+                                                     + "(Connection mode off)"), "\(summaryLines(live))")
+
+        router.flushStrapConsoleSuppressionSummary()
+        XCTAssertEqual(summaryLines(live).count, 1, "the counter resets; a second flush says nothing")
+    }
+
+    /// Lines that were mirrored leave nothing to summarise.
+    func testNoSummaryWhenNothingWasSuppressed() {
+        let live = LiveState()
+        let router = FrameRouter(state: live)
+        router.mirrorStrapConsole(text: "PullStats: Data: 4", backfilling: false, connectionModeOn: false)
+        router.mirrorStrapConsole(text: "PullStats: Data: 5", backfilling: true, connectionModeOn: true)
+        router.flushStrapConsoleSuppressionSummary()
+        XCTAssertTrue(summaryLines(live).isEmpty)
+        XCTAssertEqual(live.log.filter { $0.contains("strap:") }.count, 2)
+    }
+
+    /// The WHOOP 4 ack line shares the puffin throttle rather than logging every chunk.
+    func testWhoop4AckLineIsThrottledLikePuffin() throws {
+        let src = try bleManagerSource()
+        XCTAssertTrue(src.contains("ack #\\(historicalAckLogCounter) payload=\\(hex(payload))"),
+                      "the WHOOP 4 history ack must log as `ack #N` on the shared counter")
+    }
 }
