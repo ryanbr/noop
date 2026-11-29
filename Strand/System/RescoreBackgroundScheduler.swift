@@ -374,6 +374,7 @@ enum RescoreBackgroundScheduler {
     static func register(perform operation: @escaping @MainActor () async -> Void,
                          onExpire: @escaping @MainActor () -> Void = {}) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil) { task in
+            LaunchSignals.shared.noteBackgroundTask()
             let completion = TaskCompletionGuard(task: task)
             let worker = Task { @MainActor in
                 await operation()

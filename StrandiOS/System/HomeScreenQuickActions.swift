@@ -60,6 +60,9 @@ final class HomeScreenQuickActionAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         HomeScreenQuickAction.install(in: application)
+        // Launch diagnostics: iOS states in the launch options when it started this process to deliver
+        // Bluetooth central events, the same fact `willRestoreState` reports a moment later.
+        if launchOptions?[.bluetoothCentrals] != nil { LaunchSignals.shared.noteRestored() }
         return true
     }
 
@@ -142,6 +145,11 @@ final class HomeScreenQuickActionSceneDelegate: NSObject, UIWindowSceneDelegate,
         await StandardHRLifecycleFlush.run(event: event) { reason in
             await ble.flushStandardHRForLifecycle(reason: reason)
         }
+    }
+
+    /// Launch diagnostics: the scene reached the foreground, which is the only thing `user` is named from.
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        LaunchSignals.shared.noteSceneActive()
     }
 
     @Published private(set) var pendingAction: HomeScreenQuickAction?

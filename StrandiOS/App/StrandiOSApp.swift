@@ -99,6 +99,13 @@ struct StrandiOSApp: App {
         // iOS's own daily report of NOOP's CPU, memory, disk writes, hangs and exits, and its crash/hang reports,
         // one strap-log line each. Registering is the whole cost; iOS gathers and delivers them (MetricKitLog).
         MetricKitLog.shared.attach(to: model.live)
+        // One line per launch: how this process started and how long the strap log was silent before it, so a
+        // gap in a report needs no inference. The silence is measured now, before this run's own lines.
+        LaunchSignals.shared.arm(
+            silence: LiveState.archive.previousRunLastWrite().map { Date().timeIntervalSince($0) },
+            emit: { [weak model] line in
+                Task { @MainActor in model?.live.append(log: AppModel.stamped(line)) }
+            })
         // The buzz and the strap-gesture claim are injected, so the controller itself knows nothing
         // about BLE and stays testable.
         let liftSession = LiftSessionController(

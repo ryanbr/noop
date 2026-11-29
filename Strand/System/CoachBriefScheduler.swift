@@ -391,6 +391,7 @@ enum CoachBriefScheduler {
     static func register(generateBrief: @escaping () async -> String?, log: @escaping (String) -> Void) {
         logBackgroundFailure = log
         BGTaskScheduler.shared.register(forTaskWithIdentifier: bgTaskIdentifier, using: nil) { task in
+            LaunchSignals.shared.noteBackgroundTask()
             let completion = TaskCompletionGuard(task: task)
             let worker = Task { @MainActor in
                 task.expirationHandler = { completion.finish(success: false) }

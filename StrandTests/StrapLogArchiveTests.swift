@@ -193,4 +193,36 @@ final class StrapLogArchiveTests: XCTestCase {
             "",
         ]).joined(separator: "\n"))
     }
+
+    /// Task 5 (launch diagnostics): the silence before a launch is measured from the newest segment of the run
+    /// before it, by run and segment order rather than by whichever file has the latest date, and the current
+    /// run and the carried-over ring are never counted.
+    func testPreviousRunLastWriteIsNewestSegmentOfPreviousRun() throws {
+        XCTAssertNil(process(at: 0).previousRunLastWrite(), "a first launch has no earlier run")
+
+        let older = process(at: 0, segment: 30)
+        older.importLegacy(["ring line"])
+        older.append("aaaaaaaaaaaaaaaaaaaa")
+        let previous = process(at: 1000, segment: 30)
+        for line in ["bbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccc", "dddddddddddddddddddd"] { previous.append(line) }
+        let current = process(at: 2000, segment: 30)
+        current.append("eeeeeeeeeeeeeeeeeeee")
+
+        func stamp(_ name: String, _ seconds: TimeInterval) throws {
+            try FileManager.default.setAttributes([.modificationDate: t0.addingTimeInterval(seconds)],
+                                                  ofItemAtPath: directory.appendingPathComponent(name).path)
+        }
+        let previousRun = Int64(((t0.timeIntervalSince1970 + 1000) * 1000).rounded())
+        let olderRun = Int64((t0.timeIntervalSince1970 * 1000).rounded())
+        let currentRun = Int64(((t0.timeIntervalSince1970 + 2000) * 1000).rounded())
+        try stamp(StrapLogArchive.legacyFileName, 9000)
+        try stamp(StrapLogArchive.fileName(run: olderRun, segment: 0), 9000)
+        try stamp(StrapLogArchive.fileName(run: previousRun, segment: 0), 1100)
+        try stamp(StrapLogArchive.fileName(run: previousRun, segment: 1), 1200)
+        try stamp(StrapLogArchive.fileName(run: previousRun, segment: 2), 1500)
+        try stamp(StrapLogArchive.fileName(run: currentRun, segment: 0), 2100)
+
+        let found = try XCTUnwrap(current.previousRunLastWrite())
+        XCTAssertEqual(found.timeIntervalSince1970, t0.timeIntervalSince1970 + 1500, accuracy: 1)
+    }
 }
