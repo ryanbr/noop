@@ -271,9 +271,8 @@ final class AppModel: ObservableObject {
         RescoreBackgroundScheduler.holdLog = { [live] line in live.append(log: line) }
         // `backfilling` falls at every offload chunk boundary; the scheduler rides that out for its grace
         // window, timed from the real fall (the sink runs in willSet, so only the timestamp is read).
-        live.$backfilling.dropFirst().sink { raw in
-            if !raw { RescoreBackgroundScheduler.noteOffloadSignalFell() }
-        }.store(in: &hrCancellables)
+        DrainRefreshWiring.subscribeOffloadFall(to: live) { RescoreBackgroundScheduler.noteOffloadSignalFell() }
+            .store(in: &hrCancellables)
         // Workouts & GPS test mode (Test Centre): wire the Repository (auto-detect inputs/why + cross-source
         // dedup decisions) and the GPS recorder (fix-progress) tagged sinks to the SAME shareable strap log.
         // Each emitter re-checks `TestCentre.active(.workouts)` before building a line, so these wirings are

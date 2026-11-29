@@ -31,6 +31,15 @@ enum DrainRefreshWiring {
         return [oura, drain]
     }
 
+    /// Calls `onFell` on each real true-to-false edge of `live.backfilling`. A disconnect assigns false
+    /// unconditionally, which is not a chunk boundary and must not stamp the scheduler's grace window.
+    static func subscribeOffloadFall(to live: LiveState, onFell: @escaping () -> Void) -> AnyCancellable {
+        live.$backfilling
+            .removeDuplicates()
+            .dropFirst()
+            .sink { raw in if !raw { onFell() } }
+    }
+
     /// What a drain end does, in order: end the scheduler's grace window, refresh the dashboard, then settle
     /// the re-score the drain deferred while it ran. The grace goes first because the refresh runs its own
     /// gated re-score through `RescoreBackgroundScheduler.run`: left up, it would still read "an offload is

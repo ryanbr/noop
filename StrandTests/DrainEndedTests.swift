@@ -127,6 +127,22 @@ final class DrainEndedTests: XCTestCase {
         XCTAssertEqual(settled, 1)
     }
 
+    /// A disconnect assigns `backfilling = false` while it is already false; only a real fall stamps the grace.
+    func testOnlyARealFallOfBackfillingNotesTheOffloadFall() {
+        let live = LiveState()
+        var falls = 0
+        let bag = DrainRefreshWiring.subscribeOffloadFall(to: live) { falls += 1 }
+        live.backfilling = false
+        XCTAssertEqual(falls, 0, "a false over false is not an edge")
+        live.backfilling = true
+        XCTAssertEqual(falls, 0)
+        live.backfilling = false
+        XCTAssertEqual(falls, 1)
+        live.backfilling = false
+        XCTAssertEqual(falls, 1)
+        withExtendedLifetime(bag) {}
+    }
+
     // MARK: DrainEndGate (the latch BLEManager.publishDrainEnded consults)
 
     /// A disconnect or abort with no offload session behind it is not a drain end.
