@@ -312,7 +312,7 @@ enum BatteryNotifier {
         case .syncStalled(let since):
             let when = syncStalledSinceLabel(since, now: now)
             post(identifier: "sync-stalled",
-                 title: String(localized: "Sync stalled"),
+                 title: String(localized: "No new strap data"),
                  body: String(localized: "NOOP's newest data from your strap is from \(when). Open NOOP to catch up."))
             d.set(Int(since.timeIntervalSince1970), forKey: syncStalledNotifiedRowKey)
         }

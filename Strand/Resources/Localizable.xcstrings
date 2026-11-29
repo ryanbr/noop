@@ -17313,60 +17313,60 @@
         }
       }
     },
-    "Sync stalled": {
+    "No new strap data": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Synchronisierung hängt"
+            "value": "Keine neuen Strap-Daten"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronización detenida"
+            "value": "Sin datos nuevos de la pulsera"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Synchronisation bloquée"
+            "value": "Aucune nouvelle donnée du bracelet"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronizzazione ferma"
+            "value": "Nessun nuovo dato dalla fascia"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Synchronizacja zatrzymana"
+            "value": "Brak nowych danych z opaski"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronização parada"
+            "value": "Sem novos dados da pulseira"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Синхронизация остановилась"
+            "value": "Нет новых данных с браслета"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步已停滞"
+            "value": "没有新的手环数据"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步已停滯"
+            "value": "沒有新的手環資料"
           }
         }
       }
