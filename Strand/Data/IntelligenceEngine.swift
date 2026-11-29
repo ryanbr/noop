@@ -100,8 +100,8 @@ final class IntelligenceEngine: ObservableObject {
     /// `static let` inherits that isolation, and neither a nonisolated function nor a synchronous test
     /// could then touch it. `[String]` is Sendable, so sharing it is safe.
     nonisolated static let dayCacheConfigFields: [String] = [
-        "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "maxHROverride",
-        "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
+        "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "weightKg", "heightCm",
+        "maxHROverride", "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
         "experimentalSleepV2", "motionAwareWake", "deepHrvWindow", "spo2CandidateDisplay",
         "effortMethod", "dayCycleMode",
     ]
@@ -1095,6 +1095,8 @@ final class IntelligenceEngine: ObservableObject {
             String(describing: baselines1.hrv),
             String(describing: baselines1.restingHR),
             String(up.age.bitPattern), up.sex, String(up.stepTicksPerStep.bitPattern),
+            // Weight and height feed the calorie figure inside every scored day.
+            String(up.weightKg.bitPattern), String(up.heightCm.bitPattern),
             maxHR.map { String($0.bitPattern) } ?? "nil",
             "\(tzOffset)",
             String(sleepNeedHours.bitPattern),

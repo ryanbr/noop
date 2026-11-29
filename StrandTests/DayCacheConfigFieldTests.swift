@@ -1,4 +1,5 @@
 import XCTest
+import WhoopStore
 @testable import Strand
 
 /// Swift twin of the Kotlin `DayCacheConfigFieldTest`: which config field dropped the day cache.
@@ -37,14 +38,14 @@ final class DayCacheConfigFieldTests: XCTestCase {
             "rhrBaseline"
         )
         XCTAssertEqual(
-            IntelligenceEngine.changedConfigField(previous: fullSig(), current: fullSig { $0[15] = "moved" }),
+            IntelligenceEngine.changedConfigField(previous: fullSig(), current: fullSig { $0[17] = "moved" }),
             "dayCycleMode"
         )
     }
 
     /// Several at once happens on a settings change that touches more than one knob.
     func testSeveralMoversAreAllNamed() {
-        let after = fullSig { $0[0] = "a"; $0[14] = "b" }
+        let after = fullSig { $0[0] = "a"; $0[16] = "b" }
         XCTAssertEqual(IntelligenceEngine.changedConfigField(previous: fullSig(), current: after),
                        "hrvBaseline+effortMethod")
     }
@@ -70,12 +71,50 @@ final class DayCacheConfigFieldTests: XCTestCase {
 
     /// The two platforms must describe the same fields in the same order, or the same drop is reported
     /// as two different causes depending on which phone the reporter happens to hold.
-    func testTheFieldListMatchesTheKotlinTwin() {
+    func testTheFieldListIsPinned() {
         XCTAssertEqual(IntelligenceEngine.dayCacheConfigFields, [
-            "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "maxHROverride",
-            "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
+            "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "weightKg", "heightCm",
+            "maxHROverride", "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
             "experimentalSleepV2", "motionAwareWake", "deepHrvWindow", "spo2CandidateDisplay",
             "effortMethod", "dayCycleMode",
         ])
+    }
+
+    /// Weight and height feed the calorie figure in every scored day, and a persisted cache outlives the
+    /// launch, so an edit to either must read as a config drop rather than serve the old calories.
+    @MainActor
+    func testAWeightEditDropsTheDayCache() async throws {
+        let defaults = UserDefaults.standard
+        let keys = ["noop.analyzeWatermark", RescoreBackgroundScheduler.owedKey,
+                    RescoreBackgroundScheduler.owedTokenKey, RescoreBackgroundScheduler.lastPassSecondsKey,
+                    RescoreBackgroundScheduler.lastAttemptStartedAtKey,
+                    RescoreBackgroundScheduler.owedAfterCompletedPassKey]
+        let saved = keys.map { ($0, defaults.object(forKey: $0)) }
+        defer {
+            for (key, value) in saved {
+                if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+        }
+        for key in keys { defaults.removeObject(forKey: key) }
+
+        let store = try await WhoopStore.inMemory()
+        let repo = Repository(deviceId: "test")
+        repo.setStoreForTesting(store)
+        let profile = ProfileStore()
+        let savedWeight = profile.weightKg
+        defer { profile.weightKg = savedWeight }
+        let engine = IntelligenceEngine(repo: repo, profile: profile, deviceId: "test")
+        var logged: [String] = []
+        engine.diagnosticSink = { line, _ in logged.append(line) }
+
+        await engine.analyzeRecent(maxDays: 2, force: true)
+        logged.removeAll()
+        await engine.analyzeRecent(maxDays: 2, force: true)
+        XCTAssertFalse(logged.contains { $0.contains("configDropped") }, "an unchanged profile keeps the cache")
+
+        profile.weightKg = savedWeight + 5
+        logged.removeAll()
+        await engine.analyzeRecent(maxDays: 2, force: true)
+        XCTAssertTrue(logged.contains { $0.contains("configDropped(weightKg)") }, "log: \(logged)")
     }
 }
