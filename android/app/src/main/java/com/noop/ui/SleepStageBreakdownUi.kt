@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +60,16 @@ internal fun StageBreakdownRows(s: Stages, palette: SleepStagePalette = SleepSta
     }
 }
 
+/** Localized display label for a canonical sleep stage key ("Awake" / "REM" / "Light" / "Deep"). */
+@Composable
+internal fun localizedSleepStage(stage: String): String = when (canonicalStage(stage)) {
+    "awake" -> stringResource(R.string.ja_ext_g01_sleep_stage_awake)
+    "rem" -> stringResource(R.string.ja_ext_g01_sleep_stage_rem)
+    "light" -> stringResource(R.string.ja_ext_g01_sleep_stage_light)
+    "deep" -> stringResource(R.string.ja_ext_g01_sleep_stage_deep)
+    else -> stage
+}
+
 /**
  * One WHOOP-style stage row. `fraction = minutes / total` sets the PipBar fill; `percent` is the night's
  * apportioned share (so the four rows sum to 100). Mirrors the macOS SleepView.stageBreakdownRow.
@@ -66,14 +77,20 @@ internal fun StageBreakdownRows(s: Stages, palette: SleepStagePalette = SleepSta
 @Composable
 private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, color: Color, percent: Int) {
     val fraction = if (total > 0.0) (minutes / total).coerceIn(0.0, 1.0) else 0.0
+    val displayStage = localizedSleepStage(stage)
+    val rowDesc = stringResource(
+        R.string.l10n_sleep_screen_stage_durationtext_minutes_percent_percent_of_477dbf14,
+        displayStage,
+        durationText(minutes),
+        percent,
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Metrics.space10),
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription =
-                    uiString(R.string.l10n_sleep_screen_stage_durationtext_minutes_percent_percent_of_477dbf14, stage, durationText(minutes), percent)
+                contentDescription = rowDesc
             },
     ) {
         Box(
@@ -83,7 +100,7 @@ private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, col
                 .background(color),
         )
         Text(
-            stage.uppercase(Locale.getDefault()),
+            displayStage.uppercase(Locale.getDefault()),
             style = NoopType.overline,
             color = Palette.textPrimary,
             maxLines = 1,
@@ -385,7 +402,7 @@ internal fun FilledHypnogram(
                 ),
             ) {
                 Text(
-                    hit.stage.uppercase(),
+                    localizedSleepStage(hit.stage).uppercase(Locale.getDefault()),
                     style = NoopType.footnote,
                     color = Palette.textSecondary,
                     maxLines = 1,
@@ -425,7 +442,7 @@ internal fun SleepStageLegend(palette: SleepStagePalette) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(stageColorForRamp(label, palette)))
-                Text(label, style = NoopType.caption, color = Palette.textSecondary, maxLines = 1)
+                Text(localizedSleepStage(label), style = NoopType.caption, color = Palette.textSecondary, maxLines = 1)
             }
         }
     }
@@ -506,8 +523,13 @@ private fun HypnogramTimeAxis(ticks: List<Pair<Float, String>>) {
 }
 
 /** One-line a11y summary of the smoothed hypnogram (stage count) — the collapsed node for [FilledHypnogram]. */
+@Composable
 private fun hypnogramSummaryFor(intervals: List<StageInterval>): String =
-    if (intervals.isEmpty()) "Sleep stages, no data" else "Sleep stage timeline, ${intervals.size} segments"
+    if (intervals.isEmpty()) {
+        stringResource(R.string.ja_ext_g01_hypnogram_no_data)
+    } else {
+        stringResource(R.string.ja_ext_g01_hypnogram_segments_a11y, intervals.size)
+    }
 
 /**
  * The onset · midpoint · wake clock-label row under a night timeline. Extracted from

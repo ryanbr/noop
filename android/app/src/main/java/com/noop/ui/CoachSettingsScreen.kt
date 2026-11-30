@@ -117,7 +117,7 @@ private fun CoachModelCard(vm: CoachViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, provider.displayName, model),
+                    uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, aiProviderLabel(provider), model),
                     style = NoopType.subhead, color = Palette.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -202,7 +202,7 @@ private fun MorningBriefCard(vm: CoachViewModel) {
                     Text(stringResource(R.string.coach_morning_brief_time), style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                     TimeChip(
                         minutes = minutes,
-                        accessibilityLabel = "Morning brief time",
+                        accessibilityLabel = stringResource(R.string.ja_ext_g08_coach_morning_brief_time_a11y),
                         onPicked = { vm.setBriefMinutes(context, it) },
                     )
                 }

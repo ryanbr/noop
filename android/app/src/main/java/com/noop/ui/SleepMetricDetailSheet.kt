@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import android.text.format.DateFormat
 import com.noop.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +43,9 @@ internal fun SleepMetricDetailSheetContent(
     val days by vm.recentDays.collectAsStateWithLifecycle()
     var range by remember { mutableStateOf(SleepMetricRange.MONTH) }
     val spec = remember(key) { sleepMetricSpec(key) }
+    val specTitle = spec.titleRes?.let { stringResource(it) } ?: spec.title
+    val specUnit = spec.unitRes?.let { stringResource(it) } ?: spec.unit
+    val rangeLabels = SleepMetricRange.entries.associateWith { stringResource(it.labelRes) }
     val allPoints = remember(days, key, imported, napSleepMinByDay) {
         buildSleepMetricPoints(days, key, imported, napSleepMinByDay)
     }
@@ -60,14 +65,14 @@ internal fun SleepMetricDetailSheetContent(
         } else if (filteredPoints.size < 2) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Sleep")
-                    Text(spec.title, style = NoopType.title2, color = Palette.textPrimary)
+                    Overline(stringResource(R.string.nav_sleep))
+                    Text(specTitle, style = NoopType.title2, color = Palette.textPrimary)
                 }
             }
             SegmentedPillControl(
                 items = SleepMetricRange.entries,
                 selection = range,
-                label = { it.label },
+                label = { rangeLabels.getValue(it) },
                 onSelect = { range = it },
             )
             Text(uiString(R.string.l10n_sleep_screen_not_enough_history_in_this_range_7e2fd640), style = NoopType.subhead, color = Palette.textSecondary)
@@ -79,15 +84,22 @@ internal fun SleepMetricDetailSheetContent(
             val minV = values.minOrNull() ?: 0.0
             val maxV = values.maxOrNull() ?: 0.0
             val avgV = values.average()
+            val chartDesc = stringResource(R.string.l10n_sleep_screen_spec_title_trend_chart_3085ac6e, specTitle)
+            val dateAxisFormatter = remember(Locale.getDefault()) {
+                DateTimeFormatter.ofPattern(
+                    DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
+                    Locale.getDefault(),
+                )
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Sleep · ${filteredPoints.size} nights")
-                    Text(spec.title, style = NoopType.title2, color = Palette.textPrimary)
+                    Overline(stringResource(R.string.ja_ext_g01_sleep_detail_nights_overline, filteredPoints.size))
+                    Text(specTitle, style = NoopType.title2, color = Palette.textPrimary)
                     Text(uiString(R.string.l10n_sleep_screen_as_of_latest_first_726f20bb, latest.first), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 Text(
-                    uiString(R.string.l10n_sleep_screen_spec_format_latest_second_spec_unit_18433019, spec.format(latest.second), spec.unit).trim(),
+                    uiString(R.string.l10n_sleep_screen_spec_format_latest_second_spec_unit_18433019, spec.format(latest.second), specUnit).trim(),
                     style = NoopType.chartValue,
                     color = spec.color,
                 )
@@ -95,7 +107,7 @@ internal fun SleepMetricDetailSheetContent(
             SegmentedPillControl(
                 items = SleepMetricRange.entries,
                 selection = range,
-                label = { it.label },
+                label = { rangeLabels.getValue(it) },
                 onSelect = { range = it },
             )
             Row(
@@ -106,27 +118,27 @@ internal fun SleepMetricDetailSheetContent(
                     modifier = Modifier.height(Metrics.chartHeight),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(uiString(R.string.l10n_sleep_screen_spec_format_maxv_spec_unit_65091104, spec.format(maxV), spec.unit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                    Text(uiString(R.string.l10n_sleep_screen_spec_format_avgv_spec_unit_46bf7fdc, spec.format(avgV), spec.unit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                    Text(uiString(R.string.l10n_sleep_screen_spec_format_minv_spec_unit_e69978f4, spec.format(minV), spec.unit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
+                    Text(uiString(R.string.l10n_sleep_screen_spec_format_maxv_spec_unit_65091104, spec.format(maxV), specUnit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
+                    Text(uiString(R.string.l10n_sleep_screen_spec_format_avgv_spec_unit_46bf7fdc, spec.format(avgV), specUnit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
+                    Text(uiString(R.string.l10n_sleep_screen_spec_format_minv_spec_unit_e69978f4, spec.format(minV), specUnit).trim(), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
                 }
                 LineChart(
                     values = values,
                     modifier = Modifier.weight(1f).height(Metrics.chartHeight)
-                        .semantics { contentDescription = uiString(R.string.l10n_sleep_screen_spec_title_trend_chart_3085ac6e, spec.title) },
+                        .semantics { contentDescription = chartDesc },
                     color = spec.color,
                     fill = true,
                     selectionEnabled = true,
                     selectionLabels = filteredPoints.map { shortDayLabel(it.first) },   // #691: hover shows date + value
                     // #1662: the same `spec.format` + unit the max/avg/min column to the left renders,
                     // so the tapped point and the column beside it read identically.
-                    formatValue = { "${spec.format(it)} ${spec.unit}".trim() },
+                    formatValue = { "${spec.format(it)} $specUnit".trim() },
                 )
             }
             Row(modifier = Modifier.fillMaxWidth()) {
                 listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEach { d ->
                     Text(
-                        d?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }.getOrDefault(it) }.orEmpty(),
+                        d?.let { runCatching { LocalDate.parse(it).format(dateAxisFormatter) }.getOrDefault(it) }.orEmpty(),
                         style = NoopType.footnote, color = Palette.textTertiary,
                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -134,11 +146,15 @@ internal fun SleepMetricDetailSheetContent(
             }
             SleepHairline()
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf("Min" to minV, "Avg" to avgV, "Max" to maxV).forEach { (lbl, v) ->
+                listOf(
+                    stringResource(R.string.trends_min) to minV,
+                    stringResource(R.string.trends_avg) to avgV,
+                    stringResource(R.string.trends_max) to maxV,
+                ).forEach { (lbl, v) ->
                     Column(modifier = Modifier.weight(1f)) {
                         Overline(lbl, color = Palette.textTertiary)
                         Text(
-                            uiString(R.string.l10n_sleep_screen_spec_format_v_spec_unit_7a7f630c, spec.format(v), spec.unit).trim(),
+                            uiString(R.string.l10n_sleep_screen_spec_format_v_spec_unit_7a7f630c, spec.format(v), specUnit).trim(),
                             style = NoopType.captionNumber, color = Palette.textPrimary,
                         )
                     }

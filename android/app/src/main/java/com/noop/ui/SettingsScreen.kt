@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -810,10 +811,9 @@ fun SettingsScreen(
                     // during a restore, which is the one moment the original is gone. The second
                     // sentence is the refusal's own wording, reused so this adds no untranslated copy.
                     val note = if (outcome.overRestoreCeiling) {
-                        "Backup exported. The backup archive is too large to restore safely — " +
-                            "restoring it will ask you to confirm."
+                        context.getString(R.string.ja_ext_g02_settings_backup_exported_oversize)
                     } else {
-                        "Backup exported. Copy this file to your new phone and use Import there to restore everything."
+                        context.getString(R.string.ja_ext_g02_settings_backup_exported_ok)
                     }
                     Toast.makeText(context, note, Toast.LENGTH_LONG).show()
                 },
@@ -821,7 +821,7 @@ fun SettingsScreen(
                     // The EXPORT-side integrity refusal lands here (#1014): a corrupt store is caught
                     // before it is archived, and the message names the CSV route that still works. That
                     // is a next step, so it needs the dialog for the same reason the import failures do.
-                    backupFailure = "Backup problem: ${e.message}"
+                    backupFailure = context.getString(R.string.ja_ext_g02_settings_backup_problem, e.message ?: "")
                 },
             )
         }
@@ -843,12 +843,16 @@ fun SettingsScreen(
                 onSuccess = { msg ->
                     Toast.makeText(
                         context,
-                        "$msg Re-import it via Data sources → WHOOP import, on Android or Mac.",
+                        context.getString(R.string.ja_ext_g02_settings_csv_exported_toast, msg),
                         Toast.LENGTH_LONG,
                     ).show()
                 },
                 onFailure = { e ->
-                    Toast.makeText(context, "CSV export problem: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.ja_ext_g02_settings_csv_problem, e.message ?: ""),
+                        Toast.LENGTH_LONG,
+                    ).show()
                 },
             )
         }
@@ -866,7 +870,7 @@ fun SettingsScreen(
             when (result) {
                 is DataBackup.ImportResult.NeedsRestart -> Toast.makeText(
                     context,
-                    "Backup imported. Fully close and reopen NOOP for it to take effect.",
+                    context.getString(R.string.ja_ext_g02_settings_backup_imported_restart),
                     Toast.LENGTH_LONG,
                 ).show()
                 is DataBackup.ImportResult.Failed -> backupFailure = result.message
@@ -891,7 +895,7 @@ fun SettingsScreen(
                 ProfileAvatarStore.setAvatarFromUri(context, uri)
             }
             if (!ok) {
-                Toast.makeText(context, "Couldn't use that photo. Try another.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ja_ext_g02_settings_avatar_error), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -904,7 +908,7 @@ fun SettingsScreen(
         scope.launch {
             val ok = withContext(Dispatchers.IO) { BackgroundImageStore.setImageFromUri(context, uri) }
             if (!ok) {
-                Toast.makeText(context, "Couldn't use that image. Try another.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.ja_ext_g02_settings_bg_image_error), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -917,7 +921,7 @@ fun SettingsScreen(
 
     ScreenScaffold(
         title = uiString(R.string.l10n_settings_screen_settings_c7f73bb5),
-        subtitle = "Your numbers, your strap, and how NOOP works. All on this phone.",
+        subtitle = stringResource(R.string.ja_ext_g02_settings_subtitle),
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the static time-of-day sky settles
         // into the theme canvas behind the top of the list, exactly like the liquid Today. This is a long,
         // scroll-heavy list with NO hero gauge, so the liquid finish here is just the sky + liquidPress on
@@ -958,7 +962,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Outlined.AccountCircle,
             title = uiString(R.string.l10n_settings_screen_profile_photo_33f385bb),
-            blurb = "Optional. Add a photo for the avatar in the top-left. Stored only on this phone. NOOP is offline, so it's never uploaded.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_profile_photo_blurb),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -972,7 +976,10 @@ fun SettingsScreen(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         NoopButton(
-                            text = if (ProfileAvatarStore.hasAvatar) "Change photo" else "Choose photo",
+                            text = stringResource(
+                                if (ProfileAvatarStore.hasAvatar) R.string.ja_ext_g02_settings_change_photo
+                                else R.string.ja_ext_g02_settings_choose_photo,
+                            ),
                             kind = NoopButtonKind.Secondary,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -998,13 +1005,13 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Outlined.Person,
             title = uiString(R.string.l10n_settings_screen_profile_ff4fc027),
-            blurb = "These power your heart-rate zones, calorie estimates and recovery baselines. Keep them accurate.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_profile_blurb),
         ) {
             Column {
                 SettingsFormRow(label = uiString(R.string.l10n_settings_screen_age_ff9f1ff3)) {
                     StepperField(
                         value = profile.age.toString(),
-                        accessibility = "Age, ${profile.age} years",
+                        accessibility = stringResource(R.string.ja_ext_g02_settings_age_a11y, profile.age),
                         // #146: age is derived from a stored date of birth, so it advances on its own. The
                         // stepper re-anchors the DOB via setAge (which clamps to 13..100 — age feeds the
                         // Fitness Age + Vitality engines that gate on age > 0, so it must never go 0/negative).
@@ -1017,7 +1024,7 @@ fun SettingsScreen(
                     SegmentedPillControl(
                         items = SEX_OPTIONS,
                         selection = SEX_OPTIONS.firstOrNull { it.tag == profile.sex } ?: SEX_OPTIONS[0],
-                        label = { it.label },
+                        label = { uiString(it.labelRes) },
                         onSelect = { mutate { profile.sex = it.tag } },
                     )
                 }
@@ -1033,7 +1040,7 @@ fun SettingsScreen(
                         StepperField(
                             value = "%.0f".format(lb),
                             unit = "lb",
-                            accessibility = "Weight, ${lb.roundToInt()} pounds",
+                            accessibility = stringResource(R.string.ja_ext_g02_settings_weight_lb_a11y, lb.roundToInt()),
                             enabled = !weightFromHc,
                             onMinus = { mutate { profile.weightKg = (lb - 1) / UnitFormatter.POUNDS_PER_KILOGRAM } },
                             onPlus = { mutate { profile.weightKg = (lb + 1) / UnitFormatter.POUNDS_PER_KILOGRAM } },
@@ -1042,7 +1049,7 @@ fun SettingsScreen(
                         StepperField(
                             value = "%.1f".format(profile.weightKg),
                             unit = "kg",
-                            accessibility = "Weight in kilograms",
+                            accessibility = stringResource(R.string.ja_ext_g02_settings_weight_kg_a11y),
                             enabled = !weightFromHc,
                             onMinus = { mutate { profile.weightKg -= 0.5 } },
                             onPlus = { mutate { profile.weightKg += 0.5 } },
@@ -1084,7 +1091,7 @@ fun SettingsScreen(
                         val totalInches = UnitFormatter.cmToInches(profile.heightCm).roundToInt()
                         StepperField(
                             value = "$ft′ $inch″",
-                            accessibility = "Height, $ft feet $inch inches",
+                            accessibility = stringResource(R.string.ja_ext_g02_settings_height_ft_in_a11y, ft, inch),
                             onMinus = { mutate { profile.heightCm = (totalInches - 1) * UnitFormatter.CENTIMETERS_PER_INCH } },
                             onPlus = { mutate { profile.heightCm = (totalInches + 1) * UnitFormatter.CENTIMETERS_PER_INCH } },
                         )
@@ -1092,7 +1099,7 @@ fun SettingsScreen(
                         StepperField(
                             value = "%.0f".format(profile.heightCm),
                             unit = "cm",
-                            accessibility = "Height in centimetres",
+                            accessibility = stringResource(R.string.ja_ext_g02_settings_height_cm_a11y),
                             onMinus = { mutate { profile.heightCm -= 1 } },
                             onPlus = { mutate { profile.heightCm += 1 } },
                         )
@@ -1113,14 +1120,14 @@ fun SettingsScreen(
                         if (unitSystem == UnitSystem.IMPERIAL) {
                             val totalInches = UnitFormatter.cmToInches(profile.waistCm).roundToInt()
                             StepperField(
-                                value = if (hasWaist) "%d″".format(totalInches) else "Add",
+                                value = if (hasWaist) "%d″".format(totalInches) else stringResource(R.string.l10n_add_device_wizard_add_61cc55aa),
                                 accessibility = if (hasWaist) {
-                                    "Waist, $totalInches inches"
+                                    stringResource(R.string.ja_ext_g02_settings_waist_in_a11y, totalInches)
                                 } else {
                                     // #1391: a waist does NOT unlock VO₂max (the Uth HR-ratio fallback
                                     // needs none) — it upgrades it. The visible footnote was corrected
                                     // for this; this screen-reader copy had been left behind.
-                                    "Waist, not set. Optional: your VO₂max is more accurate with it"
+                                    stringResource(R.string.ja_ext_g02_settings_waist_unset_a11y)
                                 },
                                 valueColor = if (hasWaist) Palette.textPrimary else Palette.textTertiary,
                                 onMinus = { mutate { profile.waistCm = waistInchesStep(profile.waistCm, up = false) } },
@@ -1128,15 +1135,15 @@ fun SettingsScreen(
                             )
                         } else {
                             StepperField(
-                                value = if (hasWaist) "%.0f".format(profile.waistCm) else "Add",
+                                value = if (hasWaist) "%.0f".format(profile.waistCm) else stringResource(R.string.l10n_add_device_wizard_add_61cc55aa),
                                 unit = if (hasWaist) "cm" else null,
                                 accessibility = if (hasWaist) {
-                                    "Waist in centimetres"
+                                    stringResource(R.string.ja_ext_g02_settings_waist_cm_a11y)
                                 } else {
                                     // #1391: a waist does NOT unlock VO₂max (the Uth HR-ratio fallback
                                     // needs none) — it upgrades it. The visible footnote was corrected
                                     // for this; this screen-reader copy had been left behind.
-                                    "Waist, not set. Optional: your VO₂max is more accurate with it"
+                                    stringResource(R.string.ja_ext_g02_settings_waist_unset_a11y)
                                 },
                                 valueColor = if (hasWaist) Palette.textPrimary else Palette.textTertiary,
                                 onMinus = { mutate { profile.waistCm = waistCmStep(profile.waistCm, up = false) } },
@@ -1163,12 +1170,13 @@ fun SettingsScreen(
                 SettingsFormRow(label = uiString(R.string.l10n_settings_screen_max_heart_rate_3d4ed858)) {
                     Column(horizontalAlignment = Alignment.End) {
                         StepperField(
-                            value = if (profile.hrMaxOverride > 0) profile.hrMaxOverride.toString() else "Auto",
+                            value = if (profile.hrMaxOverride > 0) profile.hrMaxOverride.toString()
+                            else stringResource(R.string.ja_ext_g02_settings_auto),
                             unit = "bpm",
                             accessibility = if (profile.hrMaxOverride == 0) {
-                                "Max heart rate override, automatic"
+                                stringResource(R.string.ja_ext_g02_settings_hrmax_auto_a11y)
                             } else {
-                                "Max heart rate override, ${profile.hrMaxOverride} bpm"
+                                stringResource(R.string.ja_ext_g02_settings_hrmax_manual_a11y, profile.hrMaxOverride)
                             },
                             valueColor = if (profile.hrMaxOverride > 0) Palette.textPrimary else Palette.textTertiary,
                             onMinus = { mutate { profile.hrMaxOverride -= 1 } },
@@ -1177,9 +1185,9 @@ fun SettingsScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = if (profile.hrMaxOverride > 0) {
-                                "Manual override"
+                                stringResource(R.string.ja_ext_g02_settings_manual_override)
                             } else {
-                                "Auto · ${profile.hrMaxAuto} bpm (Tanaka)"
+                                stringResource(R.string.ja_ext_g02_settings_hrmax_tanaka, profile.hrMaxAuto)
                             },
                             style = NoopType.footnote,
                             color = if (profile.hrMaxOverride > 0) Palette.accent else Palette.textTertiary,
@@ -1215,7 +1223,7 @@ fun SettingsScreen(
                             StepperField(
                                 value = value.toString(),
                                 unit = "bpm",
-                                accessibility = "Zone ${index + 1} starts at $value bpm",
+                                accessibility = stringResource(R.string.ja_ext_g02_settings_zone_starts_a11y, index + 1, value),
                                 onMinus = { mutate { profile.stepHrZoneThreshold(index, up = false) } },
                                 onPlus = { mutate { profile.stepHrZoneThreshold(index, up = true) } },
                             )
@@ -1230,8 +1238,7 @@ fun SettingsScreen(
                 SettingsFormRow(label = uiString(R.string.l10n_settings_screen_step_calibration_351c09bf)) {
                     StepperField(
                         value = "%.1f".format(profile.stepTicksPerStep),
-                        accessibility = "Step calibration, %.1f counter ticks per step"
-                            .format(profile.stepTicksPerStep),
+                        accessibility = stringResource(R.string.ja_ext_g02_settings_step_cal_a11y, profile.stepTicksPerStep),
                         onMinus = { mutate { profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up = false) } },
                         onPlus = { mutate { profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up = true) } },
                     )
@@ -1247,10 +1254,18 @@ fun SettingsScreen(
                 // motion and calibrates that to the phone. Opens the explainer + fit + comparison + manual
                 // override screen. Mirrors the macOS Profile "Steps estimate" row.
                 val stepsSummary = when {
-                    profile.stepsManualCoefficient > 0 -> "Manual"
-                    profile.stepsCalibrationCoefficient > 0 ->
-                        "Auto · ${StepsCalibrationFormat.confidenceLabel(profile.stepsCalibrationConfidence)} confidence"
-                    else -> "Not calibrated"
+                    profile.stepsManualCoefficient > 0 -> stringResource(R.string.ja_ext_g02_settings_steps_manual)
+                    profile.stepsCalibrationCoefficient > 0 -> stringResource(
+                        R.string.ja_ext_g02_settings_steps_auto_confidence,
+                        stringResource(
+                            when {
+                                profile.stepsCalibrationConfidence < 0.34 -> R.string.ja_ext_g02_settings_confidence_low
+                                profile.stepsCalibrationConfidence < 0.67 -> R.string.ja_ext_g02_settings_confidence_medium
+                                else -> R.string.ja_ext_g02_settings_confidence_high
+                            },
+                        ),
+                    )
+                    else -> stringResource(R.string.ja_ext_g02_settings_steps_not_calibrated)
                 }
                 val stepsRowInteraction = remember { MutableInteractionSource() }
                 Row(
@@ -1337,7 +1352,10 @@ fun SettingsScreen(
                     SegmentedPillControl(
                         items = listOf(UnitSystem.METRIC, UnitSystem.IMPERIAL),
                         selection = unitSystem,
-                        label = { if (it == UnitSystem.METRIC) "Metric" else "Imperial" },
+                        label = {
+                            if (it == UnitSystem.METRIC) uiString(R.string.onboarding_metric)
+                            else uiString(R.string.onboarding_imperial)
+                        },
                         onSelect = {
                             unitSystem = it
                             NoopPrefs.setUnitSystem(context, it)
@@ -1607,7 +1625,13 @@ fun SettingsScreen(
                 SegmentedPillControl(
                     items = listOf(AccentColor.MINT, AccentColor.WHOOP_BLUE, AccentColor.CUSTOM),
                     selection = accentColor,
-                    label = { it.label },
+                    label = {
+                        when (it) {
+                            AccentColor.MINT -> uiString(R.string.ja_ext_g02_accent_mint)
+                            AccentColor.WHOOP_BLUE -> uiString(R.string.ja_ext_g02_accent_whoop_blue)
+                            AccentColor.CUSTOM -> uiString(R.string.ja_ext_g02_accent_custom)
+                        }
+                    },
                     onSelect = { c ->
                         accentColor = c
                         AccentPrefs.setColor(context, c)
@@ -1654,19 +1678,19 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Sleep chart", style = NoopType.body, color = Palette.textPrimary)
+                Text(stringResource(R.string.ja_ext_g02_settings_sleep_chart), style = NoopType.body, color = Palette.textPrimary)
                 SegmentedPillControl(
                     items = listOf(SleepChartStyle.CLASSIC, SleepChartStyle.FILLED,
                                    SleepChartStyle.GARMIN_FILLED, SleepChartStyle.RIBBON),
                     selection = sleepChartStyle,
                     label = {
                         when (it) {
-                            SleepChartStyle.FILLED -> "Fill"
+                            SleepChartStyle.FILLED -> uiString(R.string.ja_ext_g02_settings_sleep_chart_fill)
                             // "Garmin" not "Garmin Fill": four equal-width segments ellipsis-truncate a long
                             // label on a normal-width phone (iOS keeps "Garmin Fill" — it's a menu, not a pill).
-                            SleepChartStyle.GARMIN_FILLED -> "Garmin"
-                            SleepChartStyle.RIBBON -> "Ribbon"
-                            else -> "Classic"
+                            SleepChartStyle.GARMIN_FILLED -> uiString(R.string.today_source_garmin)
+                            SleepChartStyle.RIBBON -> uiString(R.string.ja_ext_g02_settings_sleep_chart_ribbon)
+                            else -> uiString(R.string.settings_chart_classic)
                         }
                     },
                     onSelect = { style ->
@@ -1790,9 +1814,9 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Transparent cards", style = NoopType.subhead, color = Palette.textPrimary)
+                    Text(stringResource(R.string.ja_ext_g02_settings_transparent_cards), style = NoopType.subhead, color = Palette.textPrimary)
                     Text(
-                        "Let the background show through every card. Tune how much just below.",
+                        stringResource(R.string.ja_ext_g02_settings_transparent_cards_desc),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
@@ -1984,16 +2008,18 @@ fun SettingsScreen(
         // controls + the live backdrop update the instant an image is set, removed, or re-scaled.
         SettingsCard(
             icon = Icons.Outlined.Image,
-            title = "Background image",
-            blurb = "Optional. Use your own photo behind every tab, in place of the day-cycle sky. " +
-                "Stored only on this phone. Pair it with Transparent cards above to let it show through.",
+            title = stringResource(R.string.ja_ext_g02_settings_bg_image_title),
+            blurb = stringResource(R.string.ja_ext_g02_settings_bg_image_blurb),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 NoopButton(
-                    text = if (BackgroundImageStore.hasImage) "Replace from Photos" else "Choose from Photos",
+                    text = stringResource(
+                        if (BackgroundImageStore.hasImage) R.string.ja_ext_g02_settings_bg_replace_photos
+                        else R.string.ja_ext_g02_settings_bg_choose_photos,
+                    ),
                     kind = NoopButtonKind.Secondary,
                     modifier = Modifier.weight(1f),
                     onClick = {
@@ -2003,7 +2029,7 @@ fun SettingsScreen(
                     },
                 )
                 NoopButton(
-                    text = "Browse files",
+                    text = stringResource(R.string.ja_ext_g02_settings_bg_browse_files),
                     kind = NoopButtonKind.Secondary,
                     modifier = Modifier.weight(1f),
                     onClick = { backgroundFileLauncher.launch(arrayOf("image/*")) },
@@ -2016,7 +2042,7 @@ fun SettingsScreen(
                 val recents = BackgroundImageStore.recents
                 if (recents.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Recent", style = NoopType.footnote, color = Palette.textSecondary)
+                        Text(stringResource(R.string.ja_ext_g02_settings_bg_recent), style = NoopType.footnote, color = Palette.textSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             recents.forEachIndexed { i, r ->
                                 BackgroundRecentThumb(
@@ -2034,8 +2060,8 @@ fun SettingsScreen(
                 }
                 // Master gate + scaling only make sense once an image exists.
                 SettingsToggleRow(
-                    title = "Show custom background",
-                    detail = "Draw your photo behind every tab, replacing the day-cycle sky.",
+                    title = stringResource(R.string.ja_ext_g02_settings_bg_show_custom),
+                    detail = stringResource(R.string.ja_ext_g02_settings_bg_show_custom_desc),
                     checked = BackgroundImageStore.enabled,
                     onCheckedChange = { BackgroundImageStore.setEnabled(context, it) },
                 )
@@ -2044,16 +2070,16 @@ fun SettingsScreen(
                 // to ~0px, which wrapped "Scaling" one letter per line and blew the row up to a tall
                 // empty gap. A stacked label sidesteps that entirely.
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Scaling", style = NoopType.footnote, color = Palette.textSecondary)
+                    Text(stringResource(R.string.ja_ext_g02_settings_bg_scaling), style = NoopType.footnote, color = Palette.textSecondary)
                     SegmentedPillControl(
                         items = BackgroundFillMode.entries,
                         selection = BackgroundImageStore.fillMode,
                         label = { mode ->
                             when (mode) {
-                                BackgroundFillMode.FILL -> "Fill"
-                                BackgroundFillMode.FIT -> "Fit"
-                                BackgroundFillMode.STRETCH -> "Stretch"
-                                BackgroundFillMode.TILE -> "Tile"
+                                BackgroundFillMode.FILL -> uiString(R.string.ja_ext_g02_settings_bg_fill)
+                                BackgroundFillMode.FIT -> uiString(R.string.ja_ext_g02_settings_bg_fit)
+                                BackgroundFillMode.STRETCH -> uiString(R.string.ja_ext_g02_settings_bg_stretch)
+                                BackgroundFillMode.TILE -> uiString(R.string.ja_ext_g02_settings_bg_tile)
                             }
                         },
                         onSelect = { BackgroundImageStore.setFillMode(context, it) },
@@ -2062,7 +2088,7 @@ fun SettingsScreen(
                     )
                 }
                 NoopButton(
-                    text = "Remove image",
+                    text = stringResource(R.string.ja_ext_g02_settings_bg_remove),
                     kind = NoopButtonKind.Tertiary,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
@@ -2079,13 +2105,18 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Palette,
             title = uiString(R.string.l10n_settings_screen_app_icon_abde7a74),
-            blurb = "Choose how NOOP looks on your home screen. The launcher may take a moment to refresh the icon after you change it.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_app_icon_blurb),
         ) {
             SettingsFormRow(label = uiString(R.string.l10n_settings_screen_icon_716f63b9)) {
                 SegmentedPillControl(
                     items = listOf(false, true),
                     selection = appIconNavy,
-                    label = { if (it) "Blue Titanium" else "Titanium" },
+                    label = {
+                        uiString(
+                            if (it) R.string.ja_ext_g02_settings_icon_blue_titanium
+                            else R.string.ja_ext_g02_settings_icon_titanium,
+                        )
+                    },
                     onSelect = { navy ->
                         appIconNavy = navy
                         setAppIcon(context, navy)
@@ -2098,7 +2129,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Sensors,
             title = uiString(R.string.l10n_settings_screen_strap_02b88eeb),
-            blurb = "NOOP pairs directly with your WHOOP over Bluetooth: no WHOOP app, no cloud.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_strap_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
@@ -2106,7 +2137,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     StatePill(
-                        title = strapStatusTitle(live.encryptedBond, live.bonded, live.connected),
+                        title = stringResource(strapStatusTitleRes(live.encryptedBond, live.bonded, live.connected)),
                         tone = strapTone(live.encryptedBond, live.bonded, live.connected),
                         pulsing = live.connected,
                     )
@@ -2123,13 +2154,16 @@ fun SettingsScreen(
                     }
                 }
                 Text(
-                    strapStatusDetail(live.encryptedBond, live.bonded, live.connected, live.scanning),
+                    stringResource(strapStatusDetailRes(live.encryptedBond, live.bonded, live.connected, live.scanning)),
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     NoopButton(
-                        text = if (live.scanning) "Searching…" else "Re-scan",
+                        text = stringResource(
+                            if (live.scanning) R.string.l10n_add_device_wizard_searching_1a6a5ba8
+                            else R.string.ja_ext_g02_settings_rescan,
+                        ),
                         leadingIcon = Icons.Filled.Refresh,
                         kind = NoopButtonKind.Primary,
                         enabled = !live.scanning,
@@ -2573,7 +2607,12 @@ fun SettingsScreen(
                         selection = hrvWindow,
                         // #153: "Night" (not "Whole night") so the two-segment pill reads the same as the iOS
                         // picker and stays short — keeps the label consistent across platforms.
-                        label = { if (it == HrvWindow.DEEP_SLEEP) "Deep sleep" else "Night" },
+                        label = {
+                            uiString(
+                                if (it == HrvWindow.DEEP_SLEEP) R.string.ja_ext_g02_settings_hrv_deep_sleep
+                                else R.string.ja_ext_g02_settings_hrv_night,
+                            )
+                        },
                         onSelect = {
                             hrvWindow = it
                             UnitPrefs.setHrvWindow(context, it)
@@ -2590,7 +2629,10 @@ fun SettingsScreen(
                             vm.syncNow()
                             Toast.makeText(
                                 context,
-                                "Re-scoring your recent nights over the ${if (it == HrvWindow.DEEP_SLEEP) "deep-sleep" else "whole-night"} window. Charge updates as soon as it's done.",
+                                context.getString(
+                                    if (it == HrvWindow.DEEP_SLEEP) R.string.ja_ext_g02_settings_hrv_rescore_deep_toast
+                                    else R.string.ja_ext_g02_settings_hrv_rescore_night_toast,
+                                ),
                                 Toast.LENGTH_LONG,
                             ).show()
                         },
@@ -2674,7 +2716,7 @@ fun SettingsScreen(
         // away. Mirrors the iOS SettingsView "Advanced" disclosure and the Test Centre Advanced group.
         SettingsDisclosureGroup(
             title = uiString(R.string.l10n_settings_screen_advanced_4d064726),
-            subtitle = "Experimental probes, diagnostics, raw-sensor export, and the Trends report. Tucked away to keep the everyday screen tidy.",
+            subtitle = stringResource(R.string.ja_ext_g02_settings_advanced_subtitle),
             expanded = advancedOpen,
             onToggle = { advancedOpen = !advancedOpen; SettingsDisclosurePrefs.write(NoopPrefs.of(context), advancedOpen) },
         ) {
@@ -2699,7 +2741,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Science,
             title = uiString(R.string.l10n_settings_screen_experimental_whoop_5_mg_41ef7041),
-            blurb = "Normal WHOOP 5/MG recording and history sync are supported. These remaining controls are developer experiments for unmapped protocol features; they are not required for everyday use.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_exp_whoop5_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -2997,9 +3039,13 @@ fun SettingsScreen(
                         onClick = { vm.ble.enableWhoop5DeepData() },
                     )
                     Text(
-                        if (!live.encryptedBond) "Needs the full encrypted bond: close the official WHOOP app and pair the strap to NOOP first (a live-HR-only link can't carry the unlock)."
-                        else if (!live.worn) "Put the strap on first. The deep stream is on-wrist only."
-                        else "Wear the strap, tap once, then let it sync and share your strap log.",
+                        stringResource(
+                            when {
+                                !live.encryptedBond -> R.string.ja_ext_g02_settings_r22_needs_bond
+                                !live.worn -> R.string.ja_ext_g02_settings_r22_needs_worn
+                                else -> R.string.ja_ext_g02_settings_r22_ready
+                            },
+                        ),
                         style = NoopType.caption,
                         color = Palette.textTertiary,
                     )
@@ -3095,7 +3141,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Science,
             title = uiString(R.string.l10n_settings_screen_diagnostics_3af2279f),
-            blurb = "A read-only export of the decoded sensor streams NOOP already stores. Works on any strap. Nothing is written to your device, and nothing is uploaded.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_diagnostics_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // --- Sleep staging (V2) — the DEFAULT engine after the 44-subject benchmark; toggle off to
@@ -3189,7 +3235,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        "Blood Oxygen: strap estimate",
+                        stringResource(R.string.ja_ext_g02_settings_spo2_estimate_title),
                         style = NoopType.subhead,
                         color = Palette.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -3210,14 +3256,7 @@ fun SettingsScreen(
                     )
                 }
                 Text(
-                    "Surfaces your strap's nightly SpO₂ estimate in the Blood Oxygen tile when no " +
-                        "calibrated percentage is available: a WHOOP 5.0/MG's @82 candidate byte, or an " +
-                        "Oura ring's own reading with each sample capped at 100% first (the ring's raw " +
-                        "reading runs high otherwise). This is an UNVERIFIED strap-computed value — the " +
-                        "WHOOP candidate matched a reference device closely on most nights but moved " +
-                        "opposite on some; the Oura one has only been checked against a few nights so " +
-                        "far. Shown as an 'estimate' and never fed into recovery or illness scoring. Off " +
-                        "by default.",
+                    stringResource(R.string.ja_ext_g02_settings_spo2_estimate_desc),
                     style = NoopType.caption,
                     color = Palette.textTertiary,
                 )
@@ -3235,7 +3274,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
-                        "Stress: personal daytime baseline",
+                        stringResource(R.string.ja_ext_g02_settings_stress_baseline_title),
                         style = NoopType.subhead,
                         color = Palette.textPrimary,
                         modifier = Modifier.weight(1f),
@@ -3257,10 +3296,7 @@ fun SettingsScreen(
                 }
 
                 Text(
-                    "Scores today's hour-by-hour stress timeline against YOUR own cross-day baseline " +
-                        "(how your days usually run, Oura-style) instead of the day's own calm hours. The " +
-                        "cutoff is tuned from a single-subject reference so far, so it's an alternative lens, " +
-                        "not the default. HR-only; never fed into recovery or illness scoring. Off by default.",
+                    stringResource(R.string.ja_ext_g02_settings_stress_baseline_desc),
                     style = NoopType.caption,
                     color = Palette.textTertiary,
                 )
@@ -3314,12 +3350,12 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Science,
             title = uiString(R.string.l10n_settings_screen_health_wellness_93475778),
-            blurb = "Optional, on-device wellness signals. Each is off by default, computed only on this phone from data you already have, and never a medical diagnosis.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_wellness_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_illness_heads_up_97e10035),
-                    detail = "Watches your resting heart rate, HRV and skin temperature for the pattern that often shows up before you feel unwell, and surfaces a gentle heads-up. An observation about your own numbers, not a diagnosis.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_illness_detail),
                     checked = illnessWatch,
                     onCheckedChange = {
                         illnessWatch = it
@@ -3339,7 +3375,7 @@ fun SettingsScreen(
                     // Twin of the iOS Automations "Show cycle awareness" toggle.
                     SettingsToggleRow(
                         title = uiString(R.string.l10n_settings_screen_show_cycle_awareness_59709019),
-                        detail = "Shows the cycle-awareness card on Today and in Health. Turn off to hide it entirely — a private choice, never based on your age. You can turn it back on here any time.",
+                        detail = stringResource(R.string.ja_ext_g02_settings_show_cycle_detail),
                         checked = !cycleHidden,
                         onCheckedChange = { show ->
                             cycleHidden = !show
@@ -3351,7 +3387,7 @@ fun SettingsScreen(
                     if (!cycleHidden) {
                         SettingsToggleRow(
                             title = uiString(R.string.l10n_settings_screen_cycle_awareness_ffb94783),
-                            detail = "Reads a coarse menstrual-cycle phase from your nightly skin-temperature shift, on this device only. Awareness only: not contraception, not a fertility predictor, not a medical service.",
+                            detail = stringResource(R.string.ja_ext_g02_settings_cycle_awareness_detail),
                             checked = cycleTracking,
                             onCheckedChange = {
                                 cycleTracking = it
@@ -3363,7 +3399,7 @@ fun SettingsScreen(
                 }
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_hydration_tracking_579a2b32),
-                    detail = "Adds a simple fluid log with a daily goal that adjusts to your effort. Tap to add a sip, cup or bottle and watch a progress ring fill. On this phone only. Nothing is synced.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_hydration_detail),
                     checked = hydrationTracking,
                     onCheckedChange = {
                         hydrationTracking = it
@@ -3373,7 +3409,7 @@ fun SettingsScreen(
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_auto_detect_workouts_bed4cf2a),
-                    detail = "After a sync, NOOP looks over your recent heart rate for a sustained, raised stretch that looks like exercise and offers to save it. It only ever suggests. Nothing is saved until you tap Save, and you can dismiss any suggestion. Turning this off stops future suggestions; workouts already in your history remain. Deliberately conservative, so the odd workout may be missed. On this phone only.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_auto_workouts_detail),
                     checked = autoDetectWorkouts,
                     onCheckedChange = {
                         autoDetectWorkouts = it
@@ -3393,7 +3429,7 @@ fun SettingsScreen(
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_keep_screen_on_during_a_workout_42d27284),
-                    detail = "Holds the screen awake while you're recording a workout, so your live heart rate stays visible without the phone dimming. Only applies during a recording. The screen sleeps normally the rest of the time. Leaving it on does use a bit more battery, and means your unlocked screen stays visible for the whole workout, so flip it off if that's a concern.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_keep_screen_on_detail),
                     checked = workoutKeepScreenOn,
                     onCheckedChange = {
                         workoutKeepScreenOn = it
@@ -3405,7 +3441,7 @@ fun SettingsScreen(
                 // gates the Today entry so anyone can wave the beta away here with one flip.
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_live_sessions_beta_2ca3a97f),
-                    detail = "Silence-first strap coaching during workouts.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_live_sessions_detail),
                     checked = liveSessionsBeta,
                     onCheckedChange = {
                         liveSessionsBeta = it
@@ -3415,7 +3451,7 @@ fun SettingsScreen(
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_stress_check_ins_haptic_bf2746ba),
-                    detail = "Lets NOOP notice a fresh HRV dip while you're still and offer a minute to breathe. \"Stress\" here is an autonomic proxy from your own baseline, never a diagnosis. The strap gives one light confirming buzz; no push notification.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_stress_check_in_detail),
                     checked = stressCheckIn,
                     onCheckedChange = {
                         stressCheckIn = it
@@ -3427,7 +3463,7 @@ fun SettingsScreen(
                 if (stressCheckIn) {
                     SettingsToggleRow(
                         title = uiString(R.string.l10n_settings_screen_offer_a_breath_automatically_6c709dee),
-                        detail = "When a dip is detected, surface the check-in card on its own (rate-limited, quiet-hours aware). Off keeps it manual.",
+                        detail = stringResource(R.string.ja_ext_g02_settings_stress_auto_nudge_detail),
                         checked = stressAutoNudge,
                         onCheckedChange = {
                             stressAutoNudge = it
@@ -3438,7 +3474,7 @@ fun SettingsScreen(
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_rhythm_experimental_12d357da),
-                    detail = "An experimental picture of your beat-to-beat timing: a Poincaré scatter and plain regularity stats from quiet resting windows. Not an ECG and not a diagnosis; you'll read a short disclaimer and accept before it turns on.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_rhythm_detail),
                     checked = rhythmEnabled,
                     onCheckedChange = {
                         // Enabling here just un-gates the experimental item; the screen itself still shows
@@ -3455,7 +3491,7 @@ fun SettingsScreen(
                 SettingsRowDivider()
                 SettingsToggleRow(
                     title = uiString(R.string.l10n_settings_screen_share_on_device_signals_with_the_b3fd747e),
-                    detail = "When the opt-in Coach is set up with your own key, also include a short summary of your strongest on-device patterns and Lab Book markers in its context. Summary only; no raw data leaves your phone. Requires the Coach's own data consent first.",
+                    detail = stringResource(R.string.ja_ext_g02_settings_coach_signals_detail),
                     checked = coachSignals,
                     onCheckedChange = {
                         coachSignals = it
@@ -3472,7 +3508,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.BugReport,
             title = uiString(R.string.l10n_settings_screen_test_centre_37b36828),
-            blurb = "Turn on a test for the thing that's wrong, wear the strap, then tap Report. Your strap log, recalibrate, scheduled export and experimental probes all live here too.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_test_centre_blurb),
         ) {
             NoopButton(
                 text = uiString(R.string.l10n_settings_screen_open_test_centre_a7fbe4e9),
@@ -3493,7 +3529,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Favorite,
             title = uiString(R.string.l10n_settings_screen_charge_d4e1aee4),
-            blurb = "Charge is NOOP's daily readiness score, learned from your own HRV, resting heart rate and more over time. Your history stays.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_charge_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3540,7 +3576,7 @@ fun SettingsScreen(
                             when (again) {
                                 is DataBackup.ImportResult.NeedsRestart -> Toast.makeText(
                                     context,
-                                    "Backup imported. Fully close and reopen NOOP for it to take effect.",
+                                    context.getString(R.string.ja_ext_g02_settings_backup_imported_restart),
                                     Toast.LENGTH_LONG,
                                 ).show()
                                 // Same reason as the first attempt: these carry a next step, and a Toast
@@ -3642,7 +3678,7 @@ fun SettingsScreen(
                             vm.syncNow()
                             Toast.makeText(
                                 context,
-                                "Charge baseline reset. NOOP will re-learn it from tonight. Your history stays, and it takes a few nights to settle.",
+                                context.getString(R.string.ja_ext_g02_settings_recalibrate_done_toast),
                                 Toast.LENGTH_LONG,
                             ).show()
                         },
@@ -3659,7 +3695,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Storage,
             title = uiString(R.string.l10n_settings_screen_backup_restore_a1616284),
-            blurb = "Move all your NOOP data to another phone. Export saves everything (history, sleeps, workouts, settings) to a single file you can copy across; import replaces this phone's data with a backup.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_backup_restore_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 // Three equal-width buttons share the row (each takes a third via weight) — mirrors the
@@ -3745,7 +3781,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.CloudSync,
             title = uiString(R.string.l10n_settings_screen_automatic_backups_8a772f3c),
-            blurb = "Have NOOP save a dated backup to a folder every day (around 1am) and keep the last several - so if data ever corrupts, restore the newest. Point the folder at Drive/Dropbox for off-device copies. Off until you switch it on.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_auto_backups_blurb),
         ) {
             NoopButton(
                 text = uiString(R.string.l10n_settings_screen_set_up_automatic_backups_00b4780c),
@@ -3760,7 +3796,7 @@ fun SettingsScreen(
         SettingsCard(
             icon = Icons.Filled.Info,
             title = uiString(R.string.l10n_settings_screen_about_6b21fb79),
-            blurb = "NOOP: all your data, none of the cloud.",
+            blurb = stringResource(R.string.ja_ext_g02_settings_about_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
@@ -4093,9 +4129,9 @@ fun SettingsScreen(
                 SettingsRowDivider()
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Overline("Built on")
-                    SettingsAttributionRow(repo = "my-whoop", note = "WHOOP 4.0 protocol")
-                    SettingsAttributionRow(repo = "goose", note = "WHOOP 5.0 protocol")
+                    Overline(stringResource(R.string.ja_ext_g02_settings_built_on))
+                    SettingsAttributionRow(repo = "my-whoop", note = stringResource(R.string.ja_ext_g02_settings_whoop4_protocol))
+                    SettingsAttributionRow(repo = "goose", note = stringResource(R.string.ja_ext_g02_settings_whoop5_protocol))
                 }
                 Text(
                     uiString(R.string.l10n_settings_screen_open_source_ble_reverse_engineering_work_40062271),
@@ -4121,12 +4157,16 @@ fun SettingsScreen(
                         ) {
                             val intent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("mailto:$SUPPORT_EMAIL")
-                                putExtra(Intent.EXTRA_SUBJECT, "NOOP support")
+                                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ja_ext_g02_settings_support_email_subject))
                             }
                             try {
                                 context.startActivity(intent)
                             } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, "Email us at $SUPPORT_EMAIL", Toast.LENGTH_LONG).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.ja_ext_g02_settings_email_us_toast, SUPPORT_EMAIL),
+                                    Toast.LENGTH_LONG,
+                                ).show()
                             }
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -4363,13 +4403,13 @@ private fun ThemePresetDropdown(current: ThemePreset, onSelect: (ThemePreset) ->
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(current.label, style = NoopType.subhead, color = Palette.textPrimary)
+            Text(stringResource(current.labelRes()), style = NoopType.subhead, color = Palette.textPrimary)
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Palette.textSecondary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ThemePreset.selectable.forEach { p ->
                 DropdownMenuItem(
-                    text = { Text(p.label, color = Palette.textPrimary) },
+                    text = { Text(stringResource(p.labelRes()), color = Palette.textPrimary) },
                     onClick = {
                         expanded = false
                         onSelect(p)
@@ -4378,6 +4418,16 @@ private fun ThemePresetDropdown(current: ThemePreset, onSelect: (ThemePreset) ->
             }
         }
     }
+}
+
+@StringRes
+private fun ThemePreset.labelRes(): Int = when (this) {
+    ThemePreset.MINT -> R.string.ja_ext_g02_accent_mint
+    ThemePreset.OCEAN -> R.string.ja_ext_g02_preset_ocean
+    ThemePreset.CLASSIC -> R.string.settings_chart_classic
+    ThemePreset.MIDNIGHT -> R.string.ja_ext_g02_preset_midnight
+    ThemePreset.FROSTED -> R.string.ja_ext_g02_preset_frosted
+    ThemePreset.CUSTOM -> R.string.ja_ext_g02_accent_custom
 }
 
 /** Compose may provide a themed ContextWrapper rather than the Activity directly. */
@@ -4427,12 +4477,14 @@ private fun BackgroundRecentThumb(
             }
         }
         Text(
-            text = when (mode) {
-                BackgroundFillMode.FILL -> "Fill"
-                BackgroundFillMode.FIT -> "Fit"
-                BackgroundFillMode.STRETCH -> "Stretch"
-                BackgroundFillMode.TILE -> "Tile"
-            },
+            text = stringResource(
+                when (mode) {
+                    BackgroundFillMode.FILL -> R.string.ja_ext_g02_settings_bg_fill
+                    BackgroundFillMode.FIT -> R.string.ja_ext_g02_settings_bg_fit
+                    BackgroundFillMode.STRETCH -> R.string.ja_ext_g02_settings_bg_stretch
+                    BackgroundFillMode.TILE -> R.string.ja_ext_g02_settings_bg_tile
+                },
+            ),
             style = NoopType.caption,
             color = if (active) Palette.accent else Palette.textTertiary,
         )

@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
+import com.noop.R
 import com.noop.analytics.BatteryEstimator
 import com.noop.analytics.ConnectionReadout
 import com.noop.analytics.DisplayReadout
@@ -141,6 +143,47 @@ internal object TestCentreLiveReadouts {
                 else -> error("mapped id has no renderer: $id")
             }
         }
+    }
+
+    @StringRes
+    fun labelRes(id: String): Int? = when (id) {
+        "hrDensityNow" -> R.string.ja_ext_g09_tc_readout_hr_density
+        "gravityCoverageNow" -> R.string.ja_ext_g09_tc_readout_gravity_coverage
+        "lastNightGateFired" -> R.string.ja_ext_g09_tc_readout_last_gate
+        "connectionUptime" -> R.string.ja_ext_g09_tc_readout_uptime
+        "reconnectCount" -> R.string.ja_ext_g09_tc_readout_reconnects
+        "lastOffloadResult" -> R.string.ja_ext_g09_tc_readout_last_offload
+        "lastSessionSummary" -> R.string.ja_ext_g09_tc_readout_last_session
+        "deviceMetricsNow" -> R.string.ja_ext_g09_tc_readout_device_metrics
+        "lastImportSummary" -> R.string.ja_ext_g09_tc_readout_last_import
+        "stepsToday" -> R.string.ja_ext_g09_tc_readout_steps_today
+        "calibrationState" -> R.string.ja_ext_g09_tc_readout_calibration
+        "currentSoc" -> R.string.ja_ext_g09_tc_readout_current_charge
+        "estimateDaysLeft" -> R.string.ja_ext_g09_tc_readout_est_runtime
+        "slopeSource" -> R.string.ja_ext_g09_tc_readout_slope_source
+        "lastChargeBreakdown" -> R.string.ja_ext_g09_tc_readout_last_charge
+        "lastHrvComputation" -> R.string.ja_ext_g09_tc_readout_last_hrv
+        else -> null
+    }
+
+    @StringRes
+    fun fallbackValueRes(id: String, value: String): Int? = when (id to value) {
+        "hrDensityNow" to "no live HR yet" -> R.string.ja_ext_g09_tc_readout_no_live_hr
+        "gravityCoverageNow" to "no live gravity yet" -> R.string.ja_ext_g09_tc_readout_no_live_gravity
+        "lastNightGateFired" to "no night yet" -> R.string.ja_ext_g09_tc_readout_no_night
+        "connectionUptime" to "not connected" -> R.string.ja_ext_g09_tc_readout_not_connected
+        "lastOffloadResult" to "no offload yet" -> R.string.ja_ext_g09_tc_readout_no_offload
+        "lastSessionSummary" to "no session yet" -> R.string.ja_ext_g09_tc_readout_no_session
+        "deviceMetricsNow" to "reading..." -> R.string.ja_ext_g09_tc_readout_reading
+        "lastImportSummary" to "no import yet" -> R.string.ja_ext_g09_tc_readout_no_import
+        "stepsToday" to "no estimate yet" -> R.string.ja_ext_g09_tc_readout_no_estimate
+        "calibrationState" to "no calibration yet" -> R.string.ja_ext_g09_tc_readout_no_calibration
+        "slopeSource" to "measured" -> R.string.ja_ext_g09_tc_readout_slope_measured
+        "slopeSource" to "rated" -> R.string.ja_ext_g09_tc_readout_slope_rated
+        "lastChargeBreakdown" to "no night scored yet" -> R.string.ja_ext_g09_tc_readout_no_night_scored
+        "lastHrvComputation" to "no reading yet" -> R.string.ja_ext_g09_tc_readout_no_reading
+        "lastHrvComputation" to "no reading (filtered out)" -> R.string.ja_ext_g09_tc_readout_no_reading_filtered
+        else -> null
     }
 
     private fun taggedTail(logLines: List<String>, domainId: String): List<String> {

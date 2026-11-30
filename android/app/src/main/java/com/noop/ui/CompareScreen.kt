@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.Canvas
@@ -89,15 +90,15 @@ import kotlin.math.sqrt
 /** One interrogable metric: how to fetch it (key+source), how to label/format it. */
 data class CompareMetric(
     val key: String,
-    val title: String,
-    val category: String,
+    @StringRes val titleRes: Int,
+    @StringRes val categoryRes: Int,
     val unit: String,
     val source: String,      // "my-whoop" or "apple-health"
     val decimals: Int,
     // Optional honesty note shown in the metric picker (e.g. BMI is derived from the profile height
     // when it comes from Health Connect, since Health Connect carries no measured BMI record). The
-    // parity-locked [title] stays identical to the iOS MetricCatalog; the caveat lives here instead.
-    val note: String? = null,
+    // parity-locked title stays identical to the iOS MetricCatalog; the caveat lives here instead.
+    @StringRes val noteRes: Int? = null,
 ) {
     val id: String get() = "$source:$key"
 
@@ -127,6 +128,24 @@ data class CompareMetric(
         else -> format(v)
     }
 
+    /** Compose-localized unit-aware format for UI labels (localizing word units such as yrs / min / steps). */
+    @Composable
+    fun formatDisplay(v: Double, system: UnitSystem, temperature: TemperatureUnit): String = when (unit) {
+        "yrs" -> {
+            val n = if (decimals == 0) Math.round(v).toString() else java.lang.String.format(Locale.US, "%.${decimals}f", v)
+            "$n ${stringResource(R.string.onboarding_years)}"
+        }
+        "min" -> {
+            val n = if (decimals == 0) Math.round(v).toString() else java.lang.String.format(Locale.US, "%.${decimals}f", v)
+            "$n ${stringResource(R.string.ja_ext_g05_unit_min)}"
+        }
+        "steps" -> {
+            val n = if (decimals == 0) Math.round(v).toString() else java.lang.String.format(Locale.US, "%.${decimals}f", v)
+            "$n ${stringResource(R.string.ja_ext_g05_unit_steps)}"
+        }
+        else -> format(v, system, temperature)
+    }
+
     /** Like [format] but for a DIFFERENCE: a temperature delta omits the +32 offset. */
     fun formatDelta(v: Double, system: UnitSystem, temperature: TemperatureUnit): String = when (unit) {
         "kg" -> UnitFormatter.massFromKilograms(v, system)
@@ -148,59 +167,72 @@ data class CompareMetric(
  * [DailyMetric] so a my-whoop metric can be derived from the daily cache as a fallback.
  */
 private object CompareCatalog {
-    val categories = listOf("Heart", "Charge", "Rest", "Effort", "Health", "Nutrition", "Mind")
+    val categories = listOf(
+        R.string.explore_category_heart,
+        R.string.explore_category_charge,
+        R.string.explore_category_rest,
+        R.string.explore_category_effort,
+        R.string.explore_category_health,
+        R.string.explore_category_nutrition,
+        R.string.explore_category_mind,
+    )
 
     val all: List<CompareMetric> = listOf(
         // Heart
-        CompareMetric("avg_hr", "Average Heart Rate", "Heart", "bpm", "my-whoop", 0),
-        CompareMetric("max_hr", "Max Heart Rate", "Heart", "bpm", "my-whoop", 0),
-        CompareMetric("energy_kcal", "Calories", "Heart", "kcal", "my-whoop", 0),
-        CompareMetric("vo2max", "VO₂ Max", "Heart", "", "apple-health", 1),
-        CompareMetric("fitness_age", "Fitness Age", "Heart", "yrs", "my-whoop", 0),
-        CompareMetric("vo2max_est", "VO₂ Max (estimated)", "Heart", "", "my-whoop", 1),
-        CompareMetric("vitality", "Vitality", "Heart", "", "my-whoop", 0),
-        CompareMetric("body_age", "Body Age", "Heart", "yrs", "my-whoop", 0),
+        CompareMetric("avg_hr", R.string.explore_metric_average_heart_rate, R.string.explore_category_heart, "bpm", "my-whoop", 0),
+        CompareMetric("max_hr", R.string.explore_metric_max_heart_rate, R.string.explore_category_heart, "bpm", "my-whoop", 0),
+        CompareMetric("energy_kcal", R.string.today_card_calories, R.string.explore_category_heart, "kcal", "my-whoop", 0),
+        CompareMetric("vo2max", R.string.today_card_vo2max, R.string.explore_category_heart, "", "apple-health", 1),
+        CompareMetric("fitness_age", R.string.today_card_fitness_age, R.string.explore_category_heart, "yrs", "my-whoop", 0),
+        CompareMetric("vo2max_est", R.string.ja_ext_g05_compare_metric_vo2max_est, R.string.explore_category_heart, "", "my-whoop", 1),
+        CompareMetric("vitality", R.string.today_card_vitality, R.string.explore_category_heart, "", "my-whoop", 0),
+        CompareMetric("body_age", R.string.ja_ext_g05_compare_metric_body_age, R.string.explore_category_heart, "yrs", "my-whoop", 0),
         // Charge (was Recovery)
-        CompareMetric("recovery", "Charge", "Charge", "%", "my-whoop", 0),
-        CompareMetric("hrv", "Heart Rate Variability", "Charge", "ms", "my-whoop", 0),
-        CompareMetric("rhr", "Resting Heart Rate", "Charge", "bpm", "my-whoop", 0),
-        CompareMetric("resp_rate", "Respiratory Rate", "Charge", "rpm", "my-whoop", 1),
-        CompareMetric("spo2", "Blood Oxygen", "Charge", "%", "my-whoop", 0),
-        CompareMetric("skin_temp", "Skin Temperature", "Charge", "°C", "my-whoop", 1),
+        CompareMetric("recovery", R.string.trends_charge, R.string.explore_category_charge, "%", "my-whoop", 0),
+        CompareMetric("hrv", R.string.l10n_health_screen_heart_rate_variability_20f0069e, R.string.explore_category_charge, "ms", "my-whoop", 0),
+        CompareMetric("rhr", R.string.l10n_health_screen_resting_heart_rate_9700f4d8, R.string.explore_category_charge, "bpm", "my-whoop", 0),
+        CompareMetric("resp_rate", R.string.l10n_health_screen_respiratory_rate_3fbb532f, R.string.explore_category_charge, "rpm", "my-whoop", 1),
+        CompareMetric("spo2", R.string.today_card_blood_oxygen, R.string.explore_category_charge, "%", "my-whoop", 0),
+        CompareMetric("skin_temp", R.string.l10n_health_screen_skin_temperature_f59127f6, R.string.explore_category_charge, "°C", "my-whoop", 1),
         // Rest (was Sleep)
-        CompareMetric("sleep_performance", "Rest", "Rest", "%", "my-whoop", 0),
-        CompareMetric("sleep_total_min", "Asleep Time", "Rest", "min", "my-whoop", 0),
-        CompareMetric("sleep_efficiency", "Sleep Efficiency", "Rest", "%", "my-whoop", 0),
-        CompareMetric("sleep_deep_min", "Deep (SWS) Sleep", "Rest", "min", "my-whoop", 0),
-        CompareMetric("sleep_rem_min", "REM Sleep", "Rest", "min", "my-whoop", 0),
-        CompareMetric("sleep_light_min", "Light Sleep", "Rest", "min", "my-whoop", 0),
+        CompareMetric("sleep_performance", R.string.trends_rest, R.string.explore_category_rest, "%", "my-whoop", 0),
+        CompareMetric("sleep_total_min", R.string.ja_ext_g05_compare_metric_asleep_time, R.string.explore_category_rest, "min", "my-whoop", 0),
+        CompareMetric("sleep_efficiency", R.string.l10n_trends_explore_screen_sleep_efficiency_b4b5c293, R.string.explore_category_rest, "%", "my-whoop", 0),
+        CompareMetric("sleep_deep_min", R.string.ja_ext_g05_compare_metric_deep_sleep, R.string.explore_category_rest, "min", "my-whoop", 0),
+        CompareMetric("sleep_rem_min", R.string.ja_ext_g05_compare_metric_rem_sleep, R.string.explore_category_rest, "min", "my-whoop", 0),
+        CompareMetric("sleep_light_min", R.string.ja_ext_g05_compare_metric_light_sleep, R.string.explore_category_rest, "min", "my-whoop", 0),
         // Effort (was Strain)
-        CompareMetric("strain", "Effort", "Effort", "/100", "my-whoop", 1),
-        CompareMetric("steps", "Steps", "Effort", "", "apple-health", 0),
+        CompareMetric("strain", R.string.trends_effort, R.string.explore_category_effort, "/100", "my-whoop", 1),
+        CompareMetric("steps", R.string.today_card_steps, R.string.explore_category_effort, "", "apple-health", 0),
         // On-device steps ESTIMATE for a WHOOP 4.0 (no real step count over BLE): the strap's daily
         // motion volume scaled by a personal calibration, stored under the computed "-noop" source.
         // Distinct from the real "steps" above — labelled "(estimated)" so it never reads as measured.
-        CompareMetric("steps_est", "Steps (estimated)", "Effort", "steps", "my-whoop", 0),
-        CompareMetric("active_kcal", "Active Energy", "Effort", "kcal", "apple-health", 0),
+        CompareMetric("steps_est", R.string.ja_ext_g05_compare_metric_steps_est, R.string.explore_category_effort, "steps", "my-whoop", 0),
+        CompareMetric("active_kcal", R.string.l10n_health_screen_active_energy_2d3288f9, R.string.explore_category_effort, "kcal", "apple-health", 0),
         // Health / Body
-        CompareMetric("weight", "Weight", "Health", "kg", "apple-health", 1),
-        CompareMetric("body_fat", "Body Fat", "Health", "%", "apple-health", 1),
-        CompareMetric("lean_mass", "Lean Body Mass", "Health", "kg", "apple-health", 1),
+        CompareMetric("weight", R.string.today_metric_weight, R.string.explore_category_health, "kg", "apple-health", 1),
+        CompareMetric("body_fat", R.string.ja_ext_g05_compare_metric_body_fat, R.string.explore_category_health, "%", "apple-health", 1),
+        CompareMetric("lean_mass", R.string.ja_ext_g05_compare_metric_lean_mass, R.string.explore_category_health, "kg", "apple-health", 1),
         CompareMetric(
-            "bmi", "BMI", "Health", "", "apple-health", 1,
-            note = "From Health Connect this is derived from your weight and profile height.",
+            "bmi",
+            R.string.ja_ext_g05_compare_metric_bmi,
+            R.string.explore_category_health,
+            "",
+            "apple-health",
+            1,
+            noteRes = R.string.ja_ext_g05_compare_metric_bmi_note,
         ),
         // Nutrition (imported from a food-tracker CSV — calories-in next to calories-out).
         // Mirrors the macOS MetricCatalog entries exactly (same keys + sources, v2.2.0 parity).
-        CompareMetric("calories_in", "Calories In", "Nutrition", "kcal", NutritionCsvImporter.SOURCE_ID, 0),
-        CompareMetric("protein_g", "Protein", "Nutrition", "g", NutritionCsvImporter.SOURCE_ID, 0),
-        CompareMetric("carbs_g", "Carbs", "Nutrition", "g", NutritionCsvImporter.SOURCE_ID, 0),
-        CompareMetric("fat_g", "Fat", "Nutrition", "g", NutritionCsvImporter.SOURCE_ID, 0),
+        CompareMetric("calories_in", R.string.explore_metric_calories_in, R.string.explore_category_nutrition, "kcal", NutritionCsvImporter.SOURCE_ID, 0),
+        CompareMetric("protein_g", R.string.explore_metric_protein, R.string.explore_category_nutrition, "g", NutritionCsvImporter.SOURCE_ID, 0),
+        CompareMetric("carbs_g", R.string.explore_metric_carbs, R.string.explore_category_nutrition, "g", NutritionCsvImporter.SOURCE_ID, 0),
+        CompareMetric("fat_g", R.string.explore_metric_fat, R.string.explore_category_nutrition, "g", NutritionCsvImporter.SOURCE_ID, 0),
         // Mind (daily mood check-in, 1–5; non-clinical self-tracking).
-        CompareMetric("mood", "Mood", "Mind", "/5", MoodStore.MOOD_DEVICE_ID, 0),
+        CompareMetric("mood", R.string.explore_metric_mood, R.string.explore_category_mind, "/5", MoodStore.MOOD_DEVICE_ID, 0),
     )
 
-    fun inCategory(c: String): List<CompareMetric> = all.filter { it.category == c }
+    fun inCategory(@StringRes categoryRes: Int): List<CompareMetric> = all.filter { it.categoryRes == categoryRes }
 
     fun byKey(key: String): CompareMetric? = all.firstOrNull { it.key == key }
 
@@ -227,13 +259,17 @@ private object CompareCatalog {
 // MARK: - Range control (shared spec — W / M / 3M / 6M / 1Y / ALL)
 
 /** The canonical Strand range window. [days] == null means ALL of history. */
-private enum class CompareRange(val label: String, val days: Int?, val phrase: String) {
-    Week("W", 7, "the last 7 days"),
-    Month("M", 30, "30 days"),
-    Quarter("3M", 90, "3 months"),
-    Half("6M", 180, "6 months"),
-    Year("1Y", 365, "1 year"),
-    All("ALL", null, "all history");
+private enum class CompareRange(
+    @StringRes val labelRes: Int,
+    val days: Int?,
+    @StringRes val phraseRes: Int,
+) {
+    Week(R.string.ja_ext_g05_range_short_week, 7, R.string.ja_ext_g05_compare_phrase_7d),
+    Month(R.string.ja_ext_g05_range_short_month, 30, R.string.ja_ext_g05_compare_phrase_30d),
+    Quarter(R.string.ja_ext_g05_range_short_3m, 90, R.string.ja_ext_g05_range_long_3m),
+    Half(R.string.ja_ext_g05_range_short_6m, 180, R.string.ja_ext_g05_range_long_6m),
+    Year(R.string.ja_ext_g05_range_short_1y, 365, R.string.ja_ext_g05_compare_phrase_1y),
+    All(R.string.ja_ext_g05_range_short_all, null, R.string.explore_all_history);
 
     /** This range plus every LARGER range, ascending — the auto-expand search order. */
     val widening: List<CompareRange>
@@ -467,16 +503,19 @@ fun CompareScreen(vm: AppViewModel) {
         full.isNotEmpty() && effectiveRange(full) != range
     }
 
-    val rangeCaption: String = run {
-        val total = activeSeries.sumOf { it.rows.size }
-        val unit = if (total == 1) "reading" else "readings"
-        val base = "$total $unit across ${activeSeries.size} · ${range.phrase}"
-        if (anyWidened) "$base · sparse widened" else base
+    val rangePhrase = stringResource(range.phraseRes)
+    val total = activeSeries.sumOf { it.rows.size }
+    val captionRes = when {
+        anyWidened && total == 1 -> R.string.ja_ext_g05_compare_caption_widened_one
+        anyWidened -> R.string.ja_ext_g05_compare_caption_widened_other
+        total == 1 -> R.string.ja_ext_g05_compare_caption_one
+        else -> R.string.ja_ext_g05_compare_caption_other
     }
+    val rangeCaption: String = stringResource(captionRes, total, activeSeries.size, rangePhrase)
 
     LazyScreenScaffold(
-        title = uiString(R.string.l10n_compare_screen_compare_8d105cf4),
-        subtitle = "Overlay signals, draw conclusions.",
+        title = stringResource(R.string.l10n_compare_screen_compare_8d105cf4),
+        subtitle = stringResource(R.string.ja_ext_g05_compare_subtitle),
         // Liquid sky backdrop (LiquidScreenSky.kt) in the scaffold's topBackground slot, gated on the
         // day-cycle preference — the same pilot plumbing the liquid Today uses.
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
@@ -487,14 +526,18 @@ fun CompareScreen(vm: AppViewModel) {
 
         // ── Metric picker section (chips + range control)
         item {
+        val rangeLabels = CompareRange.entries.associateWith { stringResource(it.labelRes) }
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            SectionHeader("Metrics", overline = "Overlay 2-4 signals")
+            SectionHeader(
+                stringResource(R.string.ja_ext_g05_metrics),
+                overline = stringResource(R.string.ja_ext_g05_compare_overlay_limit),
+            )
             NoopCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                     SegmentedPillControl(
                         items = CompareRange.entries.toList(),
                         selection = range,
-                        label = { it.label },
+                        label = { rangeLabels.getValue(it) },
                         onSelect = {
                             range = it
                             ComparePrefs.writeRange(context, it)
@@ -535,7 +578,7 @@ fun CompareScreen(vm: AppViewModel) {
 
                     if (selected.isEmpty()) {
                         Text(
-                            uiString(R.string.l10n_compare_screen_nothing_selected_yet_60968db6),
+                            stringResource(R.string.l10n_compare_screen_nothing_selected_yet_60968db6),
                             style = NoopType.subhead,
                             color = Palette.textTertiary,
                         )
@@ -559,7 +602,7 @@ fun CompareScreen(vm: AppViewModel) {
 
         if (selected.size < minSelection) {
             item {
-                EmptyNote("Pick at least two metrics above to overlay them and read how they move together.")
+                EmptyNote(stringResource(R.string.ja_ext_g05_compare_pick_two))
             }
         } else {
             val nonEmpty = activeSeries.filter { it.rows.isNotEmpty() }
@@ -567,13 +610,12 @@ fun CompareScreen(vm: AppViewModel) {
                 if (loadedOnce) {
                     item {
                         DataPendingNote(
-                            title = uiString(R.string.l10n_compare_screen_compare_needs_at_least_two_metrics_2bfe1fad),
-                            body = "Compare needs at least two metrics with history. Import your " +
-                                "WHOOP export in Data Sources first.",
+                            title = stringResource(R.string.l10n_compare_screen_compare_needs_at_least_two_metrics_2bfe1fad),
+                            body = stringResource(R.string.ja_ext_g05_compare_empty_body),
                         )
                     }
                 } else {
-                    item { EmptyNote("Reading your history…") }
+                    item { EmptyNote(stringResource(R.string.ja_ext_g05_compare_reading_history)) }
                 }
             } else {
                 item { OverlaySection(nonEmpty, range, anyWidened) }
@@ -640,12 +682,12 @@ private fun AddMetricMenu(
         ) {
             Icon(
                 Icons.Filled.Add,
-                contentDescription = uiString(R.string.l10n_compare_screen_add_a_metric_to_compare_e6a7c9f1),
+                contentDescription = stringResource(R.string.l10n_compare_screen_add_a_metric_to_compare_e6a7c9f1),
                 tint = tint,
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                if (atMax) "Max 4" else "Add metric",
+                stringResource(if (atMax) R.string.ja_ext_g05_compare_max_four else R.string.ja_ext_g05_compare_add_metric),
                 style = NoopType.subhead,
                 color = tint,
                 maxLines = 1,
@@ -657,11 +699,11 @@ private fun AddMetricMenu(
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(Palette.surfaceOverlay),
         ) {
-            CompareCatalog.categories.forEach { category ->
-                val metrics = CompareCatalog.inCategory(category)
+            CompareCatalog.categories.forEach { categoryRes ->
+                val metrics = CompareCatalog.inCategory(categoryRes)
                 if (metrics.isNotEmpty()) {
                     Text(
-                        category.uppercase(),
+                        stringResource(categoryRes).uppercase(Locale.getDefault()),
                         style = NoopType.overline,
                         color = Palette.textTertiary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -687,13 +729,13 @@ private fun AddMetricMenu(
                             text = {
                                 Column {
                                     Text(
-                                        metric.title,
+                                        stringResource(metric.titleRes),
                                         style = NoopType.body,
                                         color = if (enabled) Palette.textPrimary else Palette.textTertiary,
                                     )
-                                    metric.note?.let {
+                                    metric.noteRes?.let { noteRes ->
                                         Text(
-                                            it,
+                                            stringResource(noteRes),
                                             style = NoopType.footnote,
                                             color = Palette.textTertiary,
                                         )
@@ -724,7 +766,7 @@ private fun FlowChips(
                 rowChips.forEach { metric ->
                     MetricChip(
                         modifier = Modifier.weight(1f),
-                        title = metric.title,
+                        title = stringResource(metric.titleRes),
                         color = colorFor(metric),
                         onRemove = { onRemove(metric) },
                     )
@@ -773,7 +815,7 @@ private fun MetricChip(
         )
         Icon(
             Icons.Filled.Close,
-            contentDescription = uiString(R.string.l10n_compare_screen_remove_title_ddb5361c, title),
+            contentDescription = stringResource(R.string.l10n_compare_screen_remove_title_ddb5361c, title),
             tint = Palette.textTertiary,
             modifier = Modifier
                 .size(18.dp)
@@ -796,19 +838,23 @@ private fun OverlaySection(
     range: CompareRange,
     anyWidened: Boolean,
 ) {
+    val rangePhrase = stringResource(range.phraseRes)
+    val seriesTrailing = stringResource(
+        if (series.size == 1) R.string.ja_ext_g05_compare_series_count_one else R.string.ja_ext_g05_compare_series_count_other,
+        series.size,
+    )
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Overlay", overline = range.phrase, trailing = "${series.size} series")
+        SectionHeader(stringResource(R.string.ja_ext_g05_compare_overlay_title), overline = rangePhrase, trailing = seriesTrailing)
         // Anchor the overlay card to the brand-green chrome world; each line keeps its own categorical
         // series colour so the overlaid lines stay distinguishable against the wash.
         NoopCard(tint = Palette.accent) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Overline("Normalized overlay")
+                Overline(stringResource(R.string.ja_ext_g05_compare_normalized_overlay))
                 Text(
-                    if (anyWidened) {
-                        "Each line min-max normalized · sparse series widened past ${range.phrase}"
-                    } else {
-                        "Each line min-max normalized within ${range.phrase}"
-                    },
+                    stringResource(
+                        if (anyWidened) R.string.ja_ext_g05_compare_norm_widened else R.string.ja_ext_g05_compare_norm_within,
+                        rangePhrase,
+                    ),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
@@ -822,9 +868,9 @@ private fun OverlaySection(
 
                 // Endpoint axis labels (low / high), mirroring the normalized macOS y-axis.
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    Text("low", style = NoopType.footnote, color = Palette.textTertiary)
+                    Text(stringResource(R.string.ja_ext_g05_compare_axis_low), style = NoopType.footnote, color = Palette.textTertiary)
                     Spacer(Modifier.weight(1f))
-                    Text("high", style = NoopType.footnote, color = Palette.textTertiary)
+                    Text(stringResource(R.string.ja_ext_g05_compare_axis_high), style = NoopType.footnote, color = Palette.textTertiary)
                 }
 
                 HorizontalDivider(color = Palette.hairline)
@@ -1147,7 +1193,7 @@ private fun CompareChartTooltip(
                         .background(preparedSeries.color),
                 )
                 Text(
-                    source.metric.title,
+                    stringResource(source.metric.titleRes),
                     style = NoopType.caption,
                     color = Palette.textSecondary,
                     maxLines = 1,
@@ -1156,8 +1202,8 @@ private fun CompareChartTooltip(
                 )
                 Text(
                     preparedSeries.pointsByDay[day]?.value?.let {
-                        source.metric.format(it, unitSystem, tempUnit)
-                    } ?: "\u2014",
+                        source.metric.formatDisplay(it, unitSystem, tempUnit)
+                    } ?: "—",
                     style = NoopType.captionNumber,
                     color = Palette.textPrimary,
                     maxLines = 1,
@@ -1167,13 +1213,14 @@ private fun CompareChartTooltip(
     }
 }
 
-// Device locale so the weekday/month names translate (a non-English user shouldn't see an English
-// tooltip date). Same pattern + device locale as the iOS twin, so both localize consistently.
-private val compareTooltipDateFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())
-
-private fun prettyCompareDay(day: String): String =
-    runCatching { LocalDate.parse(day).format(compareTooltipDateFormatter) }.getOrDefault(day)
+// Device locale so the weekday/month names translate dynamically without freezing at class-init.
+private fun prettyCompareDay(day: String): String {
+    val locale = Locale.getDefault()
+    val pattern = runCatching {
+        android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMEd")
+    }.getOrNull() ?: "EEE d MMM yyyy"
+    return runCatching { LocalDate.parse(day).format(DateTimeFormatter.ofPattern(pattern, locale)) }.getOrDefault(day)
+}
 
 @Composable
 private fun Legend(series: List<CompareSeries>) {
@@ -1199,7 +1246,7 @@ private fun Legend(series: List<CompareSeries>) {
                         .background(s.color),
                 )
                 Text(
-                    s.metric.title,
+                    stringResource(s.metric.titleRes),
                     style = NoopType.subhead,
                     color = Palette.textPrimary,
                     maxLines = 1,
@@ -1207,7 +1254,11 @@ private fun Legend(series: List<CompareSeries>) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    uiString(R.string.l10n_compare_screen_s_metric_format_s_realmin_unitsystem_0da2a1f2, s.metric.format(s.realMin, unitSystem, tempUnit), s.metric.format(s.realMax, unitSystem, tempUnit)),
+                    stringResource(
+                        R.string.l10n_compare_screen_s_metric_format_s_realmin_unitsystem_0da2a1f2,
+                        s.metric.formatDisplay(s.realMin, unitSystem, tempUnit),
+                        s.metric.formatDisplay(s.realMax, unitSystem, tempUnit),
+                    ),
                     style = NoopType.captionNumber,
                     color = Palette.textSecondary,
                 )
@@ -1254,17 +1305,24 @@ private fun CorrelationSection(series: List<CompareSeries>, range: CompareRange)
     }
     val pairs = remember(key) { computePairResults(series) }
 
+    val rangePhrase = stringResource(range.phraseRes)
+    val pairsTrailing = if (pairs.isEmpty()) null else {
+        stringResource(
+            if (pairs.size == 1) R.string.ja_ext_g05_compare_pairs_one else R.string.ja_ext_g05_compare_pairs_other,
+            pairs.size,
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(
-            "How They Move Together",
-            overline = "Pearson r · ${range.phrase}",
-            trailing = if (pairs.isEmpty()) null else "${pairs.size} pairs",
+            stringResource(R.string.ja_ext_g05_compare_how_they_move),
+            overline = stringResource(R.string.ja_ext_g05_compare_pearson_overline, rangePhrase),
+            trailing = pairsTrailing,
         )
 
         if (pairs.isEmpty()) {
             NoopCard {
                 Text(
-                    uiString(R.string.l10n_compare_screen_not_enough_overlapping_days_between_these_44563110, range.phrase),
+                    stringResource(R.string.l10n_compare_screen_not_enough_overlapping_days_between_these_44563110, rangePhrase),
                     style = NoopType.subhead,
                     color = Palette.textTertiary,
                 )
@@ -1278,6 +1336,8 @@ private fun CorrelationSection(series: List<CompareSeries>, range: CompareRange)
 @Composable
 private fun PairCard(p: PairResult) {
     val tint = correlationColor(p.r)
+    val titleA = stringResource(p.a.metric.titleRes)
+    val titleB = stringResource(p.b.metric.titleRes)
     // Frosted card washed by the relationship's own colour (green positive / rose negative), with a
     // TrendChip surfacing the signed direction at a glance — Today's delta idiom, applied to r.
     NoopCard(tint = tint) {
@@ -1291,7 +1351,7 @@ private fun PairCard(p: PairResult) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(p.b.color))
                 }
                 Text(
-                    uiString(R.string.l10n_compare_screen_p_a_metric_title_p_b_06c36e56, p.a.metric.title, p.b.metric.title),
+                    stringResource(R.string.l10n_compare_screen_p_a_metric_title_p_b_06c36e56, titleA, titleB),
                     style = NoopType.headline,
                     color = Palette.textPrimary,
                     maxLines = 2,
@@ -1324,9 +1384,18 @@ private fun PairCard(p: PairResult) {
 
             Text(insightSentence(p), style = NoopType.subhead, color = Palette.textSecondary)
 
+            val overlapText = if (abs(p.r) < 0.1) {
+                stringResource(R.string.ja_ext_g05_compare_overlap_negligible, p.n)
+            } else {
+                stringResource(
+                    R.string.l10n_compare_screen_p_n_overlapping_days_strengthword_p_8a8f56c7,
+                    p.n,
+                    strengthText(p.r),
+                    directionText(p.r),
+                ).replace("  ", " ")
+            }
             Text(
-                uiString(R.string.l10n_compare_screen_p_n_overlapping_days_strengthword_p_8a8f56c7, p.n, strengthWord(p.r), directionWord(p.r))
-                    .replace("  ", " "),
+                overlapText,
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )
@@ -1336,17 +1405,24 @@ private fun PairCard(p: PairResult) {
 
 // MARK: - Insight language (ported from CompareView)
 
+@Composable
 private fun insightSentence(p: PairResult): String {
-    val head = ("${p.a.metric.title} ↔ ${p.b.metric.title}: r = ${signedR(p.r)} " +
-        "(${strengthWord(p.r)} ${directionWord(p.r)}) over ${p.n} shared days.")
-        .replace("  ", " ").replace(" )", ")")
-    if (abs(p.r) < 0.3) {
-        return "$head No clear relationship - they move largely independently."
+    val titleA = stringResource(p.a.metric.titleRes)
+    val titleB = stringResource(p.b.metric.titleRes)
+    val rFormatted = signedR(p.r)
+    if (abs(p.r) < 0.1) {
+        return stringResource(R.string.ja_ext_g05_compare_insight_negligible, titleA, titleB, rFormatted, p.n)
     }
-    val aT = p.a.metric.title.lowercase()
-    val bT = p.b.metric.title.lowercase()
-    val verb = if (p.r < 0) "tends to fall" else "tends to rise"
-    return "$head When $aT rises, $bT $verb - a ${strengthWord(p.r)} ${directionWord(p.r)} link."
+    val strength = strengthText(p.r)
+    val direction = directionText(p.r)
+    if (abs(p.r) < 0.3) {
+        return stringResource(R.string.ja_ext_g05_compare_insight_weak, titleA, titleB, rFormatted, strength, direction, p.n)
+    }
+    val locale = Locale.getDefault()
+    val aT = if (locale.language == "ja") titleA else titleA.lowercase(locale)
+    val bT = if (locale.language == "ja") titleB else titleB.lowercase(locale)
+    val res = if (p.r < 0) R.string.ja_ext_g05_compare_insight_fall else R.string.ja_ext_g05_compare_insight_rise
+    return stringResource(res, titleA, titleB, rFormatted, strength, direction, p.n, aT, bT)
 }
 
 private fun signedR(r: Double): String {
@@ -1354,20 +1430,21 @@ private fun signedR(r: Double): String {
     return sign + java.lang.String.format(Locale.US, "%.2f", abs(r))
 }
 
-private fun strengthWord(r: Double): String {
+@Composable
+private fun strengthText(r: Double): String {
     val a = abs(r)
     return when {
-        a < 0.1 -> "negligible"
-        a < 0.3 -> "weak"
-        a < 0.5 -> "moderate"
-        a < 0.7 -> "strong"
-        else -> "very strong"
+        a < 0.3 -> stringResource(R.string.ja_ext_g05_compare_strength_weak)
+        a < 0.5 -> stringResource(R.string.ja_ext_g05_compare_strength_moderate)
+        a < 0.7 -> stringResource(R.string.ja_ext_g05_compare_strength_strong)
+        else -> stringResource(R.string.ja_ext_g05_compare_strength_very_strong)
     }
 }
 
-private fun directionWord(r: Double): String {
-    if (abs(r) < 0.1) return ""
-    return if (r >= 0) "positive" else "negative"
+@Composable
+private fun directionText(r: Double): String {
+    val res = if (r >= 0) R.string.ja_ext_g05_compare_dir_positive else R.string.ja_ext_g05_compare_dir_negative
+    return stringResource(res)
 }
 
 private fun correlationColor(r: Double): Color {

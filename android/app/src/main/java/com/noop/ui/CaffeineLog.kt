@@ -157,7 +157,7 @@ fun CaffeineLogCard() {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Overline("Log")
+                Overline(stringResource(R.string.l10n_hydration_screen_log_8bf95ea3))
                 Text(uiString(R.string.l10n_caffeine_log_caffeine_22859fa3), style = NoopType.title2, color = Palette.textPrimary)
             }
         }
@@ -207,7 +207,7 @@ fun CaffeineLogCard() {
                         Spacer(Modifier.weight(1f))
                         TimeChip(
                             minutes = bedtimeMinutes,
-                            accessibilityLabel = "Bedtime for the caffeine cutoff",
+                            accessibilityLabel = stringResource(R.string.ja_ext_g08_caffeine_bedtime_a11y),
                             onPicked = {
                                 bedtimeMinutes = it
                                 NoopPrefs.setCaffeineBedtimeMinutes(context, it)
@@ -247,11 +247,20 @@ fun CaffeineLogCard() {
                     Text(uiString(R.string.l10n_caffeine_log_had_it_8576ac66), style = NoopType.footnote, color = Palette.textSecondary)
                     Spacer(Modifier.weight(1f))
                     for (h in intArrayOf(0, 1, 2, 3)) {
-                        CaffeineChip(if (h == 0) "Now" else "${h}h ago") {
+                        val chipLabel = if (h == 0) {
+                            stringResource(R.string.ja_ext_g08_caffeine_now)
+                        } else {
+                            stringResource(R.string.ja_ext_g08_caffeine_hours_ago, h)
+                        }
+                        CaffeineChip(chipLabel) {
                             val at = (System.currentTimeMillis() / 1000L) - h * 3600L
                             intakes = addCaffeineIntake(context, at, mgDraft)
                             mgDraft = ""
-                            Toast.makeText(context, "Caffeine logged.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.ja_ext_g08_caffeine_logged_toast),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                         Spacer(Modifier.width(6.dp))
                     }
@@ -293,8 +302,9 @@ private fun CaffeineActiveHint(estimate: CaffeineActiveEstimate, hasAnyLog: Bool
     if (estimate.hasActive) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                estimate.totalRemainingMg?.let { "About ${it.roundToInt()} mg may still be active" }
-                    ?: "Caffeine may still be active",
+                estimate.totalRemainingMg?.let {
+                    stringResource(R.string.ja_ext_g08_caffeine_active_mg, it.roundToInt())
+                } ?: stringResource(R.string.ja_ext_g08_caffeine_active_unknown),
                 style = NoopType.headline,
                 color = Palette.textPrimary,
             )
@@ -302,26 +312,38 @@ private fun CaffeineActiveHint(estimate: CaffeineActiveEstimate, hasAnyLog: Bool
         }
     } else {
         Text(
-            if (!hasAnyLog) "No caffeine logged. Log an intake to see an estimate."
-            else "Estimated mostly cleared. Nothing logged is likely still active.",
+            stringResource(
+                if (!hasAnyLog) R.string.ja_ext_g08_caffeine_empty_hint
+                else R.string.ja_ext_g08_caffeine_cleared_hint,
+            ),
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )
     }
 }
 
+@Composable
 private fun caffeineActiveDetail(estimate: CaffeineActiveEstimate): String {
-    val parts = ArrayList<String>()
-    estimate.hoursSinceMostRecentActive?.let { parts.add("most recent intake about ${caffeineHoursLabel(it)} ago") }
-    if (estimate.activeIntakeCount > 1) parts.add("${estimate.activeIntakeCount} intakes still in the estimate")
-    val lead = if (parts.isEmpty()) "" else parts.joinToString(" · ") + ". "
-    return lead + "Rough guide only, based on what you logged."
-}
-
-private fun caffeineHoursLabel(hrs: Double): String {
-    if (hrs < 1) return "under an hour"
-    val r = hrs.roundToInt()
-    return if (r == 1) "1 hour" else "$r hours"
+    val recentText = estimate.hoursSinceMostRecentActive?.let { hrs ->
+        if (hrs < 1.0) {
+            stringResource(R.string.ja_ext_g08_caffeine_recent_under_hour)
+        } else {
+            val r = hrs.roundToInt()
+            if (r == 1) stringResource(R.string.ja_ext_g08_caffeine_recent_one_hour)
+            else stringResource(R.string.ja_ext_g08_caffeine_recent_hours, r)
+        }
+    }
+    val count = estimate.activeIntakeCount
+    return when {
+        recentText != null && count > 1 ->
+            stringResource(R.string.ja_ext_g08_caffeine_detail_recent_and_count, recentText, count)
+        recentText != null ->
+            stringResource(R.string.ja_ext_g08_caffeine_detail_recent_only, recentText)
+        count > 1 ->
+            stringResource(R.string.ja_ext_g08_caffeine_detail_count_only, count)
+        else ->
+            stringResource(R.string.ja_ext_g08_caffeine_detail_rough_guide)
+    }
 }
 
 private fun caffeineIntakeLabel(intake: CaffeineIntake, context: Context): String {
@@ -329,7 +351,11 @@ private fun caffeineIntakeLabel(intake: CaffeineIntake, context: Context): Strin
     val time = java.text.SimpleDateFormat(
         ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(context)), java.util.Locale.getDefault(),
     ).format(java.util.Date(intake.atEpochSec * 1000L))
-    return if (intake.mg != null) "$time · ${intake.mg.roundToInt()} mg" else "$time · amount not logged"
+    return if (intake.mg != null) {
+        "$time · ${intake.mg.roundToInt()} mg"
+    } else {
+        context.getString(R.string.ja_ext_g08_caffeine_intake_no_amount, time)
+    }
 }
 
 /** A minutes-since-midnight value as a wall-clock label (e.g. "2:30 PM" / "14:30"), respecting the

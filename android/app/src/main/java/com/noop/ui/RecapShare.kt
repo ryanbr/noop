@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.compose.ui.geometry.Rect
 import androidx.core.content.FileProvider
+import com.noop.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -60,12 +61,16 @@ object RecapShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "NOOP weekly recap")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ja_ext_g05_recap_share_subject))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Share recap"))
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.ja_ext_g05_share_recap)))
         }.onFailure {
-            Toast.makeText(context, "Couldn't share the recap: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.ja_ext_g05_recap_share_error, it.message.orEmpty()),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 }

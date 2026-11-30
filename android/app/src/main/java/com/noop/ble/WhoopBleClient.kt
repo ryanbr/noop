@@ -25,6 +25,7 @@ import android.os.ParcelUuid
 import android.os.SystemClock
 import android.util.Log
 import com.noop.NoopApplication
+import com.noop.R
 import com.noop.data.HrRow
 import com.noop.data.InsertCounts
 import com.noop.data.RrRow
@@ -1160,15 +1161,7 @@ class WhoopBleClient(
          *  to another app. Mirrors the iOS BLEManager streak>=2 gate. */
         private const val BOND_REFUSAL_HINT_THRESHOLD = 2
 
-        /** Concrete pairing-mode guidance for a WHOOP 5/MG that keeps refusing the encrypted bond because
-         *  it's still bonded to the official WHOOP app (#78). Plain, country-neutral wording; Android
-         *  settings path. Parity with the macOS pairingHint text. */
-        private const val PAIRING_HINT_TEXT =
-            "Your WHOOP won't pair because it's still bonded to the official WHOOP app. To fix it: " +
-                "1. Close the official WHOOP app (or turn off Bluetooth on that phone). " +
-                "2. Hold or tap the band until its LEDs flash blue (pairing mode). " +
-                "3. Open Settings > Bluetooth, find your WHOOP, and choose Forget This Device. " +
-                "Then come back and tap Connect."
+        private var lastPublishedPairingHint: String? = null
 
         /** 5/MG raw-capture file (app filesDir; shared via Settings → "Share 5/MG capture"). */
         const val WHOOP5_CAPTURE_FILE = "whoop5-backfill-capture.jsonl"
@@ -3040,9 +3033,7 @@ class WhoopBleClient(
             log("No WHOOP strap found within ${SCAN_TIMEOUT_MS / 1000}s")
             _state.update { it.copy(
                 scanning = false,
-                statusNote = "No strap found. Check it's charged and on your wrist, and that the " +
-                    "official WHOOP app isn't connected to it (a strap will only pair with one app " +
-                    "at a time). Then tap Connect again.",
+                statusNote = context.getString(R.string.ja_ext_g10_ble_no_strap_found),
             ) }
         }
     }
@@ -3824,20 +3815,19 @@ class WhoopBleClient(
             log("No Bluetooth LE on this device")
             _state.update { it.copy(
                 scanning = false,
-                statusNote = "This device has no Bluetooth LE. NOOP has to run on a real phone with " +
-                    "Bluetooth, near your strap. It can't connect from an emulator or virtual device.") }
+                statusNote = context.getString(R.string.ja_ext_g10_ble_no_hardware)) }
             return
         }
         if (!adp.isEnabled) {
             log("Bluetooth is off")
             _state.update { it.copy(
-                scanning = false, statusNote = "Bluetooth is off. Turn it on, then tap Connect.") }
+                scanning = false, statusNote = context.getString(R.string.ja_ext_g10_ble_bt_off_connect)) }
             return
         }
         val sc = scanner
         if (sc == null) {
             log("No BLE scanner available")
-            _state.update { it.copy(statusNote = "Bluetooth isn't ready yet. Try again in a moment.") }
+            _state.update { it.copy(statusNote = context.getString(R.string.ja_ext_g10_ble_bt_not_ready)) }
             return
         }
         if (scanning) {
@@ -3890,7 +3880,7 @@ class WhoopBleClient(
             log("Easy-connect: attaching directly to ${direct.name ?: "WHOOP"} (no scan needed)")
             _state.update { it.copy(
                 scanning = false, whoop5Detected = false,
-                statusNote = "Connecting to your ${WhoopModel.WHOOP5_MG.displayName}…",
+                statusNote = context.getString(R.string.ja_ext_g10_ble_connecting_model, WhoopModel.WHOOP5_MG.displayName),
             ) }
             connectToDevice(direct, alreadyAuthorised = userInitiated)
             bondedDirectAttempt = true   // after connectToDevice: reset() must not clear it
@@ -3925,7 +3915,7 @@ class WhoopBleClient(
         selectedModel = model
         val sc = scanner ?: run {
             log("No BLE scanner available")
-            _state.update { it.copy(scanning = false, statusNote = "Bluetooth isn't ready yet. Try again in a moment.") }
+            _state.update { it.copy(scanning = false, statusNote = context.getString(R.string.ja_ext_g10_ble_bt_not_ready)) }
             return
         }
         // Filter to the strap we're targeting plus diagnostic-only WHOOP service families. The callback
@@ -3950,7 +3940,7 @@ class WhoopBleClient(
             .build()
         log("Scanning for ${model.displayName}…")
         scanning = true
-        _state.update { it.copy(scanning = true, whoop5Detected = false, statusNote = "Searching for your ${model.displayName}…") }
+        _state.update { it.copy(scanning = true, whoop5Detected = false, statusNote = context.getString(R.string.ja_ext_g10_ble_searching_model, model.displayName)) }
         try {
             sc.startScan(filters, settings, scanCallback)
         } catch (se: SecurityException) {
@@ -3959,13 +3949,12 @@ class WhoopBleClient(
             log("Scan blocked (permission): ${se.message}")
             _state.update { it.copy(
                 scanning = false,
-                statusNote = "NOOP needs the Nearby devices / Bluetooth permission. Allow it in " +
-                    "Settings → Apps → NOOP → Permissions, then tap Connect.") }
+                statusNote = context.getString(R.string.ja_ext_g10_ble_needs_permission)) }
             return
         } catch (t: Throwable) {
             scanning = false
             log("Scan failed to start: ${t.message}")
-            _state.update { it.copy(scanning = false, statusNote = "Couldn't start scanning: ${t.message}") }
+            _state.update { it.copy(scanning = false, statusNote = context.getString(R.string.ja_ext_g10_ble_scan_failed, t.message ?: "")) }
             return
         }
         // Stop and explain if nothing turns up in time.
@@ -4034,7 +4023,7 @@ class WhoopBleClient(
             // "off" reason explicit for the UI so it reads "Bluetooth is off" rather than "Reconnecting…".
             _state.update { it.copy(
                 connected = false, scanning = false, streamingLiveHR = false,   // #56: keep streamingLiveHR ⟹ connected
-                statusNote = "Bluetooth is off. Turn it on to reconnect.",
+                statusNote = context.getString(R.string.ja_ext_g10_ble_bt_off_reconnect),
             ) }
         }
     }
@@ -6620,7 +6609,7 @@ class WhoopBleClient(
             // Persist the family that actually advertised so the next scan starts on the right service —
             // this is what makes a one-time rotation stick after a stale-preference reconnect. (PR#195)
             persistSelectedModel(selectedModel)
-            _state.update { it.copy(statusNote = "Found $name, connecting…") }
+            _state.update { it.copy(statusNote = context.getString(R.string.ja_ext_g10_ble_found_connecting, name)) }
             // Port of didDiscover: stop scanning, then connect to this peripheral.
             stopScan()
             connectToDevice(device, alreadyAuthorised = true)   // #1881: a scan result is already authorised
@@ -6929,14 +6918,7 @@ class WhoopBleClient(
                 standingConnectWhilePausedIfDue(justTripped = true)
             if (_state.value.reconnectGuide == null) {
                 _state.update { it.copy(
-                    reconnectGuide = """
-                    Your strap connects but never finishes pairing with NOOP. This is almost always a stale Bluetooth pairing, usually after a WHOOP firmware update, or the official WHOOP app holding the strap. NOOP works fine once it's re-paired:
-
-                    1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
-                    2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
-                    3. Tap the band repeatedly until its LEDs flash blue (pairing mode).
-                    4. Come back here and tap Connect.
-                    """.trimIndent()
+                    reconnectGuide = context.getString(R.string.ja_ext_g10_ble_guide_watchdog_paused)
                 ) }
             }
         } else {
@@ -6973,14 +6955,7 @@ class WhoopBleClient(
                 bondWatchdogBackoff.attributableBounces >= 2 && _state.value.reconnectGuide == null
             ) {
                 log("WHOOP 5/MG: CLIENT_HELLO never acknowledged across ${bondWatchdogBackoff.attributableBounces} silent bounces — surfacing the re-pair guide early (#1095)")
-                _state.update { it.copy(reconnectGuide = """
-                    Your WHOOP 5.0/MG connects and reads battery, but never finishes pairing with NOOP, so no health data comes through. This is almost always the official WHOOP app still holding the strap (a 5.0 pairs with one phone at a time), or a stale Bluetooth pairing:
-
-                    1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
-                    2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
-                    3. Tap the band repeatedly until its LEDs flash blue (pairing mode).
-                    4. Come back here and tap Connect.
-                    """.trimIndent()) }
+                _state.update { it.copy(reconnectGuide = context.getString(R.string.ja_ext_g10_ble_guide_whoop5_silent)) }
             }
         }
         // Drop the link either way: even on give-up we tear down the wedged GATT so it stops holding the
@@ -7158,7 +7133,9 @@ class WhoopBleClient(
             // refusal is evidence for that; an unanswered handshake is not, so it waits for the give-up's
             // honest paused hint rather than being told to close an app that may be irrelevant.
             if (authRefusal) {
-                _state.update { it.copy(pairingHint = PAIRING_HINT_TEXT, statusNote = PAIRING_HINT_TEXT) }
+                val hint = context.getString(R.string.ja_ext_g10_ble_pairing_hint)
+                lastPublishedPairingHint = hint
+                _state.update { it.copy(pairingHint = hint, statusNote = hint) }
             }
         }
         // #747 / #750: feed the same refusal into the give-up tracker. Once it crosses the higher threshold
@@ -7189,9 +7166,9 @@ class WhoopBleClient(
             // the same confidently-wrong diagnostic this issue has produced twice already (#1635).
             _state.update {
                 it.copy(pairingHint = when {
-                    suppress -> BondRefusalGiveUp.helloSuppressedHint()
-                    authRefusal -> BondRefusalGiveUp.pausedHint()
-                    else -> BondRefusalGiveUp.pausedHintHandshakeUnanswered()
+                    suppress -> context.getString(R.string.ja_ext_g10_ble_hello_suppressed_hint)
+                    authRefusal -> context.getString(R.string.ja_ext_g10_ble_paused_hint)
+                    else -> context.getString(R.string.ja_ext_g10_ble_paused_hint_unanswered)
                 })
             }
             if (testCentre.active(com.noop.testcentre.TestDomain.CONNECTION)) {
@@ -7228,7 +7205,8 @@ class WhoopBleClient(
         bondLoopPausedAtMs = null
         if (_state.value.pairingHint != null) {
             _state.update {
-                val clearedNote = if (it.statusNote == PAIRING_HINT_TEXT) null else it.statusNote
+                val clearedNote = if (it.statusNote != null && it.statusNote == lastPublishedPairingHint) null else it.statusNote
+                lastPublishedPairingHint = null
                 it.copy(pairingHint = null, statusNote = clearedNote)
             }
         }
@@ -7614,9 +7592,7 @@ class WhoopBleClient(
                 log("WHOOP 5/MG detected — will send CLIENT_HELLO after subscribing (experimental).")
                 _state.update { it.copy(
                     whoop5Detected = true,
-                    statusNote = "WHOOP 5/MG connected - experimental. After bonding, NOOP brings up live " +
-                        "heart rate from the strap's realtime stream. Deeper metrics (recovery, strain, " +
-                        "sleep) for 5/MG are still being figured out. WHOOP 4.0 is fully supported today.",
+                    statusNote = context.getString(R.string.ja_ext_g10_ble_whoop5_connected_experimental),
                 ) }
                 cmdCharacteristic = whoop5.getCharacteristic(WHOOP5_CMD_WRITE_CHAR)
                 // #1635: dump what the strap actually OFFERS, once per strap. Every characteristic in this
@@ -10577,7 +10553,7 @@ class WhoopBleClient(
                     // and this runs during setup. A stale hint about a condition that may no longer hold
                     // is not the fresher fact; the state of the link in hand is. Swift assigns for the
                     // same reason, and mirrored code diverging quietly is worse than either choice.
-                    _state.update { it.copy(pairingHint = BondRefusalGiveUp.helloSuppressedHint()) }
+                    _state.update { it.copy(pairingHint = context.getString(R.string.ja_ext_g10_ble_hello_suppressed_hint)) }
                     // The unbonded DIS attempt rides HERE, on the suppressed link, and nowhere else. This
                     // is the only 5/MG state known to be stable: the handshake is off, the watchdog is
                     // cancelled, and the link holds. During the reconnect loop it would have ~4.8s and
@@ -11879,14 +11855,7 @@ class WhoopBleClient(
                 standingConnectWhilePausedIfDue(justTripped = true)
             if (_state.value.reconnectGuide == null) {
                 _state.update { it.copy(
-                    reconnectGuide = """
-                    Your strap keeps connecting and then dropping a second later. This is almost always a stale Bluetooth pairing - usually after a WHOOP firmware update, or the official WHOOP app holding the strap. NOOP works fine once it's re-paired:
-
-                    1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
-                    2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
-                    3. Tap the band repeatedly until its LEDs flash blue (pairing mode).
-                    4. Come back here and tap Connect.
-                    """.trimIndent()
+                    reconnectGuide = context.getString(R.string.ja_ext_g10_ble_guide_bond_loop)
                 ) }
             }
         }
@@ -11946,7 +11915,10 @@ class WhoopBleClient(
                 // fired or was simply never reachable in the field.
                 val heldLink = heldLinkWithoutTraffic(aclHeldNow, inboundFrames)
                 log(BondRefusalGiveUp.heldLinkDiagLine(aclHeldNow, inboundFrames, heldLink))
-                val guide = BondRefusalGiveUp.reconnectGuideFor(heldLink)
+                val guide = context.getString(
+                    if (heldLink) R.string.ja_ext_g10_ble_guide_held_link
+                    else R.string.ja_ext_g10_ble_guide_stale_pairing
+                )
                 _state.update { it.copy(reconnectGuide = guide) }
             }
         }
@@ -12117,14 +12089,7 @@ class WhoopBleClient(
                 // picked up automatically and the guide clears on the next successful connect.
                 if (staleDirectFailures >= 2) {
                     _state.update { it.copy(
-                        reconnectGuide = """
-                        Your strap's Bluetooth pairing was reset - usually by a WHOOP firmware update, or the official WHOOP app reconnecting. NOOP works fine on the new firmware; you just need to re-pair:
-
-                        1. Quit the official WHOOP app (or turn off Bluetooth on that phone).
-                        2. Open Settings → Bluetooth, find your WHOOP, and Forget / Unpair it.
-                        3. Tap the band repeatedly until its LEDs flash blue (pairing mode).
-                        4. Come back here and tap Connect.
-                        """.trimIndent()
+                        reconnectGuide = context.getString(R.string.ja_ext_g10_ble_guide_pairing_reset)
                     ) }
                 }
                 // #1030 (ryanbr): route through scheduleReconnect so this backoff timer is cancellable

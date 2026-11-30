@@ -50,7 +50,6 @@ import com.noop.ingest.LiftingImporter
 import com.noop.notif.IllnessAlertNotifier
 import com.noop.notif.ScheduledReportNotifier
 import com.noop.notif.StrainTargetNotifier
-import com.noop.notif.ScheduledReportPolicy
 import com.noop.notif.scorePctOrNull
 import com.noop.protocol.CommandNumber
 import com.noop.widget.WidgetSnapshot
@@ -2141,23 +2140,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A session with no scored strain still gets a summary (duration + HR), but without an Effort line.
         val scale = UnitPrefs.effortScale(appContext)
         val durMin = ((row.durationS ?: (row.endTs - row.startTs).toDouble()) / 60.0).roundToInt()
-        val (title, body) = if (row.strain != null) {
-            ScheduledReportPolicy.workoutCopy(
-                sportLabel = WorkoutEditing.displaySport(row.sport),
-                effortDisplay = UnitFormatter.effortDisplay(row.strain, scale),
-                effortMaxLabel = UnitFormatter.effortScaleMax(scale),
-                durationLabel = ScheduledReportPolicy.durationLabel(durMin),
-                avgHr = row.avgHr,
-            )
-        } else {
-            // No strain: a leaner summary that still tells the user the session landed.
-            val pieces = buildList {
-                add(ScheduledReportPolicy.durationLabel(durMin))
-                row.avgHr?.let { add("avg $it bpm") }
-            }
-            "Workout logged: ${WorkoutEditing.displaySport(row.sport)}" to
-                (pieces.joinToString(" · ") + ". Summarised after your strap synced.")
-        }
+        val (title, body) = ScheduledReportNotifier.localizedWorkoutCopy(
+            context = appContext,
+            rawSport = row.sport,
+            displaySportFallback = WorkoutEditing.displaySport(row.sport),
+            effortDisplay = row.strain?.let { UnitFormatter.effortDisplay(it, scale) },
+            effortMaxLabel = row.strain?.let { UnitFormatter.effortScaleMax(scale) },
+            durationMinutes = durMin,
+            avgHr = row.avgHr,
+        )
         ScheduledReportNotifier.onWorkout(appContext, row.startTs, title, body)
     }
 

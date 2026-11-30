@@ -1,6 +1,10 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.noop.R
 import com.noop.analytics.SleepDebt
 import com.noop.analytics.SleepDebtLedger
 import kotlin.math.abs
@@ -43,9 +47,48 @@ internal fun tileCaption(
     return vsTypical(latest, typical, suffix, decimals)
 }
 
+/** Localized twin of [vsTypical] for Compose surfaces. */
+@Composable
+internal fun localizedVsTypical(latest: Double?, typical: Double?, suffix: String, decimals: Int = 0): String {
+    if (latest == null || typical == null || typical == 0.0) {
+        return stringResource(R.string.ja_ext_g01_sleep_vs_typical_empty)
+    }
+    val diff = latest - typical
+    val sign = if (diff >= 0) "+" else "−"
+    val mag = abs(diff)
+    val num = if (decimals == 0) "${mag.roundToInt()}" else String.format(java.util.Locale.US, "%.${decimals}f", mag)
+    return stringResource(R.string.ja_ext_g01_sleep_vs_typical_delta, "$sign$num$suffix")
+}
+
+/** Localized twin of [tileCaption] for Compose surfaces. */
+@Composable
+internal fun localizedTileCaption(
+    latestDay: String?, latest: Double?, typical: Double?,
+    suffix: String, decimals: Int = 0,
+): String {
+    Metric.carriedMetricCaption(latestDay, latest)?.let { caption ->
+        return when (caption) {
+            is DisplayText.Resource -> stringResource(caption.id, *caption.args.toTypedArray())
+            is DisplayText.Dynamic -> caption.value
+        }
+    }
+    return localizedVsTypical(latest, typical, suffix, decimals)
+}
+
 internal fun debtCaption(debt: Double?): String {
     if (debt == null) return "vs need"
     return if (debt < SleepDebt.ON_TARGET_BAND_MIN) "On target" else "Below need"
+}
+
+/** Resource-backed twin of [debtCaption] for Compose surfaces. */
+@StringRes
+internal fun debtCaptionRes(debt: Double?): Int {
+    if (debt == null) return R.string.ja_ext_g01_sleep_vs_need
+    return if (debt < SleepDebt.ON_TARGET_BAND_MIN) {
+        R.string.ja_ext_g01_sleep_on_target
+    } else {
+        R.string.ja_ext_g01_sleep_below_need
+    }
 }
 
 internal fun debtColor(debt: Double?): Color = when {
@@ -65,11 +108,28 @@ internal fun debtHeadline(ledger: SleepDebtLedger): String =
     if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) "On target"
     else "≈${durationText(ledger.magnitudeMin)}"
 
+/** Localized twin of [debtHeadline] for Compose surfaces. */
+@Composable
+internal fun localizedDebtHeadline(ledger: SleepDebtLedger): String =
+    if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) {
+        stringResource(R.string.ja_ext_g01_sleep_on_target)
+    } else {
+        stringResource(R.string.ja_ext_g01_sleep_debt_approx, durationText(ledger.magnitudeMin))
+    }
+
 /** Short tag beside the headline: the recurrence never creates a positive surplus. */
 internal fun debtTag(ledger: SleepDebtLedger): String = when {
     ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN -> "balanced"
     ledger.isDebt -> "sleep debt"
     else -> "balanced"
+}
+
+/** Resource-backed twin of [debtTag] for Compose surfaces. */
+@StringRes
+internal fun debtTagRes(ledger: SleepDebtLedger): Int = when {
+    ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN -> R.string.ja_ext_g01_sleep_debt_tag_balanced
+    ledger.isDebt -> R.string.ja_ext_g01_sleep_debt_tag_debt
+    else -> R.string.ja_ext_g01_sleep_debt_tag_balanced
 }
 
 /** Plain-English read of the actionable addition to the next night's target. */
@@ -84,6 +144,27 @@ internal fun debtRead(ledger: SleepDebtLedger): String {
         "Aim for about $mag beyond your base need tonight. Meeting that target clears the displayed sleep debt."
     } else {
         "You're carrying about $mag of surplus over $span. You've slept past your need on balance. Nicely ahead."
+    }
+}
+
+/** Localized twin of [debtRead] for Compose surfaces. */
+@Composable
+internal fun localizedDebtRead(ledger: SleepDebtLedger): String {
+    val nights = ledger.nightCount
+    if (ledger.magnitudeMin < SleepDebt.ON_TARGET_BAND_MIN) {
+        return if (nights == 1) {
+            stringResource(R.string.ja_ext_g01_sleep_debt_read_on_target_one)
+        } else {
+            stringResource(R.string.ja_ext_g01_sleep_debt_read_on_target_many, nights)
+        }
+    }
+    val mag = durationText(ledger.magnitudeMin)
+    return if (ledger.isDebt) {
+        stringResource(R.string.ja_ext_g01_sleep_debt_read_debt, mag)
+    } else if (nights == 1) {
+        stringResource(R.string.ja_ext_g01_sleep_debt_read_surplus_one, mag)
+    } else {
+        stringResource(R.string.ja_ext_g01_sleep_debt_read_surplus_many, mag, nights)
     }
 }
 

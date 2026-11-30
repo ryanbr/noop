@@ -183,7 +183,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
     // opted-out user still gets the plain surface. Mirrors the liquid Today scaffold.
     LazyScreenScaffold(
         title = uiString(R.string.l10n_hydration_screen_hydration_bdfb040f),
-        subtitle = "Your fluid intake today, on this phone only.",
+        subtitle = stringResource(R.string.ja_ext_g08_hydration_subtitle),
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).
@@ -237,7 +237,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                                 color = Color.White,
                             )
                             Text(
-                                String.format(Locale.US, "of %.1f L", goalMl / 1000.0),
+                                stringResource(R.string.ja_ext_g08_hydration_of_goal_litres, goalMl / 1000.0),
                                 style = NoopType.subhead,
                                 color = Color.White.copy(alpha = 0.72f),
                             )
@@ -315,7 +315,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
         item {
             NoopCard(padding = 18.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Overline("Last 7 days")
+                    Overline(stringResource(R.string.ja_ext_g08_hydration_last_7_days))
                     HydrationHistoryBars(history = history, goalMl = goalMl, accent = accent)
                 }
             }
@@ -326,7 +326,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
         item {
             NoopCard(padding = 18.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline("Today")
+                    Overline(stringResource(R.string.nav_today))
                     if (totalMl <= 0.0) {
                         Text(
                             uiString(R.string.l10n_hydration_screen_no_drinks_logged_yet_tap_sip_cc0d2f72),
@@ -438,6 +438,7 @@ private fun LiquidLogTile(
     onLog: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val logActionLabel = stringResource(R.string.ja_ext_g08_hydration_log_action, label)
     Column(
         modifier = modifier
             .liquidPress(interaction)
@@ -446,7 +447,7 @@ private fun LiquidLogTile(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClickLabel = "Log $label",
+                onClickLabel = logActionLabel,
                 onClick = onLog,
             )
             .padding(vertical = 14.dp),
@@ -542,10 +543,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundRectBar(
     )
 }
 
-/** The single-letter weekday for a yyyy-MM-dd key (M T W T F S S), or "·" when unparseable. */
+/** The single-letter weekday for a yyyy-MM-dd key (M T W T F S S / 月 火 水…), or "·" when unparseable. */
 private fun weekdayInitial(dayKey: String): String =
     runCatching {
-        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("EEE", Locale.US)).take(1)
+        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).take(1)
     }.getOrDefault("·")
 
 /**

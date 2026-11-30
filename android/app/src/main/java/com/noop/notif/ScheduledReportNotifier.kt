@@ -156,7 +156,7 @@ object ScheduledReportNotifier {
                 nowMinuteOfDay = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
             )
         ) return
-        val copy = ScheduledReportPolicy.morningCopy(chargePct, restPct) ?: return
+        val copy = localizedMorningCopy(context, chargePct, restPct) ?: return
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
@@ -165,6 +165,49 @@ object ScheduledReportNotifier {
             // once they're re-enabled while the same night's row is showing.
             NoopPrefs.setReportMorningDay(context, reportDay)
         }
+    }
+
+    private fun localizedMorningCopy(context: Context, chargePct: Int?, restPct: Int?): Pair<String, String>? {
+        val parts = ArrayList<String>(2)
+        chargePct?.let { parts.add(context.getString(R.string.ja_ext_g09_report_charge_part, it)) }
+        restPct?.let { parts.add(context.getString(R.string.ja_ext_g09_report_rest_part, it)) }
+        if (parts.isEmpty()) return null
+        val title = context.getString(R.string.ja_ext_g09_report_morning_title)
+        val body = context.getString(R.string.ja_ext_g09_report_morning_body, parts.joinToString(" · "))
+        return title to body
+    }
+
+    /** Localized title + body for the post-workout summary notification. */
+    fun localizedWorkoutCopy(
+        context: Context,
+        rawSport: String,
+        displaySportFallback: String,
+        effortDisplay: String?,
+        effortMaxLabel: String?,
+        durationMinutes: Int,
+        avgHr: Int?,
+    ): Pair<String, String> {
+        val sportLabel = if (rawSport == "detected" || rawSport == "Activity") {
+            context.getString(R.string.today_workouts_activity)
+        } else {
+            displaySportFallback
+        }
+        val title = context.getString(R.string.ja_ext_g10_report_workout_title, sportLabel)
+        val pieces = ArrayList<String>(3)
+        if (effortDisplay != null && effortMaxLabel != null) {
+            pieces.add(context.getString(R.string.ja_ext_g10_report_effort_part, effortDisplay, effortMaxLabel))
+        }
+        pieces.add(localizedDurationLabel(context, durationMinutes))
+        avgHr?.let { pieces.add(context.getString(R.string.ja_ext_g10_report_avg_hr_part, it)) }
+        val body = context.getString(R.string.ja_ext_g10_report_workout_body, pieces.joinToString(" · "))
+        return title to body
+    }
+
+    private fun localizedDurationLabel(context: Context, minutes: Int): String = when {
+        minutes <= 0 -> context.getString(R.string.ja_ext_g10_report_duration_under_min)
+        minutes < 60 -> context.getString(R.string.ja_ext_g10_report_duration_min, minutes)
+        minutes % 60 == 0 -> context.getString(R.string.ja_ext_g10_report_duration_hours, minutes / 60)
+        else -> context.getString(R.string.ja_ext_g10_report_duration_hours_min, minutes / 60, minutes % 60)
     }
 
     /**
@@ -231,10 +274,11 @@ object ScheduledReportNotifier {
             if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
             mgr.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Daily reports",
+                    CHANNEL_ID,
+                    context.getString(R.string.l10n_notifications_settings_screen_daily_reports_c1a22a74),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "A morning recap and post-workout summary, after your strap syncs."
+                    description = context.getString(R.string.ja_ext_g09_daily_reports_channel_desc)
                 },
             )
         }

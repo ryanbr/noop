@@ -156,26 +156,37 @@ fun MarkerEditorScreen(
             )
 
             // --- Marker picker ---
-            SectionHeader("Marker", overline = "what are you logging?")
+            SectionHeader(
+                stringResource(R.string.ja_ext_g08_marker_section_title),
+                overline = stringResource(R.string.ja_ext_g08_marker_section_overline),
+            )
             NoopCard {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when {
                         addingCustom -> {
-                            EditorField("Name") {
-                                EditorTextField(customName, { customName = it }, "e.g. Magnesium")
+                            EditorField(stringResource(R.string.l10n_devices_screen_name_709a2322)) {
+                                EditorTextField(
+                                    customName,
+                                    { customName = it },
+                                    stringResource(R.string.ja_ext_g08_marker_name_placeholder),
+                                )
                             }
-                            EditorField("Unit") {
-                                EditorTextField(customUnit, { customUnit = it }, "e.g. mmol/L")
+                            EditorField(stringResource(R.string.ja_ext_g08_marker_unit_label)) {
+                                EditorTextField(
+                                    customUnit,
+                                    { customUnit = it },
+                                    stringResource(R.string.ja_ext_g08_marker_unit_placeholder),
+                                )
                             }
-                            LinkText("Back to the marker list") { addingCustom = false }
+                            LinkText(stringResource(R.string.ja_ext_g08_marker_back_to_list)) { addingCustom = false }
                         }
                         selection != null -> {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(selection!!.displayName, style = NoopType.headline, color = Palette.textPrimary)
-                                    Text(selection!!.category.displayName, style = NoopType.footnote, color = Palette.textTertiary)
+                                    Text(labMarkerDisplayName(selection!!.key), style = NoopType.headline, color = Palette.textPrimary)
+                                    Text(stringResource(labCategoryLabelRes(selection!!.category)), style = NoopType.footnote, color = Palette.textTertiary)
                                 }
-                                LinkText("Change") {
+                                LinkText(stringResource(R.string.ja_ext_g08_marker_change)) {
                                     selection = null; valueText = ""; diastolicText = ""; unitChoice = 0; search = ""
                                 }
                             }
@@ -193,7 +204,7 @@ fun MarkerEditorScreen(
                             CatalogList(search) { def ->
                                 selection = def; unitChoice = 0
                             }
-                            LinkText("+ Add a custom marker") { addingCustom = true }
+                            LinkText(stringResource(R.string.ja_ext_g08_marker_add_custom)) { addingCustom = true }
                         }
                     }
                 }
@@ -201,16 +212,29 @@ fun MarkerEditorScreen(
 
             // --- Reading inputs ---
             if (selection != null || addingCustom) {
-                SectionHeader("Reading", overline = "your number, date and any note")
+                SectionHeader(
+                    stringResource(R.string.ja_ext_g08_marker_reading_title),
+                    overline = stringResource(R.string.ja_ext_g08_marker_reading_overline),
+                )
                 NoopCard {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         if (isBloodPressure) {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                EditorField("Systolic", modifier = Modifier.weight(1f)) {
-                                    NumberBox(valueText, { valueText = it }, "e.g. 120", "mmHg")
+                                EditorField(stringResource(R.string.ja_ext_g08_marker_systolic), modifier = Modifier.weight(1f)) {
+                                    NumberBox(
+                                        valueText,
+                                        { valueText = it },
+                                        stringResource(R.string.ja_ext_g08_marker_systolic_placeholder),
+                                        "mmHg",
+                                    )
                                 }
-                                EditorField("Diastolic", modifier = Modifier.weight(1f)) {
-                                    NumberBox(diastolicText, { diastolicText = it }, "e.g. 80", "mmHg")
+                                EditorField(stringResource(R.string.ja_ext_g08_marker_diastolic), modifier = Modifier.weight(1f)) {
+                                    NumberBox(
+                                        diastolicText,
+                                        { diastolicText = it },
+                                        stringResource(R.string.ja_ext_g08_marker_diastolic_placeholder),
+                                        "mmHg",
+                                    )
                                 }
                             }
                             Text(
@@ -219,7 +243,7 @@ fun MarkerEditorScreen(
                                 color = Palette.textTertiary,
                             )
                         } else {
-                            EditorField("Value") {
+                            EditorField(stringResource(R.string.l10n_health_screen_value_8dce170d)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (unitOptions.size > 1) {
                                         SegmentedPillControl(
@@ -229,7 +253,12 @@ fun MarkerEditorScreen(
                                             onSelect = { unitChoice = it },
                                         )
                                     }
-                                    NumberBox(valueText, { valueText = it }, "e.g. 3.1", activeUnit)
+                                    NumberBox(
+                                        valueText,
+                                        { valueText = it },
+                                        stringResource(R.string.ja_ext_g08_marker_value_placeholder),
+                                        activeUnit,
+                                    )
                                     if (unitOptions.size > 1 && activeUnit != canonicalUnit) {
                                         Text(
                                             uiString(R.string.l10n_marker_editor_screen_stored_as_canonicalunit_0bf7f702, canonicalUnit),
@@ -240,14 +269,18 @@ fun MarkerEditorScreen(
                                 }
                             }
                         }
-                        EditorField("Date taken") {
+                        EditorField(stringResource(R.string.l10n_marker_editor_screen_date_taken_76edfcab)) {
                             DateRow(takenAtMillis) { picked -> takenAtMillis = picked }
                         }
-                        EditorField("Note (optional)") {
-                            EditorTextField(note, { note = it }, "e.g. fasting, morning draw")
+                        EditorField(stringResource(R.string.ja_ext_g08_marker_note_label)) {
+                            EditorTextField(note, { note = it }, stringResource(R.string.ja_ext_g08_marker_note_placeholder))
                         }
-                        EditorField("Reference range from my report (optional)") {
-                            EditorTextField(referenceText, { referenceText = it }, "e.g. 2.0-5.0 (your report's own range)")
+                        EditorField(stringResource(R.string.ja_ext_g08_marker_ref_label)) {
+                            EditorTextField(
+                                referenceText,
+                                { referenceText = it },
+                                stringResource(R.string.ja_ext_g08_marker_ref_placeholder),
+                            )
                         }
                         Text(
                             uiString(R.string.l10n_marker_editor_screen_noop_never_fills_this_in_it_7be9653b),
@@ -265,10 +298,10 @@ fun MarkerEditorScreen(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinkText("Cancel", color = Palette.textSecondary) { onDismiss() }
+                LinkText(stringResource(R.string.ground_truth_cancel), color = Palette.textSecondary) { onDismiss() }
                 Spacer(Modifier.weight(1f))
                 Box(modifier = Modifier.width(160.dp)) {
-                    PrimaryActionButton("Save", Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
+                    PrimaryActionButton(stringResource(R.string.ground_truth_save), Icons.Filled.Add, enabled = drafts.isNotEmpty()) {
                         if (drafts.isNotEmpty()) onSave(drafts)
                     }
                 }
@@ -281,26 +314,39 @@ fun MarkerEditorScreen(
 
 @Composable
 private fun CatalogList(search: String, onPick: (MarkerDefinition) -> Unit) {
-    val q = search.trim().lowercase()
-    val filtered = remember(q) {
-        if (q.isEmpty()) MarkerCatalog.builtIn
-        else MarkerCatalog.builtIn.filter { it.displayName.lowercase().contains(q) || it.key.contains(q) }
+    val q = search.trim().lowercase(Locale.getDefault())
+    val entries = MarkerCatalog.builtIn.map { def ->
+        Triple(def, labMarkerDisplayName(def.key), stringResource(labCategoryLabelRes(def.category)))
+    }
+    val filtered = if (q.isEmpty()) {
+        entries
+    } else {
+        entries.filter { (def, localizedName, _) ->
+            localizedName.lowercase(Locale.getDefault()).contains(q) ||
+                def.displayName.lowercase(Locale.US).contains(q) ||
+                def.key.contains(q)
+        }
     }
     // No inner verticalScroll — the enclosing bottom sheet already scrolls (a nested same-axis
     // scroll would conflict). The list renders in full inside that single scroll.
     Column {
-        filtered.forEachIndexed { idx, def ->
+        filtered.forEachIndexed { idx, (def, localizedName, categoryName) ->
+            val a11yDesc = stringResource(
+                R.string.l10n_marker_editor_screen_def_displayname_def_canonicalunit_e86ef8de,
+                localizedName,
+                def.canonicalUnit,
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onPick(def) }
                     .padding(vertical = 9.dp)
-                    .semantics { contentDescription = uiString(R.string.l10n_marker_editor_screen_def_displayname_def_canonicalunit_e86ef8de, def.displayName, def.canonicalUnit) },
+                    .semantics { contentDescription = a11yDesc },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(def.displayName, style = NoopType.subhead, color = Palette.textPrimary)
-                    Text(def.category.displayName, style = NoopType.footnote, color = Palette.textTertiary)
+                    Text(localizedName, style = NoopType.subhead, color = Palette.textPrimary)
+                    Text(categoryName, style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 Text(def.canonicalUnit, style = NoopType.captionNumber, color = Palette.textSecondary)
             }
@@ -320,7 +366,8 @@ private fun CatalogList(search: String, onPick: (MarkerDefinition) -> Unit) {
 private fun DateRow(millis: Long, onPick: (Long) -> Unit) {
     val context = LocalContext.current
     val cal = remember(millis) { Calendar.getInstance().apply { timeInMillis = millis } }
-    val label = remember(millis) { SimpleDateFormat("d MMM yyyy", Locale.US).format(java.util.Date(millis)) }
+    val label = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, Locale.getDefault())
+        .format(java.util.Date(millis))
     Row(
         modifier = Modifier
             .fillMaxWidth()

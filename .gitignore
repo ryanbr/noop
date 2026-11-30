@@ -1,8 +1,9 @@
-# ── macOS / Finder ──────────────────────────────────────────────
+# ── Desktop metadata ───────────────────────────────────────────
 .DS_Store
 .AppleDouble
 .localized
 Icon?
+Desktop.ini
 
 # ── Swift / Xcode ───────────────────────────────────────────────
 # Xcode project is generated from project.yml by XcodeGen — do not commit it.
@@ -45,62 +46,104 @@ playground.xcworkspace
 
 # ── App bundles / build output ──────────────────────────────────
 *.app/
-NOOP.app/
-
-# ── Android (Gradle / Studio) ───────────────────────────────────
-android/.gradle/
-android/build/
-android/app/build/
-android/captures/
-android/local.properties
-android/.idea/
-android/*.iml
-android/app/release/
 *.apk
+*.apk.idsig
+*.apks
 *.aab
-*.keystore
-*.jks
+dist/
 
 # ── IDE / editor ────────────────────────────────────────────────
 .idea/
 .vscode/
+.vs/
+.history/
 *.iml
+*.swp
+*.orig
+*.bak
+*~
 
-# ── Misc / secrets (never commit) ───────────────────────────────
-*.log
-.env
-# Deployment credentials (PAT / signing / endpoints) — never commit. `.env` above
-# won't match `deploy.env`, so list it (and any `deploy.env.<stage>`) explicitly.
-deploy.env
-deploy.env.*
+# ── Credentials and local files ─────────────────────────────────
+# Use this directory for local files with custom names, including private exports.
+/.local/
+*.env
+*.env.*
+!.env.example
+.git-credentials
+.netrc
+_netrc
 secrets.*
-android/local.properties
-android/keystore.properties
-android/noop-release.jks
+*.token
+client_secret_*.json
+*.keystore
+*.jks
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+Strand/Oura/OuraSecrets.xcconfig
+Config/BundleIdSecrets.xcconfig
 
-# ── Personal data — NEVER publish (real WHOOP/Apple Health exports) ──
+# ── Personal data and diagnostics ──────────────────────────────
 Fixtures/
+*.noopbak
+*.noopdb
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
+*.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+apple_health_export/
 export.xml
+export_cda.xml
 export.zip
 *whoop_export*.zip
+*whoop_export*/
 *apple_health*.zip
+physiological_cycles.csv
+sleeps.csv
+workouts.csv
+journal_entries.csv
+# Import tests use the fixtures in this resource directory.
+!Packages/StrandImport/Tests/StrandImportTests/Resources/*.csv
 
-# Python bytecode
-__pycache__/
-*.pyc
-
-# Local release artifacts (zips/ipas built for upload; never tracked)
-dist/
+capture.json
+noop-*.zip
+noop-capture-*.txt
+noop-strap-log-*.txt
+noop-straplog-*
+noop-raw-capture-*
+noop-raw-sensors*.csv
+noop-last-crash.txt
+*.gpx
+*.tcx
+*.fit
+*.pcap
+*.pcapng
+*.pklg
+*.btsnoop
+btsnoop_hci
+bugreport-*.zip
+bugreport-*.txt
+*.hprof
+*.log
+*.log.*
 err.txt
 
-# Oura OAuth app credentials (BYO; never committed)
-Strand/Oura/OuraSecrets.xcconfig
-
-# Personal bundle id prefix (BYO; never committed)
-Config/BundleIdSecrets.xcconfig
+# Python environments and bytecode
+.venv/
+__pycache__/
+*.pyc
 
 # (#979) The linux-capture workbench moved from `tools/` to `Tools/` when the two case-colliding
 # trees were merged. On a case-SENSITIVE filesystem any capture a contributor already had stays
@@ -112,9 +155,7 @@ Config/BundleIdSecrets.xcconfig
 # `Tools/linux-capture/` and silently ignore every new file added there — a new test suite would
 # vanish, which is the exact failure this whole normalisation exists to prevent. Every pattern below
 # is one that Tools/linux-capture/.gitignore already applies, so folding onto the real tree is a
-# no-op there while the orphaned old path stays covered here.
+# no-op there while the orphaned old path stays covered here. The database rules above already
+# cover captures saved as SQLite in either location.
 tools/linux-capture/*.json
-tools/linux-capture/*.db
-tools/linux-capture/*.db-wal
-tools/linux-capture/*.db-shm
 tools/linux-capture/captures/

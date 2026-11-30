@@ -113,14 +113,28 @@ internal fun journalDayKey(daysBack: Long = 0L, today: LocalDate = LocalDate.now
  *  retroactive window and the strip the Today widget shows). */
 internal const val JOURNAL_BACKFILL_DAYS = 6
 
-/** Short chip label for a journal day-picker [offset] (daysBack; -1 = Tomorrow). Hardcoded English to
- *  match the sibling Yesterday/Today/Tomorrow chips. */
+/** Short chip label for a journal day-picker [offset] (daysBack; -1 = Tomorrow). */
 internal fun journalDayChipLabel(offset: Long): String = when (offset) {
-    -1L -> "Tomorrow"
-    0L -> "Today"
-    1L -> "Yesterday"
-    else -> "$offset days ago"
+    -1L -> uiString(R.string.ja_ext_g08_journal_day_tomorrow)
+    0L -> uiString(R.string.nav_today)
+    1L -> uiString(R.string.today_day_yesterday)
+    else -> uiString(R.string.ja_ext_g08_journal_days_ago, offset)
 }
+
+@Composable
+private fun journalDayChipText(offset: Long): String = when (offset) {
+    -1L -> stringResource(R.string.ja_ext_g08_journal_day_tomorrow)
+    0L -> stringResource(R.string.nav_today)
+    1L -> stringResource(R.string.today_day_yesterday)
+    else -> stringResource(R.string.ja_ext_g08_journal_days_ago, offset)
+}
+
+/** Display-only label for a journal item: user rename first, else localized starter question, else canonical. */
+@Composable
+private fun journalItemLabel(item: JournalCatalogItem): String =
+    item.displayName
+        ?: starterJournalQuestionRes(item.canonical)?.let { stringResource(it) }
+        ?: item.canonical
 
 // MARK: - Custom-question persistence
 //
@@ -187,7 +201,7 @@ fun JournalLogCard(
         // Header: title/overline on the left, the Tomorrow/Today/Yesterday toggle (or Edit/Done) on the right.
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Overline("Log")
+                Overline(stringResource(R.string.l10n_hydration_screen_log_8bf95ea3))
                 Text(
                     uiString(R.string.l10n_journal_log_journal_57d7f743),
                     style = NoopType.title2,
@@ -198,9 +212,9 @@ fun JournalLogCard(
                 )
             }
             if (editing) {
-                JournalChip("Done", selected = true) { editing = false }
+                JournalChip(stringResource(R.string.cycle_tracker_done), selected = true) { editing = false }
             } else {
-                JournalChip("Edit", selected = false) { editing = true }
+                JournalChip(stringResource(R.string.l10n_today_screen_edit_5301648d), selected = false) { editing = true }
             }
         }
         // Day picker (#656): a bounded, scrollable range — Tomorrow back through the last 7 days — so any
@@ -221,7 +235,7 @@ fun JournalLogCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 items(dayOffsets) { off ->
-                    JournalChip(journalDayChipLabel(off), selected = dayOffset == off) { onDayOffset(off) }
+                    JournalChip(journalDayChipText(off), selected = dayOffset == off) { onDayOffset(off) }
                 }
             }
         }
@@ -229,18 +243,9 @@ fun JournalLogCard(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     when {
-                        editing ->
-                            "Rename, regroup, or remove an item to tidy your list. Renaming keeps the " +
-                                "original question behind the scenes, so a WHOOP import still lines up. " +
-                                "Custom items are deleted; built-in ones are hidden and can be restored below."
-                        dayOffset == -1L ->
-                            "Logging ahead for tomorrow: today's activities inform tomorrow's " +
-                                "recovery, just as yesterday's are reflected in today's. Tomorrow's " +
-                                "answers line up with tomorrow's morning."
-                        else ->
-                            "Answers are about the night and day leading into this morning, the " +
-                                "same attribution a WHOOP export uses, so logged and imported days " +
-                                "line up."
+                        editing -> stringResource(R.string.ja_ext_g08_journal_hint_editing)
+                        dayOffset == -1L -> stringResource(R.string.ja_ext_g08_journal_hint_tomorrow)
+                        else -> stringResource(R.string.ja_ext_g08_journal_hint_default)
                     },
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
@@ -305,7 +310,7 @@ private fun JournalGroupBlock(
             modifier = Modifier.fillMaxWidth().clickable { collapsed = !collapsed },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(group.title.uppercase(), style = NoopType.overline, color = Palette.textTertiary)
+            Text(stringResource(group.titleRes).uppercase(), style = NoopType.overline, color = Palette.textTertiary)
             Spacer(Modifier.width(6.dp))
             Text(uiString(R.string.l10n_journal_log_items_size_f76ab912, items.size), style = NoopType.caption, color = Palette.textTertiary)
             Spacer(Modifier.weight(1f))
@@ -318,13 +323,13 @@ private fun JournalGroupBlock(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        item.display,   // display = rename ?? canonical; data, not a UI literal
+                        journalItemLabel(item),   // display-only; stored canonical key is never altered
                         style = NoopType.body,
                         color = if (item.hidden) Palette.textTertiary else Palette.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
                     when {
-                        item.hidden -> JournalChip("Restore", selected = false) { onRestoreQuestion(item.canonical) }
+                        item.hidden -> JournalChip(stringResource(R.string.l10n_settings_screen_restore_3cbe6d6b), selected = false) { onRestoreQuestion(item.canonical) }
                         editing -> JournalItemEditControls(
                             item = item,
                             onStartRename = { onStartRename(item) },
@@ -339,11 +344,11 @@ private fun JournalGroupBlock(
                             onClear = { onClear(item.canonical) },
                         )
                         else -> {
-                            JournalChip("Yes", selected = answers[item.canonical] == true) {
+                            JournalChip(stringResource(R.string.ja_ext_g08_journal_yes), selected = answers[item.canonical] == true) {
                                 if (answers[item.canonical] == true) onClear(item.canonical) else onAnswer(item.canonical, true)
                             }
                             Spacer(Modifier.width(6.dp))
-                            JournalChip("No", selected = answers[item.canonical] == false) {
+                            JournalChip(stringResource(R.string.ja_ext_g08_journal_no), selected = answers[item.canonical] == false) {
                                 if (answers[item.canonical] == false) onClear(item.canonical) else onAnswer(item.canonical, false)
                             }
                         }
@@ -420,7 +425,14 @@ private fun JournalItemEditControls(
                     onClick = { menuOpen = false; groupMenuOpen = true },
                 )
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(if (item.kind.isNumeric) "Change to Yes/No" else "Change to Number") },
+                    text = {
+                        Text(
+                            stringResource(
+                                if (item.kind.isNumeric) R.string.ja_ext_g08_journal_change_to_yes_no
+                                else R.string.ja_ext_g08_journal_change_to_number,
+                            ),
+                        )
+                    },
                     onClick = {
                         menuOpen = false
                         onSetKind(if (item.kind.isNumeric) JournalKind.Bool else JournalKind.Numeric(null))
@@ -430,7 +442,7 @@ private fun JournalItemEditControls(
             androidx.compose.material3.DropdownMenu(expanded = groupMenuOpen, onDismissRequest = { groupMenuOpen = false }) {
                 JournalGroup.displayOrder.forEach { g ->
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(g.title) },
+                        text = { Text(stringResource(g.titleRes)) },
                         onClick = { groupMenuOpen = false; onSetGroup(g) },
                     )
                 }
@@ -447,7 +459,8 @@ private fun JournalRenameDialog(
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    var draft by remember { mutableStateOf(item.displayName ?: item.canonical) }
+    val initialName = journalItemLabel(item)
+    var draft by remember(item) { mutableStateOf(initialName) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(uiString(R.string.l10n_journal_log_rename_item_3d21d6ca)) },
@@ -492,9 +505,12 @@ private fun JournalAddRow(onAddCustom: (String, JournalKind, JournalGroup) -> Un
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            JournalChip(if (numeric) "Number" else "Yes/No", selected = numeric) { numeric = !numeric }
+            JournalChip(
+                stringResource(if (numeric) R.string.ja_ext_g08_journal_type_number else R.string.ja_ext_g08_journal_type_yes_no),
+                selected = numeric,
+            ) { numeric = !numeric }
             Spacer(Modifier.width(8.dp))
-            JournalChip("Add", selected = draft.isNotBlank()) {
+            JournalChip(stringResource(R.string.l10n_add_device_wizard_add_61cc55aa), selected = draft.isNotBlank()) {
                 val t = draft.trim()
                 if (t.isNotEmpty()) {
                     onAddCustom(t, if (numeric) JournalKind.Numeric(null) else JournalKind.Bool, group)
@@ -503,12 +519,16 @@ private fun JournalAddRow(onAddCustom: (String, JournalKind, JournalGroup) -> Un
             }
         }
         Box {
-            Text(uiString(R.string.l10n_journal_log_group_group_title_1f88621e, group.title), style = NoopType.footnote, color = Palette.textSecondary,
-                modifier = Modifier.clickable { groupMenu = true })
+            Text(
+                stringResource(R.string.l10n_journal_log_group_group_title_1f88621e, stringResource(group.titleRes)),
+                style = NoopType.footnote,
+                color = Palette.textSecondary,
+                modifier = Modifier.clickable { groupMenu = true },
+            )
             androidx.compose.material3.DropdownMenu(expanded = groupMenu, onDismissRequest = { groupMenu = false }) {
                 JournalGroup.displayOrder.forEach { g ->
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(g.title) },
+                        text = { Text(stringResource(g.titleRes)) },
                         onClick = { groupMenu = false; group = g },
                     )
                 }
@@ -552,7 +572,7 @@ private fun JournalChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun JournalRemoveButton(isCustom: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Text(
-        if (isCustom) "Delete" else "Hide",
+        stringResource(if (isCustom) R.string.workout_action_delete else R.string.l10n_sleep_screen_hide_7aee4b04),
         style = NoopType.caption,
         color = Palette.statusCritical,
         modifier = Modifier

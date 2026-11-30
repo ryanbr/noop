@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import com.noop.analytics.WeeklyDigestEngine
@@ -218,17 +219,18 @@ fun TrendsScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val rangeLabels = TrendsRange.entries.associateWith { stringResource(it.labelRes) }
                     SegmentedPillControl(
                         items = TrendsRange.entries.toList(),
                         selection = range,
-                        label = { it.label },
+                        label = { rangeLabels.getValue(it) },
                         onSelect = { range = it },
                     )
                     Spacer(Modifier.weight(1f))
                     TrendsRangeCaption(range = range, fullSubtitle = rangeSubtitle)
                 }
                 Text(
-                    recovery.caption,
+                    resolvedMetricCaption(recovery),
                     style = NoopType.footnote,
                     color = if (recovery.widened) Palette.statusWarning else Palette.textTertiary,
                 )
@@ -399,7 +401,7 @@ private fun WeeklyDigestNav(
                 NoopCard { WeeklyDigestContent(digest = digest, compact = true) }
             }
             NoopButton(
-                text = "Share recap",
+                text = stringResource(R.string.ja_ext_g05_share_recap),
                 leadingIcon = Icons.Filled.IosShare,
                 kind = NoopButtonKind.Secondary,
                 onClick = {
@@ -553,13 +555,17 @@ private fun PipScoreRow(
 // MARK: - Range control model (ported from TrendsView.Range)
 
 /** W(7) / M(30) / 3M(90) / 6M(180) / 1Y(365) / ALL. */
-private enum class TrendsRange(val days: Int?, val label: String, val longName: String) {
-    Week(7, "W", "week"),
-    Month(30, "M", "month"),
-    Quarter(90, "3M", "3 months"),
-    Half(180, "6M", "6 months"),
-    Year(365, "1Y", "year"),
-    All(null, "ALL", "all history");
+private enum class TrendsRange(
+    val days: Int?,
+    @StringRes val labelRes: Int,
+    @StringRes val longNameRes: Int,
+) {
+    Week(7, R.string.ja_ext_g05_range_short_week, R.string.ja_ext_g05_range_long_week),
+    Month(30, R.string.ja_ext_g05_range_short_month, R.string.ja_ext_g05_range_long_month),
+    Quarter(90, R.string.ja_ext_g05_range_short_3m, R.string.ja_ext_g05_range_long_3m),
+    Half(180, R.string.ja_ext_g05_range_short_6m, R.string.ja_ext_g05_range_long_6m),
+    Year(365, R.string.ja_ext_g05_range_short_1y, R.string.ja_ext_g05_range_long_year),
+    All(null, R.string.ja_ext_g05_range_short_all, R.string.explore_all_history);
 
     /** This range plus every LARGER range, ascending , the auto-expand search order. */
     val widening: List<TrendsRange>
@@ -592,13 +598,13 @@ private fun TrendsRangeCaption(range: TrendsRange, fullSubtitle: String) {
 // MARK: - Resolved metric (mirrors TrendsView.ResolvedMetric / resolve)
 
 /** A metric's window: its plotted values + the day-string of each point, the range it
- *  resolved to, whether the selection was widened to find data, and the caption to show. */
+ *  resolved to, and whether the selection was widened to find data. */
 private data class ResolvedMetric(
     val values: List<Double>,
     val dates: List<String>,
     val effective: TrendsRange,
+    val selected: TrendsRange,
     val widened: Boolean,
-    val caption: String,
 )
 
 /**
@@ -618,8 +624,8 @@ private fun resolveMetric(
                 values = pts.map { it.second },
                 dates = pts.map { it.first },
                 effective = r,
+                selected = selected,
                 widened = r != selected,
-                caption = caption(pts.size, r, selected),
             )
         }
     }
@@ -628,8 +634,8 @@ private fun resolveMetric(
         values = pts.map { it.second },
         dates = pts.map { it.first },
         effective = TrendsRange.All,
+        selected = selected,
         widened = TrendsRange.All != selected,
-        caption = caption(pts.size, TrendsRange.All, selected),
     )
 }
 
@@ -660,12 +666,25 @@ private fun windowPoints(
 }
 
 /** Caption text, mirroring TrendsView.caption(count:eff:). */
-private fun caption(count: Int, eff: TrendsRange, selected: TrendsRange): String {
-    val unit = if (count == 1) "reading" else "readings"
-    return if (eff != selected) {
-        "$count $unit · sparse , widened to ${eff.longName}"
+@Composable
+private fun resolvedMetricCaption(resolved: ResolvedMetric): String {
+    val count = resolved.values.size
+    return if (resolved.widened) {
+        val effName = stringResource(resolved.effective.longNameRes)
+        val res = if (count == 1) {
+            R.string.ja_ext_g05_range_caption_widened_one
+        } else {
+            R.string.ja_ext_g05_range_caption_widened_other
+        }
+        stringResource(res, count, effName)
     } else {
-        "$count $unit · ${selected.longName}"
+        val selName = stringResource(resolved.selected.longNameRes)
+        val res = if (count == 1) {
+            R.string.ja_ext_g05_range_caption_one
+        } else {
+            R.string.ja_ext_g05_range_caption_other
+        }
+        stringResource(res, count, selName)
     }
 }
 
@@ -948,10 +967,14 @@ internal fun trendAxisLabels(dates: List<String>): List<TrendAxisLabel> = when {
     )
 }
 
-/** ISO "yyyy-MM-dd" → "d MMM"; falls back to the raw string (or "" when null) if it doesn't parse. */
+/** ISO "yyyy-MM-dd" → localized compact date; falls back to the raw string (or "" when null) if it doesn't parse. */
 private fun prettyAxisDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        val locale = Locale.getDefault()
+        val pattern = runCatching {
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+        }.getOrNull() ?: "d MMM"
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern(pattern, locale)) }
             .getOrDefault(it)
     }.orEmpty()
 
@@ -1089,14 +1112,18 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
         days.takeLast(span).mapNotNull { it.recovery }
     }
     val title = if (range == TrendsRange.All && days.size > 365) {
-        "Charge , all history"
+        stringResource(R.string.ja_ext_g05_trends_charge_all_history)
     } else {
-        "Charge , past year"
+        stringResource(R.string.ja_ext_g05_trends_charge_past_year)
     }
 
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(title, overline = stringResource(R.string.trends_calendar), trailing = "${recovery.size} days")
+            SectionHeader(
+                title,
+                overline = stringResource(R.string.trends_calendar),
+                trailing = pluralStringResource(R.plurals.trends_n_days, recovery.size, recovery.size),
+            )
             if (recovery.size >= 2) {
                 BarChart(
                     values = recovery,

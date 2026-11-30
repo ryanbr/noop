@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import com.noop.R
 import com.noop.analytics.CircadianEngine
 import kotlin.math.cos
@@ -312,7 +313,11 @@ private fun alignmentText(offsetHours: Double): String {
     val minutes = (offsetHours * 60 / 5).roundToInt() * 5
     if (kotlin.math.abs(minutes) < 30) return uiString(R.string.l10n_body_clock_dial_card_in_sync_with_your_body_clock_4b5181c8)
     val absMinutes = kotlin.math.abs(minutes)
-    val amount = if (absMinutes >= 60) String.format(java.util.Locale.getDefault(), "%.1f h", absMinutes / 60.0) else "$absMinutes min"
+    val amount = if (absMinutes >= 60) {
+        stringResource(R.string.ja_ext_g01_duration_hours_decimal, absMinutes / 60.0)
+    } else {
+        stringResource(R.string.ja_ext_g01_duration_minutes, absMinutes)
+    }
     return if (minutes > 0) uiString(R.string.l10n_body_clock_dial_card_1_s_later_than_your_body_50b7d966, amount) else uiString(R.string.l10n_body_clock_dial_card_1_s_earlier_than_your_body_68877f50, amount)
 }
 

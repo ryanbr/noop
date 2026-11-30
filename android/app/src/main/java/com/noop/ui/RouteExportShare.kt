@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.noop.R
 import com.noop.analytics.RouteMath
 import com.noop.data.WorkoutRow
 import com.noop.ingest.RouteExport
@@ -43,12 +44,16 @@ object RouteExportShare {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "NOOP workout route")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ja_ext_g05_route_share_subject))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Share route"))
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.ja_ext_g05_route_share_chooser)))
         }.onFailure {
-            Toast.makeText(context, "Couldn't export the route: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.ja_ext_g05_route_export_error, it.message.orEmpty()),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 }

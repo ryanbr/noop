@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,24 +50,24 @@ import kotlin.math.roundToInt
 // per-second rows (WhoopDao.hrSamples, same COALESCE). The chart's pinch/pan reports the new window and
 // we re-read at the new resolution. Mirrors macOS FullDayChartView + OverviewHRChart's zoom binding.
 
-private enum class TimelineMetric(val title: String) {
-    Hr(uiString(R.string.timeline_metric_heart_rate)),
+private enum class TimelineMetric(@StringRes val titleRes: Int) {
+    Hr(R.string.timeline_metric_heart_rate),
     // #803: this trace is a rolling rMSSD over the RR series, NOT the raw RR interval it used to plot.
     // The honest title says exactly what the curve is (windowed rMSSD), not a bare "HRV".
-    Hrv(uiString(R.string.timeline_metric_rmssd)),
-    Spo2(uiString(R.string.timeline_metric_spo2)),
-    SkinTemp(uiString(R.string.timeline_metric_skin_temp)),
-    Respiration(uiString(R.string.timeline_metric_respiration)),
-    Motion(uiString(R.string.timeline_metric_motion)),
+    Hrv(R.string.timeline_metric_rmssd),
+    Spo2(R.string.timeline_metric_spo2),
+    SkinTemp(R.string.timeline_metric_skin_temp),
+    Respiration(R.string.timeline_metric_respiration),
+    Motion(R.string.timeline_metric_motion),
     // #175: the strap's OWN band sleep_state track (0 wake/1 still/2 asleep/3 up), shown as a distinct
     // stepped track alongside the derived hypnogram. This is the band's REPORTED state, NOT a stage NOOP
     // trusts as truth — the pill names it "Band Sleep State" so it can't be mistaken for the derived stages.
-    BandSleepState(uiString(R.string.timeline_metric_band_sleep_state)),
+    BandSleepState(R.string.timeline_metric_band_sleep_state),
 
     // The Oura ring's OWN per-window motion (0x47, OURA_MOTION events): seconds of movement in each ~30 s
     // window. An honest ACTIVITY signal — NOT gravity magnitude (the ring sends no continuous gravity) and
     // NEVER a step count. Empty for a WHOOP strap. Twin of Swift TimelineMetric.ouraMovement.
-    Movement(uiString(R.string.timeline_metric_movement)),
+    Movement(R.string.timeline_metric_movement),
 }
 
 @Composable
@@ -216,11 +217,12 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
         subtitle = stringResource(R.string.timeline_subtitle),
     ) {
         // METRIC PILLS — horizontally scrollable so all six fit on a phone.
+        val metricTitles = TimelineMetric.entries.associateWith { stringResource(it.titleRes) }
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             SegmentedPillControl(
                 items = TimelineMetric.entries.toList(),
                 selection = metric,
-                label = { it.title },
+                label = { metricTitles.getValue(it) },
                 onSelect = { metric = it; window = null },
             )
         }
@@ -266,7 +268,7 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline(metric.title)
+                        Overline(stringResource(metric.titleRes))
                         Text(resolutionSubtitle(points, isRaw, bucketSeconds),
                             style = NoopType.footnote, color = Palette.textTertiary)
                     }
@@ -354,7 +356,7 @@ private fun EmptyTimelineState(metric: TimelineMetric, ownedOnly: Boolean, metri
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.padding(horizontal = 24.dp),
     ) {
-        Text(stringResource(R.string.timeline_empty_metric, metric.title.lowercase(Locale.US)),
+        Text(stringResource(R.string.timeline_empty_metric, stringResource(metric.titleRes).lowercase(Locale.getDefault())),
             style = NoopType.body, color = Palette.textSecondary)
         // #623: when SpO2 / raw respiration is genuinely unsupported on this strap (a 5.0-family strap that
         // has never produced it — those are 4.0-only wire signals), say so instead of a generic "nothing
@@ -496,11 +498,13 @@ fun downsampleTimeline(points: List<TimelinePoint>, bucketSeconds: Long): List<T
 
 // MARK: - Presentation
 
+@Composable
 private fun resolutionSubtitle(points: List<TimelinePoint>, isRaw: Boolean, bucketSeconds: Long): String {
     if (points.isEmpty()) return "—"
-    if (isRaw) return "Raw · per second"
+    if (isRaw) return stringResource(R.string.ja_ext_g04_timeline_raw_per_second)
     val m = bucketSeconds / 60
-    return if (m >= 1) "$m-minute average" else "${bucketSeconds}-second average"
+    return if (m >= 1) stringResource(R.string.ja_ext_g04_timeline_minute_average, m)
+    else stringResource(R.string.ja_ext_g04_timeline_second_average, bucketSeconds)
 }
 
 private fun metricColor(metric: TimelineMetric): Color = when (metric) {
@@ -520,6 +524,7 @@ private fun unitSuffix(metric: TimelineMetric, tempUnit: TemperatureUnit): Strin
     else -> ""
 }
 
+@Composable
 private fun formatValue(metric: TimelineMetric, v: Double): String = when (metric) {
     TimelineMetric.Hr, TimelineMetric.Respiration, TimelineMetric.Hrv, TimelineMetric.Movement -> v.toInt().toString()
     // `v` already arrives in the displayed unit — callers read from `displayPoints`, which converts skin
@@ -530,10 +535,10 @@ private fun formatValue(metric: TimelineMetric, v: Double): String = when (metri
     // bucket-averaged fractional value (when zoomed out) rounds to the nearest code — honest for a readout
     // label; the track itself plots the numeric code. Names the BAND's reported state, never a derived stage.
     TimelineMetric.BandSleepState -> when (Math.round(v).toInt()) {
-        0 -> "wake"
-        1 -> "still"
-        2 -> "asleep"
-        3 -> "up"
+        0 -> stringResource(R.string.ja_ext_g04_timeline_band_wake)
+        1 -> stringResource(R.string.ja_ext_g04_timeline_band_still)
+        2 -> stringResource(R.string.ja_ext_g04_timeline_band_asleep)
+        3 -> stringResource(R.string.ja_ext_g04_timeline_band_up)
         else -> Math.round(v).toInt().toString()
     }
 }
@@ -579,10 +584,15 @@ internal fun landTargetDayStart(
 }
 
 /** "Today" / "Yesterday" / "Wed 18 Jun" label for the Deep Timeline day stepper (#597). */
+@Composable
 private fun dayLabel(dayStartSec: Long, todayStart: Long): String = when (dayStartSec) {
-    todayStart -> "Today"
-    todayStart - 86_400 -> "Yesterday"
-    else -> java.text.SimpleDateFormat("EEE d MMM", Locale.US).format(java.util.Date(dayStartSec * 1000))
+    todayStart -> stringResource(R.string.nav_today)
+    todayStart - 86_400 -> stringResource(R.string.today_day_yesterday)
+    else -> {
+        val locale = Locale.getDefault()
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEMMMd")
+        java.text.SimpleDateFormat(pattern, locale).format(java.util.Date(dayStartSec * 1000))
+    }
 }
 
 // MARK: - X-axis time labels

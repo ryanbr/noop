@@ -97,7 +97,7 @@ fun CoachScreen(vm: CoachViewModel = viewModel(), onOpenSettings: () -> Unit = {
 
     ScreenScaffold(
         title = uiString(R.string.l10n_coach_screen_coach_b32c9ad3),
-        subtitle = "Ask about your recovery, strain, sleep and HRV, grounded in your own numbers.",
+        subtitle = stringResource(R.string.ja_ext_g08_coach_subtitle),
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the liquid sky sits behind the
         // header and the cards float over the flat canvas below. Reuses the shared LiquidScreenSky() slot
         // verbatim; when the day-cycle background is off, the scaffold paints the plain surface instead.
@@ -140,22 +140,21 @@ private fun CoachSetup(vm: CoachViewModel) {
                 Text(uiString(R.string.l10n_coach_screen_connect_a_provider_6967f288), style = NoopType.headline, color = Palette.textPrimary)
             }
             Text(
-                if (isCustom)
-                    "Point the coach at any OpenAI-compatible server: a local model (Ollama, LM " +
-                        "Studio, llama.cpp) keeps everything on your device; an API key is optional."
-                else
-                    "Bring your own API key. It is stored encrypted on this device and only used to " +
-                        "send your question plus a short summary of your metrics to the provider you pick.",
+                stringResource(
+                    if (isCustom) R.string.ja_ext_g08_coach_setup_custom_desc
+                    else R.string.ja_ext_g08_coach_setup_cloud_desc,
+                ),
                 style = NoopType.subhead, color = Palette.textSecondary,
             )
 
             // Provider choice.
+            val customProviderLabel = stringResource(R.string.ja_ext_g08_coach_provider_custom)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Overline("Provider")
+                Overline(stringResource(R.string.ja_ext_g08_coach_provider_overline))
                 SegmentedPillControl(
                     items = AiProvider.entries,
                     selection = provider,
-                    label = { it.displayName },
+                    label = { if (it == AiProvider.CUSTOM) customProviderLabel else it.displayName },
                     onSelect = { vm.selectProvider(context, it) },
                 )
             }
@@ -163,7 +162,7 @@ private fun CoachSetup(vm: CoachViewModel) {
             // Server URL, Custom (local LLM) only.
             if (isCustom) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline("Server URL")
+                    Overline(stringResource(R.string.l10n_coach_screen_server_url_1d5d1eff))
                     OutlinedTextField(
                         value = customBaseUrl,
                         onValueChange = { vm.setCustomBaseUrl(context, it) },
@@ -198,7 +197,7 @@ private fun CoachSetup(vm: CoachViewModel) {
             // Model dropdown + live-list refresh.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Overline("Model")
+                    Overline(stringResource(R.string.ja_ext_g08_coach_model_overline))
                     Spacer(Modifier.weight(1f))
                     RefreshModelsButton(
                         refreshing = refreshingModels,
@@ -216,12 +215,20 @@ private fun CoachSetup(vm: CoachViewModel) {
 
             // Masked key field, optional for a local Custom server.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Overline(if (isCustom) "API Key (optional)" else "API Key")
+                Overline(
+                    stringResource(
+                        if (isCustom) R.string.ja_ext_g08_coach_api_key_optional_overline
+                        else R.string.ja_ext_g08_coach_api_key_overline,
+                    ),
+                )
                 CoachKeyField(
                     value = keyInput,
                     onValueChange = { keyInput = it },
-                    placeholder = if (isCustom) "Only if your server requires one"
-                                  else "Paste your ${provider.displayName} key",
+                    placeholder = if (isCustom) {
+                        stringResource(R.string.ja_ext_g08_coach_api_key_custom_placeholder)
+                    } else {
+                        stringResource(R.string.coach_key_rejected_placeholder, provider.displayName)
+                    },
                 )
             }
 
@@ -344,7 +351,7 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit) {
                 // keep their intrinsic single-line width so they can never be squeezed into a vertical
                 // stack (#1074).
                 StatePill(
-                    title = uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, provider.displayName, model),
+                    title = uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, aiProviderLabel(provider), model),
                     tone = StrandTone.Accent, showsDot = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -459,7 +466,7 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit) {
                 CoachKeyField(
                     value = keyFix,
                     onValueChange = { keyFix = it },
-                    placeholder = uiString(R.string.coach_key_rejected_placeholder, provider.displayName),
+                    placeholder = uiString(R.string.coach_key_rejected_placeholder, aiProviderLabel(provider)),
                 )
                 CoachPrimaryButton(
                     label = uiString(R.string.coach_key_rejected_action),
@@ -579,7 +586,10 @@ private fun ChatBubble(msg: ChatMsg, vm: CoachViewModel) {
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Overline(
-                    if (isUser) "You" else "Coach",
+                    stringResource(
+                        if (isUser) R.string.ja_ext_g08_coach_speaker_you
+                        else R.string.l10n_coach_screen_coach_b32c9ad3,
+                    ),
                     color = if (isUser) Palette.accentHover else Palette.textTertiary,
                 )
                 if (isUser) {
@@ -590,6 +600,7 @@ private fun ChatBubble(msg: ChatMsg, vm: CoachViewModel) {
                 }
             }
             // K8: dropdown popup anchored to the bubble.
+            val shareChooserTitle = stringResource(R.string.ja_ext_g08_coach_share_chooser_title)
             DropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
@@ -609,7 +620,7 @@ private fun ChatBubble(msg: ChatMsg, vm: CoachViewModel) {
                             putExtra(android.content.Intent.EXTRA_TEXT, msg.text)
                         }
                         context.startActivity(
-                            android.content.Intent.createChooser(sendIntent, "Share Coach advice")
+                            android.content.Intent.createChooser(sendIntent, shareChooserTitle)
                         )
                         showMenu = false
                     },
@@ -661,7 +672,7 @@ internal val SUGGESTED_PROMPTS: List<String> get() = CoachPrompts.SUGGESTIONS
 @Composable
 private fun SuggestedPrompts(prompts: List<String>, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Overline("Try asking")
+        Overline(stringResource(R.string.ja_ext_g08_coach_try_asking))
         // Simple wrapped column of chips (one per row keeps long prompts readable).
         prompts.forEach { prompt ->
             val shape = RoundedCornerShape(50)
@@ -844,7 +855,10 @@ internal fun RefreshModelsButton(
             )
         }
         Text(
-            if (refreshing) "Fetching…" else "Refresh models",
+            stringResource(
+                if (refreshing) R.string.ja_ext_g08_coach_fetching
+                else R.string.ja_ext_g08_coach_refresh_models,
+            ),
             style = NoopType.caption,
             color = if (active) Palette.textPrimary else Palette.textTertiary,
         )
@@ -1042,8 +1056,15 @@ private fun MicButton(
     val bg = if (isRecording) Palette.statusCritical.copy(alpha = 0.15f) else Palette.surfaceInset
     val tint = if (isRecording) Palette.statusCritical else Palette.textSecondary
     val interaction = remember { MutableInteractionSource() }
-    val desc = if (isRecording) "Stop voice input" else "Voice input"
-    val statusSuffix = statusMessage?.let { stringResource(R.string.coach_status_suffix, it) } ?: ""
+    val desc = stringResource(
+        if (isRecording) R.string.ja_ext_g08_coach_stop_voice_input
+        else R.string.ja_ext_g08_coach_voice_input,
+    )
+    val fullDesc = if (statusMessage != null) {
+        stringResource(R.string.ja_ext_g08_coach_voice_desc_with_status, desc, statusMessage)
+    } else {
+        desc
+    }
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -1058,7 +1079,7 @@ private fun MicButton(
                 else it
             }
             .semantics {
-                contentDescription = desc + statusSuffix
+                contentDescription = fullDesc
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -1115,17 +1136,21 @@ private fun PrivacyNote(local: Boolean = false) {
     ) {
         Icon(Icons.Filled.Lock, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(13.dp))
         Text(
-            if (local)
-                "The coach talks only to the server URL you set. Point it at a local model to " +
-                    "keep everything on your device. Nothing is sent until you ask."
-            else
-                "Private by default: only your question and a short metrics summary are sent, " +
-                    "and only after you set a key.",
+            stringResource(
+                if (local) R.string.ja_ext_g08_coach_privacy_local
+                else R.string.ja_ext_g08_coach_privacy_cloud,
+            ),
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )
     }
 }
+
+/** Display label for an AI provider: brand names stay verbatim; Custom localizes its description. */
+@Composable
+internal fun aiProviderLabel(provider: AiProvider): String =
+    if (provider == AiProvider.CUSTOM) stringResource(R.string.ja_ext_g08_coach_provider_custom)
+    else provider.displayName
 
 // MARK: - Shared field colors (dark, design-system tinted)
 

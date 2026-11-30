@@ -43,6 +43,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.annotation.StringRes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import com.noop.data.DailyMetric
@@ -75,13 +76,17 @@ import kotlin.math.roundToInt
 
 // MARK: - Window range (W / M / 3M / 6M / 1Y / ALL)
 
-private enum class ExploreRange(val days: Int?, val label: String, val windowName: String) {
-    Week(7, "W", "week"),
-    Month(30, "M", "month"),
-    Quarter(90, "3M", "quarter"),
-    Half(180, "6M", "6 months"),
-    Year(365, "1Y", "year"),
-    All(null, "ALL", "all time");
+private enum class ExploreRange(
+    val days: Int?,
+    @StringRes val labelRes: Int,
+    @StringRes val windowNameRes: Int,
+) {
+    Week(7, R.string.ja_ext_g05_range_short_week, R.string.ja_ext_g05_range_long_week),
+    Month(30, R.string.ja_ext_g05_range_short_month, R.string.ja_ext_g05_range_long_month),
+    Quarter(90, R.string.ja_ext_g05_range_short_3m, R.string.ja_ext_g05_explore_range_quarter),
+    Half(180, R.string.ja_ext_g05_range_short_6m, R.string.ja_ext_g05_range_long_6m),
+    Year(365, R.string.ja_ext_g05_range_short_1y, R.string.ja_ext_g05_range_long_year),
+    All(null, R.string.ja_ext_g05_range_short_all, R.string.ja_ext_g05_explore_range_all_time);
 
     /** This range plus every larger range, ascending , the auto-widen search order. */
     val widening: List<ExploreRange>
@@ -103,9 +108,10 @@ private enum class ExploreRange(val days: Int?, val label: String, val windowNam
  */
 private data class MetricSpec(
     val key: String,
-    val title: String,
+    @StringRes val titleRes: Int?,
+    val fallbackTitle: String = "",
     val unit: String,
-    val category: String,
+    @StringRes val categoryRes: Int,
     val accent: Color,
     val higherIsBetter: Boolean?,
     val decimals: Int = 0,
@@ -118,7 +124,7 @@ private data class MetricSpec(
     /** A short localized one-liner (the Explore header subtitle / catalog blurb). Only the
      *  three headline scores , Charge / Effort / Rest , carry one today; everything else is null.
      *  Mirrors macOS `MetricDescriptor.description`. */
-    val description: String? = null,
+    @StringRes val descriptionRes: Int? = null,
     /** Effort display scale (#268) , only meaningful for the "strain" column, where it converts the
      *  stored 0–100 value + unit onto WHOOP's 0–21 axis. Default 0–100 leaves every other column alone. */
     val effortScale: EffortScale = EffortScale.HUNDRED,
@@ -128,6 +134,9 @@ private data class MetricSpec(
 
     /** The unit label, swapped to "/21" for the Effort column on the WHOOP scale. */
     val displayUnit: String get() = if (whoopEffort) "/21" else unit
+
+    @Composable
+    fun resolvedTitle(): String = titleRes?.let { stringResource(it) } ?: fallbackTitle
 
     fun format(v: Double): String {
         if (!v.isFinite()) return ","
@@ -141,48 +150,88 @@ private data class MetricSpec(
 /** The built-in DailyMetric-backed metrics, in the macOS ordering (Charge first). */
 private val builtInMetrics: List<MetricSpec> = listOf(
     MetricSpec(
-        key = "recovery", title = uiString(R.string.l10n_trends_explore_screen_charge_d4e1aee4), unit = "%", category = uiString(R.string.explore_category_charge),
-        accent = Palette.accent, higherIsBetter = true, decimals = 0,
+        key = "recovery",
+        titleRes = R.string.l10n_trends_explore_screen_charge_d4e1aee4,
+        unit = "%",
+        categoryRes = R.string.explore_category_charge,
+        accent = Palette.accent,
+        higherIsBetter = true,
+        decimals = 0,
         dailyPick = { it.recovery },
-        description = uiString(R.string.explore_description_charge),
+        descriptionRes = R.string.explore_description_charge,
     ),
     MetricSpec(
-        key = "strain", title = uiString(R.string.l10n_trends_explore_screen_effort_8c974bc6), unit = "/100", category = uiString(R.string.explore_category_effort),
-        accent = Palette.strain066, higherIsBetter = null, decimals = 1,
+        key = "strain",
+        titleRes = R.string.l10n_trends_explore_screen_effort_8c974bc6,
+        unit = "/100",
+        categoryRes = R.string.explore_category_effort,
+        accent = Palette.strain066,
+        higherIsBetter = null,
+        decimals = 1,
         dailyPick = { it.strain },
-        description = uiString(R.string.explore_description_effort),
+        descriptionRes = R.string.explore_description_effort,
     ),
     MetricSpec(
-        key = "hrv", title = "HRV", unit = "ms", category = uiString(R.string.explore_category_charge),
-        accent = Palette.metricPurple, higherIsBetter = true, decimals = 0,
+        key = "hrv",
+        titleRes = R.string.today_metric_hrv,
+        unit = "ms",
+        categoryRes = R.string.explore_category_charge,
+        accent = Palette.metricPurple,
+        higherIsBetter = true,
+        decimals = 0,
         dailyPick = { it.avgHrv },
     ),
     MetricSpec(
-        key = "rhr", title = uiString(R.string.l10n_trends_explore_screen_resting_hr_26677094), unit = "bpm", category = uiString(R.string.explore_category_charge),
-        accent = Palette.metricRose, higherIsBetter = false, decimals = 0,
+        key = "rhr",
+        titleRes = R.string.l10n_trends_explore_screen_resting_hr_26677094,
+        unit = "bpm",
+        categoryRes = R.string.explore_category_charge,
+        accent = Palette.metricRose,
+        higherIsBetter = false,
+        decimals = 0,
         dailyPick = { it.restingHr?.toDouble() },
     ),
     MetricSpec(
-        key = "sleep", title = uiString(R.string.l10n_trends_explore_screen_sleep_3cac34e6), unit = "h", category = uiString(R.string.explore_category_rest),
+        key = "sleep",
+        titleRes = R.string.l10n_trends_explore_screen_sleep_3cac34e6,
+        unit = "h",
+        categoryRes = R.string.explore_category_rest,
         // Rest-score accent rides the reset accent token (iOS metricAccent maps every Rest metric ,
         // sleep_performance / sleep_total_min , to StrandPalette.accent), not a stray metric hue.
-        accent = Palette.accent, higherIsBetter = true, decimals = 1,
+        accent = Palette.accent,
+        higherIsBetter = true,
+        decimals = 1,
         dailyPick = { it.totalSleepMin?.let { m -> m / 60.0 } },
-        description = uiString(R.string.explore_description_rest),
+        descriptionRes = R.string.explore_description_rest,
     ),
     MetricSpec(
-        key = "efficiency", title = uiString(R.string.l10n_trends_explore_screen_sleep_efficiency_b4b5c293), unit = "%", category = uiString(R.string.explore_category_rest),
-        accent = Palette.accent, higherIsBetter = true, decimals = 0,
+        key = "efficiency",
+        titleRes = R.string.l10n_trends_explore_screen_sleep_efficiency_b4b5c293,
+        unit = "%",
+        categoryRes = R.string.explore_category_rest,
+        accent = Palette.accent,
+        higherIsBetter = true,
+        decimals = 0,
         dailyPick = { it.efficiency },
     ),
     MetricSpec(
-        key = "spo2", title = uiString(R.string.l10n_trends_explore_screen_blood_oxygen_a8ad9ff5), unit = "%", category = uiString(R.string.explore_category_health),
-        accent = Palette.metricCyan, higherIsBetter = true, decimals = 0,
+        key = "spo2",
+        titleRes = R.string.l10n_trends_explore_screen_blood_oxygen_a8ad9ff5,
+        unit = "%",
+        categoryRes = R.string.explore_category_health,
+        accent = Palette.metricCyan,
+        higherIsBetter = true,
+        decimals = 0,
         dailyPick = { it.spo2Pct },
     ),
     MetricSpec(
-        key = "resp", title = uiString(R.string.l10n_trends_explore_screen_respiratory_rate_3fbb532f), unit = "rpm", category = uiString(R.string.explore_category_health),
-        accent = Palette.accent, higherIsBetter = null, decimals = 1,
+        key = "resp",
+        titleRes = R.string.l10n_trends_explore_screen_respiratory_rate_3fbb532f,
+        unit = "rpm",
+        categoryRes = R.string.explore_category_health,
+        accent = Palette.accent,
+        higherIsBetter = null,
+        decimals = 1,
         dailyPick = { it.respRateBpm },
     ),
 )
@@ -195,20 +244,34 @@ private val knownSeriesMetrics: Map<String, MetricSpec> = mapOf(
     // the Compare screen exposes it, but Explore's picker didn't , iOS MetricCatalog has had both. Series-
     // backed (no DailyMetric column), "Heart" category, parity. (Strap-only per-second HR lives in the
     // Deep Timeline; this surfaces the per-day avg/max for imported sources.)
-    "avg_hr" to MetricSpec("avg_hr", uiString(R.string.explore_metric_average_heart_rate), "bpm", uiString(R.string.explore_category_heart),
-        Palette.metricRose, null, 0),
-    "max_hr" to MetricSpec("max_hr", uiString(R.string.explore_metric_max_heart_rate), "bpm", uiString(R.string.explore_category_heart),
-        Palette.metricRose, null, 0),
-    "calories_in" to MetricSpec("calories_in", uiString(R.string.explore_metric_calories_in), "kcal", uiString(R.string.explore_category_nutrition),
-        Palette.metricAmber, null, 0),
-    "protein_g" to MetricSpec("protein_g", uiString(R.string.explore_metric_protein), "g", uiString(R.string.explore_category_nutrition),
-        Palette.metricCyan, null, 0),
-    "carbs_g" to MetricSpec("carbs_g", uiString(R.string.explore_metric_carbs), "g", uiString(R.string.explore_category_nutrition),
-        Palette.metricCyan, null, 0),
-    "fat_g" to MetricSpec("fat_g", uiString(R.string.explore_metric_fat), "g", uiString(R.string.explore_category_nutrition),
-        Palette.metricCyan, null, 0),
-    "mood" to MetricSpec("mood", uiString(R.string.explore_metric_mood), "/5", uiString(R.string.explore_category_mind),
-        Palette.metricPurple, true, 0),
+    "avg_hr" to MetricSpec(
+        "avg_hr", R.string.explore_metric_average_heart_rate, unit = "bpm",
+        categoryRes = R.string.explore_category_heart, accent = Palette.metricRose, higherIsBetter = null, decimals = 0,
+    ),
+    "max_hr" to MetricSpec(
+        "max_hr", R.string.explore_metric_max_heart_rate, unit = "bpm",
+        categoryRes = R.string.explore_category_heart, accent = Palette.metricRose, higherIsBetter = null, decimals = 0,
+    ),
+    "calories_in" to MetricSpec(
+        "calories_in", R.string.explore_metric_calories_in, unit = "kcal",
+        categoryRes = R.string.explore_category_nutrition, accent = Palette.metricAmber, higherIsBetter = null, decimals = 0,
+    ),
+    "protein_g" to MetricSpec(
+        "protein_g", R.string.explore_metric_protein, unit = "g",
+        categoryRes = R.string.explore_category_nutrition, accent = Palette.metricCyan, higherIsBetter = null, decimals = 0,
+    ),
+    "carbs_g" to MetricSpec(
+        "carbs_g", R.string.explore_metric_carbs, unit = "g",
+        categoryRes = R.string.explore_category_nutrition, accent = Palette.metricCyan, higherIsBetter = null, decimals = 0,
+    ),
+    "fat_g" to MetricSpec(
+        "fat_g", R.string.explore_metric_fat, unit = "g",
+        categoryRes = R.string.explore_category_nutrition, accent = Palette.metricCyan, higherIsBetter = null, decimals = 0,
+    ),
+    "mood" to MetricSpec(
+        "mood", R.string.explore_metric_mood, unit = "/5",
+        categoryRes = R.string.explore_category_mind, accent = Palette.metricPurple, higherIsBetter = true, decimals = 0,
+    ),
 )
 
 // MARK: - A loaded series point (day string + value), oldest first.
@@ -295,9 +358,10 @@ fun TrendsExploreScreen(vm: AppViewModel) {
                 val known = knownSeriesMetrics[k]
                 known?.copy(seriesKey = k, seriesSource = src) ?: MetricSpec(
                     key = k,
-                    title = k.replace('_', ' ').replaceFirstChar { c -> c.uppercase() },
+                    titleRes = null,
+                    fallbackTitle = k.replace('_', ' ').replaceFirstChar { c -> c.uppercase() },
                     unit = "",
-                    category = "Other",
+                    categoryRes = R.string.onboarding_other,
                     accent = Palette.metricCyan,
                     higherIsBetter = null,
                     decimals = 1,
@@ -407,15 +471,16 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         // RANGE BAR , overline + title + the one segmented window control, with a caption
         // that flags a sparse auto-widen.
         item {
+        val rangeLabels = ExploreRange.entries.associateWith { stringResource(it.labelRes) }
         Row(verticalAlignment = Alignment.Top) {
             Column(modifier = Modifier.weight(1f)) {
-                Overline(selected.category)
-                Text(selected.title, style = NoopType.title2, color = Palette.textPrimary)
+                Overline(stringResource(selected.categoryRes))
+                Text(selected.resolvedTitle(), style = NoopType.title2, color = Palette.textPrimary)
                 // The plain-English one-liner for the three headline scores (Charge/Effort/Rest);
                 // null for every other metric, so only the scores show a subtitle here.
-                selected.description?.let { blurb ->
+                selected.descriptionRes?.let { descRes ->
                     Text(
-                        blurb,
+                        stringResource(descRes),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                         modifier = Modifier.padding(top = Metrics.space2),
@@ -425,7 +490,7 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             SegmentedPillControl(
                 items = ExploreRange.entries.toList(),
                 selection = range,
-                label = { it.label },
+                label = { rangeLabels.getValue(it) },
                 onSelect = { range = it },
             )
         }
@@ -508,7 +573,7 @@ private fun MetricDropdown(
     onSelect: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val grouped = remember(metrics) { metrics.groupBy { it.category } }
+    val grouped = remember(metrics) { metrics.groupBy { it.categoryRes } }
     val shape = RoundedCornerShape(Metrics.cornerSm)
 
     ExposedDropdownMenuBox(
@@ -528,8 +593,8 @@ private fun MetricDropdown(
         ) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(selected.accent))
             Column(modifier = Modifier.weight(1f)) {
-                Overline(selected.category, color = Palette.textTertiary)
-                Text(selected.title, style = NoopType.headline, color = Palette.textPrimary)
+                Overline(stringResource(selected.categoryRes), color = Palette.textTertiary)
+                Text(selected.resolvedTitle(), style = NoopType.headline, color = Palette.textPrimary)
             }
             Icon(
                 if (expanded) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown,
@@ -545,7 +610,7 @@ private fun MetricDropdown(
                 .background(Palette.surfaceRaised)
                 .border(Metrics.divider, Palette.hairline, shape),
         ) {
-            grouped.entries.forEachIndexed { groupIdx, (category, items) ->
+            grouped.entries.forEachIndexed { groupIdx, (categoryRes, items) ->
                 if (groupIdx > 0) {
                     HorizontalDivider(
                         color = Palette.hairline,
@@ -561,7 +626,7 @@ private fun MetricDropdown(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Palette.accent))
-                    Overline(category, color = Palette.accent)
+                    Overline(stringResource(categoryRes), color = Palette.accent)
                 }
                 items.forEach { metric ->
                     val isSelected = metric.key == selected.key
@@ -574,7 +639,7 @@ private fun MetricDropdown(
                             ) {
                                 Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(metric.accent))
                                 Text(
-                                    metric.title,
+                                    metric.resolvedTitle(),
                                     style = NoopType.body,
                                     color = if (isSelected) Palette.accent else Palette.textPrimary,
                                     modifier = Modifier.weight(1f),
@@ -612,20 +677,20 @@ private fun HeroChartCard(
     fellBack: Boolean,
 ) {
     val heroValue = latest?.let { metric.format(it.value) } ?: ","
-    val asOf = latest?.let { "as of ${it.day}" } ?: "no readings yet"
+    val asOf = latest?.let {
+        stringResource(R.string.l10n_health_screen_as_of_one_first_2b409612, it.day)
+    } ?: stringResource(R.string.ja_ext_g05_explore_no_readings_yet)
     // The range bar above already prints the authoritative reading-count caption; the hero only
     // names its window so the count isn't doubled in one card height.
-    val subtitle = if (fellBack) {
-        "Trailing ${effectiveRange.windowName}"
-    } else {
-        "Trailing ${range.windowName}"
-    }
+    val windowName = stringResource(if (fellBack) effectiveRange.windowNameRes else range.windowNameRes)
+    val subtitle = stringResource(R.string.ja_ext_g05_explore_trailing_window, windowName)
+    val metricTitle = metric.resolvedTitle()
     // Wash the hero card in the metric's domain world (Charge green / Effort amber / Rest indigo).
-    NoopCard(tint = domainTint(metric.category)) {
+    NoopCard(tint = domainTint(metric.categoryRes)) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(metric.title)
+                    Overline(metricTitle)
                     Text(subtitle, style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -701,7 +766,7 @@ private fun HeroChartCard(
                 ) {
                     Text(
                         if (windowed.isEmpty()) {
-                            stringResource(R.string.explore_empty_metric, metric.title.lowercase())
+                            stringResource(R.string.explore_empty_metric, metricTitle.lowercase(Locale.getDefault()))
                         } else {
                             stringResource(R.string.explore_single_reading)
                         },
@@ -713,7 +778,7 @@ private fun HeroChartCard(
 
             // Footer chips, mirroring the macOS ChartFooter (Window / Points / Latest).
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.sectionGap)) {
-                ChartFootItem(stringResource(R.string.explore_chart_window), effectiveRange.label)
+                ChartFootItem(stringResource(R.string.explore_chart_window), stringResource(effectiveRange.labelRes))
                 ChartFootItem(stringResource(R.string.explore_chart_points), "${windowed.size}")
                 ChartFootItem(stringResource(R.string.explore_latest), heroValue)
             }
@@ -721,10 +786,14 @@ private fun HeroChartCard(
     }
 }
 
-/** ISO "yyyy-MM-dd" to the same compact date used by both the axis and selection label. */
+/** ISO "yyyy-MM-dd" to the same localized compact date used by both the axis and selection label. */
 private fun prettyExploreDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        val locale = Locale.getDefault()
+        val pattern = runCatching {
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+        }.getOrNull() ?: "d MMM"
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern(pattern, locale)) }
             .getOrDefault(it)
     }.orEmpty()
 
@@ -737,10 +806,10 @@ private fun ChartFootItem(label: String, value: String) {
 }
 
 /** The metric category's domain colour world for the card wash; brand green for neutral categories. */
-private fun domainTint(category: String): Color = when (category) {
-    uiString(R.string.explore_category_charge) -> Palette.chargeColor
-    uiString(R.string.explore_category_effort) -> Palette.effortColor
-    uiString(R.string.explore_category_rest) -> Palette.restColor
+private fun domainTint(@StringRes categoryRes: Int): Color = when (categoryRes) {
+    R.string.explore_category_charge -> Palette.chargeColor
+    R.string.explore_category_effort -> Palette.effortColor
+    R.string.explore_category_rest -> Palette.restColor
     else -> Palette.accent
 }
 
@@ -796,10 +865,11 @@ private fun StatRow(
         if (!hasDelta || delta == 0.0 || better == null) Palette.textTertiary
         else if ((delta > 0) == better) Palette.statusPositive else Palette.statusCritical
     }
+    val effectiveWindowName = stringResource(effectiveRange.windowNameRes)
     val deltaCaption = when {
-        hasDelta -> stringResource(R.string.explore_vs_prev_window, effectiveRange.windowName)
+        hasDelta -> stringResource(R.string.explore_vs_prev_window, effectiveWindowName)
         effectiveRange == ExploreRange.All -> stringResource(R.string.explore_all_history)
-        else -> stringResource(R.string.explore_no_prior_window, effectiveRange.windowName)
+        else -> stringResource(R.string.explore_no_prior_window, effectiveWindowName)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -870,6 +940,7 @@ private fun signed(metric: MetricSpec, delta: Double): String {
     return sign + metric.format(abs(delta))
 }
 
+@Composable
 private fun rangeCaption(
     series: List<SeriesPoint>,
     windowed: List<SeriesPoint>,
@@ -879,7 +950,19 @@ private fun rangeCaption(
 ): String {
     if (series.isEmpty()) return ","
     val n = windowed.size
-    val unit = if (n == 1) "reading" else "readings"
-    return if (fellBack) "$n $unit · sparse , widened to ${effectiveRange.windowName}"
-    else "$n $unit · ${range.windowName}"
+    return if (fellBack) {
+        val res = if (n == 1) {
+            R.string.ja_ext_g05_range_caption_widened_one
+        } else {
+            R.string.ja_ext_g05_range_caption_widened_other
+        }
+        stringResource(res, n, stringResource(effectiveRange.windowNameRes))
+    } else {
+        val res = if (n == 1) {
+            R.string.ja_ext_g05_range_caption_one
+        } else {
+            R.string.ja_ext_g05_range_caption_other
+        }
+        stringResource(res, n, stringResource(range.windowNameRes))
+    }
 }

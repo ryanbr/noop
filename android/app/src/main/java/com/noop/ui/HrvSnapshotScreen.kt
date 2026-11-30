@@ -180,21 +180,21 @@ fun HrvSnapshotScreen(
     // spacing identical (LazyColumn reproduces the eager `spacedBy(20.dp)`).
     LazyScreenScaffold(
         title = uiString(R.string.l10n_hrv_snapshot_screen_hrv_reading_a2cf71f3),
-        subtitle = "A still, seated snapshot of your heart-rate variability",
+        subtitle = stringResource(R.string.ja_ext_g07_hrv_subtitle),
     ) {
         // Status row.
         item {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             when (phase) {
-                HrvPhase.Idle -> StatePill("Ready", tone = StrandTone.Neutral)
-                HrvPhase.Capturing -> StatePill("Capturing", tone = StrandTone.Accent, pulsing = true)
-                HrvPhase.Done -> StatePill("Reading complete", tone = StrandTone.Positive)
+                HrvPhase.Idle -> StatePill(stringResource(R.string.ja_ext_g07_breathe_status_ready), tone = StrandTone.Neutral)
+                HrvPhase.Capturing -> StatePill(stringResource(R.string.ja_ext_g07_hrv_status_capturing), tone = StrandTone.Accent, pulsing = true)
+                HrvPhase.Done -> StatePill(stringResource(R.string.ja_ext_g07_hrv_status_complete), tone = StrandTone.Positive)
             }
             Spacer(Modifier.width(8.dp))
             if (bonded) {
-                StatePill("Strap live", tone = StrandTone.Positive)
+                StatePill(stringResource(R.string.ja_ext_g07_hrv_status_strap_live), tone = StrandTone.Positive)
             } else {
-                StatePill("Not connected", tone = StrandTone.Warning)
+                StatePill(stringResource(R.string.today_not_connected), tone = StrandTone.Warning)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onClose) {
@@ -231,7 +231,7 @@ fun HrvSnapshotScreen(
                         value = dialValue(phase, runningRmssd, result),
                         unit = if (phase == HrvPhase.Idle) "RMSSD" else "MS RMSSD",
                         sub = if (phase == HrvPhase.Capturing) {
-                            "${secondsRemaining}s left · ${captureBuffer.value.size} beats"
+                            stringResource(R.string.ja_ext_g07_hrv_capturing_sub, secondsRemaining, captureBuffer.value.size)
                         } else null,
                     )
                 }
@@ -306,7 +306,11 @@ fun HrvSnapshotScreen(
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(if (saved) "Saved" else "Save", style = NoopType.body)
+                    Text(
+                        if (saved) stringResource(R.string.ja_ext_g07_hrv_saved)
+                        else stringResource(R.string.ground_truth_save),
+                        style = NoopType.body,
+                    )
                 }
             }
         }
@@ -324,13 +328,17 @@ fun HrvSnapshotScreen(
         item {
         NoopCard(tint = Palette.restColor) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Overline("How this is measured")
+                Overline(stringResource(R.string.ja_ext_g07_hrv_how_measured))
                 Text(
                     uiString(R.string.l10n_hrv_snapshot_screen_a_60_second_snapshot_of_your_35f03f7c),
                     style = NoopType.footnote, color = Palette.textTertiary,
                 )
                 Text(
-                    SpotHrvReading.caveatFor(source),
+                    when (source) {
+                        SpotHrvReading.Source.OPTICAL_PPG -> stringResource(R.string.ja_ext_g07_hrv_caveat_optical_ppg)
+                        SpotHrvReading.Source.CHEST_STRAP, SpotHrvReading.Source.UNKNOWN ->
+                            stringResource(R.string.ja_ext_g07_hrv_caveat_base)
+                    },
                     style = NoopType.footnote, color = Palette.textTertiary,
                 )
             }
@@ -356,8 +364,8 @@ private fun CaptureDial(fraction: Float, value: String, unit: String, sub: Strin
         label = uiString(R.string.l10n_hrv_snapshot_screen_hrvdial_4c244c45),
     )
     val a11y = when {
-        sub != null -> "Capturing. $value milliseconds RMSSD so far. $sub."
-        else -> "$value $unit"
+        sub != null -> stringResource(R.string.ja_ext_g07_hrv_a11y_capturing, value, sub)
+        else -> stringResource(R.string.l10n_today_screen_label_value_b781d590, value, unit)
     }
     Box(
         modifier = Modifier
@@ -415,7 +423,7 @@ private fun CaptureDial(fraction: Float, value: String, unit: String, sub: Strin
 private fun ResultCard(result: HrvAnalyzer.HrvResult) {
     NoopCard(padding = 18.dp, tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Overline("Your reading")
+            Overline(stringResource(R.string.ja_ext_g07_hrv_your_reading))
 
             if (result.rmssd == null) {
                 Row(
@@ -455,7 +463,7 @@ private fun ResultCard(result: HrvAnalyzer.HrvResult) {
                         modifier = Modifier.weight(1f),
                         label = uiString(R.string.l10n_hrv_snapshot_screen_beats_12aafda0),
                         value = "${result.nClean}",
-                        caption = "used",
+                        caption = stringResource(R.string.ja_ext_g07_hrv_beats_used),
                         accent = Palette.metricCyan,
                     )
                 }
@@ -525,24 +533,26 @@ private fun dialValue(phase: HrvPhase, runningRmssd: Double?, result: HrvAnalyze
         HrvPhase.Done -> result?.rmssd?.let { String.format(Locale.US, "%.0f", it) } ?: "—"
     }
 
+@Composable
 private fun primaryLabel(phase: HrvPhase): String = when (phase) {
-    HrvPhase.Idle -> "Take an HRV reading"
-    HrvPhase.Capturing -> "Cancel"
-    HrvPhase.Done -> "Take another reading"
+    HrvPhase.Idle -> stringResource(R.string.l10n_live_screen_take_an_hrv_reading_20ecb2d2)
+    HrvPhase.Capturing -> stringResource(R.string.ground_truth_cancel)
+    HrvPhase.Done -> stringResource(R.string.ja_ext_g07_hrv_take_another)
 }
 
+@Composable
 private fun instruction(phase: HrvPhase, bonded: Boolean, result: HrvAnalyzer.HrvResult?): String =
     when (phase) {
         HrvPhase.Idle -> if (bonded) {
-            "Sit still and breathe normally. Tap below to take a 60-second reading."
+            stringResource(R.string.ja_ext_g07_hrv_inst_idle_bonded)
         } else {
-            "Connect your strap on the Live screen to take a reading."
+            stringResource(R.string.ja_ext_g07_hrv_inst_idle_unbonded)
         }
-        HrvPhase.Capturing -> "Sit still, breathe normally. Keep your wrist relaxed and steady."
+        HrvPhase.Capturing -> stringResource(R.string.ja_ext_g07_hrv_inst_capturing)
         HrvPhase.Done -> if (result != null && result.rmssd == null) {
-            "Not enough clean beats - sit still and try again."
+            stringResource(R.string.ja_ext_g07_hrv_inst_done_insufficient)
         } else {
-            "Done. Save this reading to keep it in your trends."
+            stringResource(R.string.ja_ext_g07_hrv_inst_done_ok)
         }
     }
 

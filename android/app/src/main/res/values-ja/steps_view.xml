@@ -1,0 +1,26 @@
+<resources>
+    <string name="steps_history">歩数の履歴です。</string>
+    <string name="steps_loading">歩数の履歴を読み込んでいます。</string>
+    <string name="steps_loading_title">読み込み中…</string>
+    <string name="steps_empty_title">歩数データがまだありません</string>
+    <string name="steps_empty_body">記録またはインポートされた歩数がここに表示されます。</string>
+    <string name="steps_empty_range">この期間の歩数データがありません。より長い期間を選択してください。</string>
+    <string name="steps_ranges_hint">記録日数が増えると、より長い期間を選択できるようになります。</string>
+    <string name="steps_as_of">%1$s 時点</string>
+    <string name="steps_latest">最新</string>
+    <string name="steps_readings">記録数</string>
+    <string name="steps_min">最小</string>
+    <string name="steps_avg">平均</string>
+    <string name="steps_max">最大</string>
+    <string name="steps_unit">歩</string>
+    <string name="steps_value">%1$s歩</string>
+    <string name="steps_mean_value">記録日あたり平均 %1$s歩</string>
+    <string name="steps_chart_mean">平均 %1$s歩/日</string>
+    <string name="steps_week_of">%1$sの週</string>
+    <string name="steps_chart_summary">歩数、%1$d本のバー。%2$s</string>
+    <string name="steps_no_data">歩数、データなし</string>
+    <string name="steps_average_30">30日間の平均歩数</string>
+    <string name="steps_average_subtitle">直近30日間の移動平均</string>
+    <string name="steps_average_coverage">30日中 %1$d日記録済み</string>
+    <string-array name="steps_ranges"><item>1週</item><item>2週</item><item>3週</item><item>1ヶ月</item><item>3ヶ月</item><item>6ヶ月</item><item>1年</item><item>全期間</item></string-array>
+</resources>

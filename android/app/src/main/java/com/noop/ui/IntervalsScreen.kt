@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -61,10 +62,10 @@ import kotlin.math.min
 // seconds of every phase, and a long 5-loop buzz when the whole session finishes.
 // With no strap bonded it still works as a big glanceable visual timer (no haptics).
 
-private enum class IntervalPhase(val label: String) {
-    Work("WORK"),
-    Rest("REST"),
-    Done("DONE"),
+private enum class IntervalPhase(@StringRes val labelRes: Int) {
+    Work(R.string.ja_ext_g04_intervals_phase_work),
+    Rest(R.string.ja_ext_g04_intervals_phase_rest),
+    Done(R.string.ja_ext_g04_intervals_phase_done),
 }
 
 /**
@@ -206,21 +207,21 @@ fun IntervalsScreen(vm: AppViewModel) {
     // semantics-walked. Order/spacing unchanged (LazyColumn reproduces the eager `spacedBy(20.dp)`).
     LazyScreenScaffold(
         title = uiString(R.string.l10n_intervals_screen_interval_timer_1d703deb),
-        subtitle = "Silent haptic HIIT - the strap buzzes the transitions",
+        subtitle = stringResource(R.string.ja_ext_g04_intervals_subtitle),
     ) {
         // --- Status row ---
         item {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (live.bonded) {
-                StatePill("Buzz cues on", tone = StrandTone.Positive)
+                StatePill(stringResource(R.string.ja_ext_g04_intervals_buzz_on), tone = StrandTone.Positive)
             } else {
-                StatePill("Connect strap for buzz cues", tone = StrandTone.Warning)
+                StatePill(stringResource(R.string.ja_ext_g04_intervals_connect_strap_buzz), tone = StrandTone.Warning)
             }
             Spacer(Modifier.weight(1f))
             when {
-                running -> StatePill("Running", tone = StrandTone.Accent, pulsing = true)
-                isFinished -> StatePill("Complete", tone = StrandTone.Positive)
-                else -> StatePill("Paused", tone = StrandTone.Neutral, showsDot = false)
+                running -> StatePill(stringResource(R.string.ja_ext_g04_intervals_status_running), tone = StrandTone.Accent, pulsing = true)
+                isFinished -> StatePill(stringResource(R.string.ja_ext_g04_intervals_status_complete), tone = StrandTone.Positive)
+                else -> StatePill(stringResource(R.string.workout_action_paused), tone = StrandTone.Neutral, showsDot = false)
             }
         }
         }
@@ -243,7 +244,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PhaseChip(label = phase.label, color = phaseColor)
+                        PhaseChip(label = stringResource(phase.labelRes), color = phaseColor)
                         Spacer(Modifier.weight(1f))
                         RoundChip(currentRound = min(currentRound, rounds), rounds = rounds)
                     }
@@ -258,7 +259,10 @@ fun IntervalsScreen(vm: AppViewModel) {
                             stops = phaseStops,
                             tipColor = phaseColor,
                             numberText = if (isFinished) "✓" else remaining.toString(),
-                            captionText = if (isFinished) "SESSION DONE" else "SECONDS",
+                            captionText = stringResource(
+                                if (isFinished) R.string.ja_ext_g04_intervals_session_done
+                                else R.string.ja_ext_g04_intervals_seconds,
+                            ),
                             diameter = 240.dp,
                             lineWidth = 18.dp,
                         )
@@ -286,7 +290,13 @@ fun IntervalsScreen(vm: AppViewModel) {
                                 modifier = Modifier.padding(end = 6.dp),
                             )
                             Text(
-                                if (running) "Pause" else if (isFinished) "Restart" else "Start",
+                                stringResource(
+                                    when {
+                                        running -> R.string.workout_action_pause
+                                        isFinished -> R.string.ja_ext_g04_intervals_restart
+                                        else -> R.string.ground_truth_marker_start
+                                    },
+                                ),
                                 style = NoopType.headline,
                             )
                         }
@@ -344,7 +354,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    Overline("Session")
+                    Overline(stringResource(R.string.l10n_live_screen_session_f7f1997c))
                     Spacer(Modifier.weight(1f))
                     Text(
                         uiString(R.string.l10n_intervals_screen_timestring_elapsed_timestring_totalplanned_7b68f8d7, timeString(elapsed), timeString(totalPlanned)),
@@ -380,11 +390,11 @@ fun IntervalsScreen(vm: AppViewModel) {
                 }
 
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    OverviewStat(Modifier.weight(1f), "Work", "${workSeconds}s", Palette.effortColor)
-                    OverviewStat(Modifier.weight(1f), "Rest", "${restSeconds}s", Palette.restColor)
-                    OverviewStat(Modifier.weight(1f), "Rounds", rounds.toString(), Palette.textPrimary)
+                    OverviewStat(Modifier.weight(1f), stringResource(R.string.l10n_intervals_screen_work_00040bab), stringResource(R.string.ja_ext_g04_seconds_short, workSeconds), Palette.effortColor)
+                    OverviewStat(Modifier.weight(1f), stringResource(R.string.l10n_intervals_screen_rest_b79e5f48), stringResource(R.string.ja_ext_g04_seconds_short, restSeconds), Palette.restColor)
+                    OverviewStat(Modifier.weight(1f), stringResource(R.string.l10n_intervals_screen_rounds_ceeac4ac), rounds.toString(), Palette.textPrimary)
                     OverviewStat(
-                        Modifier.weight(1f), "Remaining",
+                        Modifier.weight(1f), stringResource(R.string.ja_ext_g04_intervals_remaining),
                         timeString(max(0, totalPlanned - elapsed)), Palette.textSecondary,
                     )
                 }
@@ -396,15 +406,16 @@ fun IntervalsScreen(vm: AppViewModel) {
         item {
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Overline("Configure")
+                val secUnit = stringResource(R.string.ja_ext_g04_intervals_unit_sec)
+                Overline(stringResource(R.string.ja_ext_g04_intervals_configure))
                 ConfigStepper(
-                    title = uiString(R.string.l10n_intervals_screen_work_00040bab), unit = "sec", value = workSeconds,
+                    title = uiString(R.string.l10n_intervals_screen_work_00040bab), unit = secUnit, value = workSeconds,
                     range = 5..600, step = 5, tint = Palette.effortColor, enabled = !running,
                     onChange = { workSeconds = it },
                 )
                 Divider()
                 ConfigStepper(
-                    title = uiString(R.string.l10n_intervals_screen_rest_b79e5f48), unit = "sec", value = restSeconds,
+                    title = uiString(R.string.l10n_intervals_screen_rest_b79e5f48), unit = secUnit, value = restSeconds,
                     range = 5..600, step = 5, tint = Palette.restColor, enabled = !running,
                     onChange = { restSeconds = it },
                 )
@@ -458,7 +469,7 @@ private fun RoundChip(currentRound: Int, rounds: Int) {
             .border(1.dp, Palette.hairline, shape)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
-        Overline("Round")
+        Overline(stringResource(R.string.ja_ext_g04_intervals_round))
         Spacer(Modifier.width(6.dp))
         Text(currentRound.toString(), style = NoopType.number(18f), color = Palette.textPrimary)
         Spacer(Modifier.width(2.dp))
@@ -505,13 +516,22 @@ private fun ConfigStepper(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = NoopType.headline, color = Palette.textPrimary.copy(alpha = dim))
             Text(
-                uiString(
-                    R.string.intervals_range_step,
-                    range.first,
-                    range.last,
-                    unit?.let { " $it" } ?: "",
-                    step,
-                ),
+                if (unit != null) {
+                    stringResource(
+                        R.string.ja_ext_g04_intervals_range_step_unit,
+                        range.first,
+                        range.last,
+                        unit,
+                        step,
+                    )
+                } else {
+                    stringResource(
+                        R.string.ja_ext_g04_intervals_range_step_plain,
+                        range.first,
+                        range.last,
+                        step,
+                    )
+                },
                 style = NoopType.footnote,
                 color = Palette.textTertiary.copy(alpha = dim),
             )
@@ -536,14 +556,14 @@ private fun ConfigStepper(
         Spacer(Modifier.width(12.dp))
         StepperButton(
             icon = Icons.Filled.Remove,
-            description = "Decrease $title",
+            description = stringResource(R.string.ja_ext_g04_intervals_decrease, title),
             enabled = enabled && value > range.first,
             tint = tint,
         ) { onChange((value - step).coerceIn(range.first, range.last)) }
         Spacer(Modifier.width(8.dp))
         StepperButton(
             icon = Icons.Filled.Add,
-            description = "Increase $title",
+            description = stringResource(R.string.ja_ext_g04_intervals_increase, title),
             enabled = enabled && value < range.last,
             tint = tint,
         ) { onChange((value + step).coerceIn(range.first, range.last)) }

@@ -203,9 +203,11 @@ fun DataSourcesScreen(vm: AppViewModel) {
     // Run an importer off the main thread, refresh the counts, then toast the result.
     fun runImport(block: suspend () -> ImportSummary) {
         busy = true
+        val importLabel = context.getString(R.string.onboarding_import_label)
+        val importFailed = context.getString(R.string.onboarding_failed)
         scope.launch {
             val summary = withContext(Dispatchers.IO) {
-                runCatching { block() }.getOrElse { ImportSummary.failure("Import", it.message ?: "failed") }
+                runCatching { block() }.getOrElse { ImportSummary.failure(importLabel, it.message ?: importFailed) }
             }
             // Mirror the import into the SAME exported strap log the WHOOP path uses (issue #421 parity),
             // so a tester's file import is captured in a shared debug bundle. On success: brand label +
@@ -308,7 +310,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         if (granted.any { it in selectedPermissions }) {
             runImport { HealthConnectImporter.import(context, vm.repo, ProfileStore.from(context).heightCm) }
         } else {
-            Toast.makeText(context, "Health Connect access not granted.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.onboarding_health_connect_denied), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -359,7 +361,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
             vm.writebackHealthConnectNow()
         } else {
             vm.setHcWriteback(false)
-            Toast.makeText(context, "Health Connect write access not granted.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.ja_ext_g02_ds_hc_write_denied), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -420,25 +422,27 @@ fun DataSourcesScreen(vm: AppViewModel) {
     // confirm dialogs below the scaffold are untouched.
     LazyScreenScaffold(
         title = uiString(R.string.l10n_data_sources_screen_data_sources_5e43d6bb),
-        subtitle = "Everything stays on this phone. Bring your history in once, then it's yours.",
+        subtitle = stringResource(R.string.ja_ext_g02_ds_subtitle),
     ) {
         // --- WHOOP data (cached history) ---
         item {
         SourceCard(
             title = uiString(R.string.l10n_data_sources_screen_whoop_history_db101974),
             icon = Icons.Filled.MonitorHeart,
-            subtitle = "Recovery, strain, sleep and workouts, stored locally. Import a full " +
-                "WHOOP data export (.zip) from app.whoop.com → Data Management and it " +
-                "backfills your whole history in about a minute. Working now on Android.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_whoop_subtitle),
         ) {
             StatePill(
-                title = if (whoopHasHr) "Streaming locally" else "No samples yet",
+                title = stringResource(
+                    if (whoopHasHr) R.string.ja_ext_g02_ds_streaming_locally
+                    else R.string.ja_ext_g02_ds_no_samples_yet,
+                ),
                 tone = if (whoopHasHr) StrandTone.Positive else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = whoopDays?.let { "$it days" } ?: "—",
-                secondary = whoopWorkouts?.let { "$it workouts stored" } ?: "Counting…",
+                primary = whoopDays?.let { stringResource(R.string.ja_ext_g02_ds_days_count, it) } ?: "—",
+                secondary = whoopWorkouts?.let { stringResource(R.string.ja_ext_g02_ds_workouts_stored_count, it) }
+                    ?: stringResource(R.string.today_source_counting),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_whoop_export_zip_16f4176b),
@@ -455,19 +459,21 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_apple_health_b19b87da),
             icon = Icons.Filled.FavoriteBorder,
             tint = Palette.metricCyan,
-            subtitle = "Import HR, HRV, sleep, SpO₂ and steps from an Apple Health export. On " +
-                "an iPhone: Health app → tap your photo → Export All Health Data, then " +
-                "import the .zip here. Working now on Android.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_apple_subtitle),
         ) {
             val hasApple = (appleDays ?: 0) > 0 || (appleWorkouts ?: 0) > 0
             StatePill(
-                title = if (hasApple) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasApple) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasApple) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = appleDays?.let { "$it days" } ?: "—",
-                secondary = appleWorkouts?.let { "$it workouts" } ?: "Counting…",
+                primary = appleDays?.let { stringResource(R.string.ja_ext_g02_ds_days_count, it) } ?: "—",
+                secondary = appleWorkouts?.let { stringResource(R.string.ja_ext_g02_ds_workouts_count, it) }
+                    ?: stringResource(R.string.today_source_counting),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_apple_health_export_533fca27),
@@ -496,16 +502,15 @@ fun DataSourcesScreen(vm: AppViewModel) {
         SourceCard(
             title = uiString(R.string.l10n_data_sources_screen_health_connect_be6bca3e),
             icon = Icons.Filled.MonitorHeart,
-            subtitle = "Pull steps, heart rate, HRV, sleep, SpO₂, weight and workouts straight from " +
-                "Android's Health Connect. No file needed. On-device; it never overwrites richer " +
-                "WHOOP data, and writes nothing unless you opt in to sharing back below.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_hc_subtitle),
         ) {
             val hasHc = (hcDays ?: 0) > 0 || (hcWorkouts ?: 0) > 0
             if (hasHc) {
                 StatePill(title = uiString(R.string.l10n_data_sources_screen_imported_434eb26f), tone = StrandTone.Accent, showsDot = true)
                 CountLine(
-                    primary = hcDays?.let { "$it days" } ?: "—",
-                    secondary = hcWorkouts?.let { "$it workouts" } ?: "Counting…",
+                    primary = hcDays?.let { stringResource(R.string.ja_ext_g02_ds_days_count, it) } ?: "—",
+                    secondary = hcWorkouts?.let { stringResource(R.string.ja_ext_g02_ds_workouts_count, it) }
+                        ?: stringResource(R.string.today_source_counting),
                 )
             }
             if (healthConnectAvailable) {
@@ -568,14 +573,14 @@ fun DataSourcesScreen(vm: AppViewModel) {
                         SegmentedPillControl(
                             items = listOf(6, 12, 24),
                             selection = hcSyncHours,
-                            label = { "${it}h" },
+                            label = { uiString(R.string.l10n_stress_screen_hours_h_7610ac7c, it.toString()) },
                             onSelect = { vm.setHcSyncHours(it) },
                         )
                     }
                     Text(
                         uiString(
                             R.string.l10n_data_sources_screen_last_sync_b793ffab,
-                            if (hcLastSync == 0L) "not yet"
+                            if (hcLastSync == 0L) stringResource(R.string.ja_ext_g02_ds_last_sync_not_yet)
                             else DateUtils.getRelativeTimeSpanString(hcLastSync).toString(),
                         ),
                         style = NoopType.footnote,
@@ -642,7 +647,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
                     }
                 }
             } else {
-                RoadmapNote("Health Connect isn't set up on this device. Install it from Google Play, then return here to import.")
+                RoadmapNote(stringResource(R.string.ja_ext_g02_ds_hc_unavailable))
             }
         }
         }
@@ -653,19 +658,21 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_nutrition_csv_1c1315d9),
             icon = Icons.Filled.Restaurant,
             tint = Palette.metricAmber,
-            subtitle = "Import daily calories, protein, carbs, fat and body weight from a " +
-                "nutrition CSV: a MyFitnessPal or Cronometer export, or any spreadsheet " +
-                "with a date column plus those values. Meal-level rows are summed per day.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_nutrition_subtitle),
         ) {
             val hasNutrition = (nutritionDays ?: 0) > 0 || (nutritionWeighIns ?: 0) > 0
             StatePill(
-                title = if (hasNutrition) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasNutrition) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasNutrition) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = nutritionDays?.let { "$it days logged" } ?: "—",
-                secondary = nutritionWeighIns?.let { "$it weigh-ins" } ?: "Counting…",
+                primary = nutritionDays?.let { stringResource(R.string.ja_ext_g02_ds_days_logged_count, it) } ?: "—",
+                secondary = nutritionWeighIns?.let { stringResource(R.string.ja_ext_g02_ds_weigh_ins_count, it) }
+                    ?: stringResource(R.string.today_source_counting),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_nutrition_csv_2c748273),
@@ -682,20 +689,20 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_xiaomi_mi_band_edeab3bc),
             icon = Icons.Filled.Watch,
             tint = Palette.metricPurple,
-            subtitle = "Import a Mi Band / Smart Band 8, 9 or 10's full history (steps, heart rate, " +
-                "resting HR, sleep stages, SpO₂, stress and sleep score) straight from the Mi Fitness " +
-                "app's on-device database. Fully offline; no Xiaomi account or Bluetooth. Export the Mi " +
-                "Fitness folder (or its .db / a .zip of it) from your phone and choose it here.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_xiaomi_subtitle),
         ) {
             val hasXiaomi = (xiaomiDays ?: 0) > 0
             StatePill(
-                title = if (hasXiaomi) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasXiaomi) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasXiaomi) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = xiaomiDays?.let { "$it days imported" } ?: "—",
-                secondary = if (xiaomiDays == null) "Counting…" else "Mi Band / Smart Band 8 · 9 · 10",
+                primary = xiaomiDays?.let { stringResource(R.string.ja_ext_g02_ds_days_imported_count, it) } ?: "—",
+                secondary = if (xiaomiDays == null) stringResource(R.string.today_source_counting) else "Mi Band / Smart Band 8 · 9 · 10",
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_mi_band_export_e587801c),
@@ -712,20 +719,20 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_lifting_log_hevy_liftosaur_11df48df),
             icon = Icons.Filled.FitnessCenter,
             tint = DomainTheme.Effort.color,
-            subtitle = "Import your strength-training history from a Hevy CSV export or a Liftosaur " +
-                "JSON export. Each workout becomes a Strength session with a training-volume " +
-                "estimate (weight × reps). It's a volume figure, not a measured strain, so it never " +
-                "changes your Effort.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_lifting_subtitle),
         ) {
             val hasLifting = (liftingWorkouts ?: 0) > 0
             StatePill(
-                title = if (hasLifting) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasLifting) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasLifting) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = liftingWorkouts?.let { "$it workouts" } ?: "—",
-                secondary = "volume load shown per session",
+                primary = liftingWorkouts?.let { stringResource(R.string.ja_ext_g02_ds_workouts_count, it) } ?: "—",
+                secondary = stringResource(R.string.ja_ext_g02_ds_lifting_secondary),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_lifting_log_8fac7b68),
@@ -742,19 +749,20 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_workout_file_gpx_tcx_fit_5469c068),
             icon = Icons.Filled.Map,
             tint = Palette.metricAmber,
-            subtitle = "Import a single exported workout file from any brand (Garmin, Coros, Suunto, " +
-                "Wahoo, Polar, Strava, Apple) straight off your phone. GPS route, distance, heart rate " +
-                "and calories come in where the file has them. Fully offline; nothing leaves your phone.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_activity_file_subtitle),
         ) {
             val hasFiles = (activityFiles ?: 0) > 0
             StatePill(
-                title = if (hasFiles) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasFiles) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasFiles) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = activityFiles?.let { "$it workouts" } ?: "—",
-                secondary = "GPX · TCX · FIT (one workout per file)",
+                primary = activityFiles?.let { stringResource(R.string.ja_ext_g02_ds_workouts_count, it) } ?: "—",
+                secondary = stringResource(R.string.ja_ext_g02_ds_activity_file_secondary),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_workout_file_a3a28e06),
@@ -771,21 +779,20 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_oura_fitbit_garmin_export_7b21682f),
             icon = Icons.Filled.Watch,
             tint = Palette.metricPurple,
-            subtitle = "Import your own data export from Oura, Fitbit or Garmin: sleep, resting heart " +
-                "rate, HRV, steps and more, where the export has them. Download it from the brand's app " +
-                "(Oura: Account → Export Data; Fitbit: Google Takeout; Garmin: Export Your Data), then " +
-                "choose the file here. Fully offline; nothing leaves your phone. Each brand's own " +
-                "readiness or sleep score is kept for reference only. Your scores stay yours.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_wearable_subtitle),
         ) {
             val hasDays = (wearableDays ?: 0) > 0
             StatePill(
-                title = if (hasDays) "Imported" else "Nothing imported",
+                title = stringResource(
+                    if (hasDays) R.string.l10n_data_sources_screen_imported_434eb26f
+                    else R.string.ja_ext_g02_ds_nothing_imported,
+                ),
                 tone = if (hasDays) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = true,
             )
             CountLine(
-                primary = wearableDays?.let { "$it day metrics" } ?: "—",
-                secondary = "Oura JSON · Fitbit Takeout · Garmin GDPR (daily metrics + sleep)",
+                primary = wearableDays?.let { stringResource(R.string.ja_ext_g02_ds_day_metrics_count, it) } ?: "—",
+                secondary = stringResource(R.string.ja_ext_g02_ds_wearable_secondary),
             )
             BackupButton(
                 label = uiString(R.string.l10n_data_sources_screen_import_wearable_export_0545c430),
@@ -802,24 +809,25 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_broadcast_hr_from_this_phone_10e5605c),
             icon = Icons.Filled.MonitorHeart,
             tint = DomainTheme.Effort.color,
-            subtitle = "Re-share your live strap heart rate over Bluetooth as a standard heart-rate " +
-                "sensor, so a gym treadmill, bike, Zwift, Peloton or any fitness app nearby can read " +
-                "it. Works on any WHOOP (4.0 or 5.0/MG) because your phone does the broadcasting. " +
-                "If your strap or watch already broadcasts heart rate directly to another device, " +
-                "you can leave this off. Local Bluetooth only. Nothing leaves your phone. Off by default.",
+            subtitle = stringResource(R.string.ja_ext_g02_ds_broadcast_subtitle),
         ) {
             if (hrBroadcast) {
                 val (label, tone) =
-                    if (hrBroadcastAdvertising) "Broadcasting" to StrandTone.Positive
-                    else "Starting…" to StrandTone.Warning
+                    if (hrBroadcastAdvertising) stringResource(R.string.ja_ext_g02_ds_broadcast_active) to StrandTone.Positive
+                    else stringResource(R.string.ja_ext_g02_ds_broadcast_starting) to StrandTone.Warning
                 StatePill(title = label, tone = tone, showsDot = true, pulsing = !hrBroadcastAdvertising)
+                val subscribers = hrBroadcastSubscribers
+                val liveHr = live.heartRate
                 CountLine(
-                    primary = if (hrBroadcastAdvertising) "Standard HR sensor (0x180D)" else "—",
+                    primary = if (hrBroadcastAdvertising) stringResource(R.string.ja_ext_g02_ds_broadcast_sensor_label) else "—",
                     secondary = when {
-                        hrBroadcastSubscribers > 0 ->
-                            "$hrBroadcastSubscribers ${if (hrBroadcastSubscribers == 1) "device" else "devices"} reading"
-                        live.heartRate != null -> "Sharing ${live.heartRate} bpm · waiting for a device"
-                        else -> "No live heart rate yet · open Live to pair your strap"
+                        subscribers > 0 -> stringResource(
+                            if (subscribers == 1) R.string.ja_ext_g02_ds_broadcast_devices_one
+                            else R.string.ja_ext_g02_ds_broadcast_devices_other,
+                            subscribers,
+                        )
+                        liveHr != null -> stringResource(R.string.ja_ext_g02_ds_broadcast_waiting, liveHr)
+                        else -> stringResource(R.string.ja_ext_g02_ds_broadcast_no_hr)
                     },
                 )
             } else {
@@ -906,10 +914,10 @@ fun DataSourcesScreen(vm: AppViewModel) {
                 // unbonded offload probe is a second way in — it sets bonded on a strap that answered a
                 // command without ever having sent an HR reading. Both are the same state: reachable over
                 // the open profile, never encrypted.
-                live.encryptedBond -> "Bonded, streaming." to StrandTone.Positive
-                live.bonded -> "Live HR (not fully paired)" to StrandTone.Warning
-                live.connected -> "Connected, pairing…" to StrandTone.Warning
-                else -> "Not connected. Open Live to pair." to StrandTone.Critical
+                live.encryptedBond -> stringResource(R.string.ja_ext_g02_ds_strap_bonded_streaming) to StrandTone.Positive
+                live.bonded -> stringResource(R.string.ja_ext_g02_strap_status_live_hr_unpaired) to StrandTone.Warning
+                live.connected -> stringResource(R.string.ja_ext_g02_ds_strap_connected_pairing) to StrandTone.Warning
+                else -> stringResource(R.string.ja_ext_g02_ds_strap_not_connected) to StrandTone.Critical
             }
             StatePill(title = label, tone = tone, showsDot = true, pulsing = live.connected && !live.bonded)
             val strapBroadcastTitle = uiString(R.string.raw_diag_broadcast_hr)
@@ -983,7 +991,11 @@ fun DataSourcesScreen(vm: AppViewModel) {
                         refreshCounts()
                         vm.loadWorkouts()
                         busy = false
-                        Toast.makeText(context, "Removed Apple Health imported data.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.ja_ext_g02_ds_apple_removed_toast),
+                            Toast.LENGTH_LONG,
+                        ).show()
                     }
                 }) {
                     Text(uiString(R.string.l10n_data_sources_screen_remove_e963907d), style = NoopType.body, color = Palette.statusCritical)

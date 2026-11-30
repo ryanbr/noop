@@ -163,7 +163,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Overline("Time", color = Palette.textSecondary)
+                Overline(stringResource(R.string.ja_ext_g04_time_duration), color = Palette.textSecondary)
                 Text(
                     // elapsedClock, not a local %d:%02d — that one had no hour roll-over, so this hero
                     // read "90:00" for a 90-minute session while every card that opens this screen read
@@ -307,13 +307,13 @@ private fun SensorRow(sensor: StandardHrSource.SensorMetrics) {
     val power = StandardHrSource.formatPowerWatts(sensor.powerWatts)
     if (speed == null && cadence == null && power == null) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Overline("Sensor")
+        Overline(stringResource(R.string.ja_ext_g04_live_workout_sensor))
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
             if (speed != null) {
                 StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_speed_2d2cb022), value = speed, accent = Palette.effortColor)
             }
             if (cadence != null) {
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_cadence_68af11f0), value = "$cadence/min", accent = Palette.effortColor)
+                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_cadence_68af11f0), value = stringResource(R.string.ja_ext_g04_live_workout_cadence_per_min, cadence), accent = Palette.effortColor)
             }
             if (power != null) {
                 StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_power_7548ab52), value = "$power W", accent = Palette.effortColor)
@@ -336,7 +336,7 @@ private fun EffortGauge(liveStrain: Double, effortScale: EffortScale) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Overline("Effort building", color = Palette.effortColor)
+        Overline(stringResource(R.string.ja_ext_g04_live_workout_effort_building), color = Palette.effortColor)
         CountUpText(
             value = value,
             format = { v ->
@@ -367,9 +367,9 @@ private fun HeroHeartRate(bpm: Int?, zone: Int) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Overline("Heart rate", color = Palette.textSecondary)
+        Overline(stringResource(R.string.l10n_breathe_screen_heart_rate_410aa15c), color = Palette.textSecondary)
         Text(bpm?.toString() ?: "—", style = NoopType.number(72f), color = tint)
-        Text("bpm", style = NoopType.subhead, color = Palette.textSecondary)
+        Text(stringResource(R.string.today_unit_bpm), style = NoopType.subhead, color = Palette.textSecondary)
     }
 }
 
@@ -378,11 +378,12 @@ private fun ZoneRail(zone: Int, zoneSet: com.noop.analytics.HrZoneSet) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Header row: the section label with the current-zone capsule on the right (moved off the HR hero).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Overline("HR zone")
+            Overline(stringResource(R.string.ja_ext_g04_live_workout_hr_zone))
             Spacer(Modifier.weight(1f))
             val capsuleTint = if (zone >= 1) Palette.hrZoneColor(zone) else Palette.effortColor
             Text(
-                if (zone >= 1) "Zone $zone · ${zoneName(zone)}" else "Below Zone 1",
+                if (zone >= 1) stringResource(R.string.ja_ext_g04_live_workout_zone_named, zone, zoneName(zone))
+                else stringResource(R.string.ja_ext_g04_live_workout_below_zone_1),
                 style = NoopType.captionNumber,
                 color = capsuleTint,
                 modifier = Modifier
@@ -420,20 +421,30 @@ private fun ZoneRail(zone: Int, zoneSet: com.noop.analytics.HrZoneSet) {
         // The bpm band of the current zone, so the rail reads as concrete, not abstract.
         val band = zoneSet.zones.firstOrNull { it.number == zone }
         Text(
-            if (band != null)
-                "Zone $zone: ${band.lower.toInt()} - ${band.upper.toInt()} bpm (${(band.lowerPct * 100).toInt()} - ${(band.upperPct * 100).toInt()}% max HR)"
-            else "Warming up - keep moving to climb into Zone 1.",
+            if (band != null) {
+                stringResource(
+                    R.string.ja_ext_g04_live_workout_zone_band,
+                    zone,
+                    band.lower.toInt(),
+                    band.upper.toInt(),
+                    (band.lowerPct * 100).toInt(),
+                    (band.upperPct * 100).toInt(),
+                )
+            } else {
+                stringResource(R.string.ja_ext_g04_live_workout_warming_up)
+            },
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )
     }
 }
 
+@Composable
 private fun zoneName(zone: Int): String = when (zone) {
-    1 -> "Recovery"
-    2 -> "Fat burn"
-    3 -> "Aerobic"
-    4 -> "Threshold"
-    5 -> "Maximum"
+    1 -> stringResource(R.string.l10n_today_screen_recovery_ea924f72)
+    2 -> stringResource(R.string.ja_ext_g04_hr_zone_fat_burn)
+    3 -> stringResource(R.string.ja_ext_g04_hr_zone_aerobic)
+    4 -> stringResource(R.string.ja_ext_g04_hr_zone_threshold)
+    5 -> stringResource(R.string.ja_ext_g04_hr_zone_maximum)
     else -> ""
 }

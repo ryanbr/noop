@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,49 +62,33 @@ import androidx.compose.ui.unit.dp
  * exactly so the three platforms stay in lockstep.
  */
 private enum class PrimerSection(
-    val title: String,
-    val body: String,
+    @StringRes val titleRes: Int,
+    @StringRes val bodyRes: Int,
     val icon: ImageVector,
 ) {
     SLEEP(
-        title = uiString(R.string.l10n_how_noop_works_screen_how_your_sleep_is_sorted_6a8e82e0),
-        body = "NOOP picks your main sleep as your longest real block, and (once it has " +
-            "learned your usual hours) the one nearest your normal sleep time. Everything " +
-            "else that day is a nap. You can always edit bed and wake times.",
+        titleRes = R.string.l10n_how_noop_works_screen_how_your_sleep_is_sorted_6a8e82e0,
+        bodyRes = R.string.ja_ext_g03_how_sleep_body,
         icon = Icons.Filled.Bedtime,
     ),
     SCORES(
-        title = uiString(R.string.l10n_how_noop_works_screen_how_your_scores_work_21a0e2be),
-        body = "Charge, Effort and Rest are scored on your own device from your strap data. " +
-            "Charge needs about four nights of sleep to learn your baseline (that's \"Calibrating\", " +
-            "counted as nights of 4 on the ring), and keeps sharpening over your first couple of weeks. " +
-            "On a WHOOP 5 or MG the strap banks little history, so that count can sit at 0 of 4 until you " +
-            "have worn it across a few nights. That's the strap's sync limit, not a fault. " +
-            "Before there's a number, NOOP shows what it can without faking one.",
+        titleRes = R.string.l10n_how_noop_works_screen_how_your_scores_work_21a0e2be,
+        bodyRes = R.string.ja_ext_g03_how_scores_body,
         icon = Icons.Filled.Insights,
     ),
     SCORE_RECIPE(
-        title = uiString(R.string.l10n_how_noop_works_screen_how_your_scores_are_computed_1b2d6c30),
-        body = "Charge weighs five signals against your own baseline: your overnight HRV matters most, " +
-            "then your resting heart rate, how well you slept, your breathing rate, and how far your skin " +
-            "temperature drifted from normal. Higher HRV and lower resting heart rate lift Charge; a big " +
-            "skin-temperature drift in either direction lowers it. Each signal is measured as how far " +
-            "tonight sits from your personal baseline, never an absolute target. If a signal is missing, " +
-            "it's dropped and the rest are reweighted, so the number always reflects only what was " +
-            "actually measured. The \"What shaped it\" breakdown under the Charge ring shows each signal's " +
-            "point contribution.",
+        titleRes = R.string.l10n_how_noop_works_screen_how_your_scores_are_computed_1b2d6c30,
+        bodyRes = R.string.ja_ext_g03_how_score_recipe_body,
         icon = Icons.Filled.Calculate,
     ),
     RECORDING(
-        title = uiString(R.string.l10n_how_noop_works_screen_what_recording_means_b896c422),
-        body = "When your strap is connected NOOP is saving data live. \"Last synced\" tells " +
-            "you how fresh it is. If it says \"Not recording\", reconnect.",
+        titleRes = R.string.l10n_how_noop_works_screen_what_recording_means_b896c422,
+        bodyRes = R.string.ja_ext_g03_how_recording_body,
         icon = Icons.Filled.Sensors,
     ),
     PROVENANCE(
-        title = uiString(R.string.l10n_how_noop_works_screen_where_your_numbers_come_from_e169963a),
-        body = "A badge shows whether a number was scored on-device by NOOP, or imported " +
-            "from Whoop or Apple Health.",
+        titleRes = R.string.l10n_how_noop_works_screen_where_your_numbers_come_from_e169963a,
+        bodyRes = R.string.ja_ext_g03_how_provenance_body,
         icon = Icons.Filled.Verified,
     );
 
@@ -176,10 +161,10 @@ private fun Header(onClose: () -> Unit) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Overline("The basics", color = Palette.textTertiary)
-            Text(uiString(R.string.l10n_how_noop_works_screen_how_noop_works_3396b27a), style = NoopType.display(26f), color = Palette.textPrimary)
+            Overline(stringResource(R.string.ja_ext_g03_how_overline_basics), color = Palette.textTertiary)
+            Text(stringResource(R.string.l10n_how_noop_works_screen_how_noop_works_3396b27a), style = NoopType.display(26f), color = Palette.textPrimary)
             Text(
-                uiString(R.string.l10n_how_noop_works_screen_sleep_scores_recording_where_your_numbers_1b3e981f),
+                stringResource(R.string.l10n_how_noop_works_screen_sleep_scores_recording_where_your_numbers_1b3e981f),
                 style = NoopType.caption,
                 color = Palette.textSecondary,
             )
@@ -187,7 +172,7 @@ private fun Header(onClose: () -> Unit) {
         IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.Filled.Close,
-                contentDescription = uiString(R.string.l10n_how_noop_works_screen_close_bbfa773e),
+                contentDescription = stringResource(R.string.l10n_how_noop_works_screen_close_bbfa773e),
                 tint = Palette.textTertiary,
                 modifier = Modifier.size(22.dp),
             )
@@ -201,9 +186,9 @@ private fun Header(onClose: () -> Unit) {
 private fun IntroCard() {
     NoopCard(padding = 20.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Overline("The one rule")
+            Overline(stringResource(R.string.ja_ext_g03_how_overline_one_rule))
             Text(
-                uiString(R.string.l10n_how_noop_works_screen_noop_never_shows_you_a_number_d1db9958),
+                stringResource(R.string.l10n_how_noop_works_screen_noop_never_shows_you_a_number_d1db9958),
                 style = NoopType.subhead,
                 color = Palette.textSecondary,
             )
@@ -228,10 +213,17 @@ private fun LegendDot(section: PrimerSection) {
 
 @Composable
 private fun PrimerCard(section: PrimerSection) {
+    val title = stringResource(section.titleRes)
+    val body = stringResource(section.bodyRes)
+    val cardDescription = stringResource(
+        R.string.l10n_how_noop_works_screen_section_title_section_body_efb1a999,
+        title,
+        body,
+    )
     NoopCard(padding = 20.dp, tint = section.accent) {
         Column(
             modifier = Modifier.semantics {
-                contentDescription = uiString(R.string.l10n_how_noop_works_screen_section_title_section_body_efb1a999, section.title, section.body)
+                contentDescription = cardDescription
             },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -245,9 +237,9 @@ private fun PrimerCard(section: PrimerSection) {
                     tint = section.accent,
                     modifier = Modifier.size(18.dp),
                 )
-                Text(section.title, style = NoopType.headline, color = Palette.textPrimary)
+                Text(title, style = NoopType.headline, color = Palette.textPrimary)
             }
-            Text(section.body, style = NoopType.subhead, color = Palette.textSecondary)
+            Text(body, style = NoopType.subhead, color = Palette.textSecondary)
         }
     }
 }
@@ -257,7 +249,7 @@ private fun PrimerCard(section: PrimerSection) {
 @Composable
 private fun FooterNote() {
     Text(
-        uiString(R.string.l10n_how_noop_works_screen_noop_never_makes_up_a_number_da29aca5),
+        stringResource(R.string.l10n_how_noop_works_screen_noop_never_makes_up_a_number_da29aca5),
         style = NoopType.footnote,
         color = Palette.textTertiary,
         modifier = Modifier
@@ -281,7 +273,7 @@ private fun Footer(onClose: () -> Unit) {
                 contentColor = Palette.surfaceBase,
             ),
         ) {
-            Text(uiString(R.string.l10n_how_noop_works_screen_got_it_5b8027fa), style = NoopType.captionNumber)
+            Text(stringResource(R.string.l10n_how_noop_works_screen_got_it_5b8027fa), style = NoopType.captionNumber)
         }
     }
 }

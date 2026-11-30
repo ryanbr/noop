@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.border
@@ -94,8 +95,11 @@ import com.noop.analytics.EffectRanker
 /** One interrogable outcome metric: how to read it off a DailyMetric, its label,
  *  units, and whether higher is the "good" direction (drives sign-aware tint). */
 private enum class Outcome(
-    val label: String,
+    @StringRes val labelRes: Int,
+    /** Canonical English key persisted in SharedPreferences and passed to EffectRanker. */
     val outcomeName: String,
+    @StringRes val outcomeNameRes: Int,
+    @StringRes val outcomeLowerRes: Int,
     val higherIsBetter: Boolean,
     /** The Bevel colour world the outcome belongs to, drives the card wash so the
      *  Behaviour Effects section sits in one world (Charge→green, HRV/Rest→indigo,
@@ -105,20 +109,44 @@ private enum class Outcome(
     val format: (Double) -> String,
 ) {
     Recovery(
-        label = uiString(R.string.l10n_insights_screen_charge_d4e1aee4), outcomeName = "Charge", higherIsBetter = true, domain = DomainTheme.Charge,
-        pick = { it.recovery }, format = { "${it.roundToInt()}%" },
+        labelRes = R.string.l10n_insights_screen_charge_d4e1aee4,
+        outcomeName = "Charge",
+        outcomeNameRes = R.string.trends_charge,
+        outcomeLowerRes = R.string.ja_ext_g06_outcome_charge_lower,
+        higherIsBetter = true,
+        domain = DomainTheme.Charge,
+        pick = { it.recovery },
+        format = { "${it.roundToInt()}%" },
     ),
     Hrv(
-        label = "HRV", outcomeName = "HRV", higherIsBetter = true, domain = DomainTheme.Rest,
-        pick = { it.avgHrv }, format = { "${it.roundToInt()} ms" },
+        labelRes = R.string.today_card_hrv,
+        outcomeName = "HRV",
+        outcomeNameRes = R.string.today_card_hrv,
+        outcomeLowerRes = R.string.today_card_hrv,
+        higherIsBetter = true,
+        domain = DomainTheme.Rest,
+        pick = { it.avgHrv },
+        format = { "${it.roundToInt()} ms" },
     ),
     Sleep(
-        label = uiString(R.string.l10n_insights_screen_rest_b79e5f48), outcomeName = "Rest", higherIsBetter = true, domain = DomainTheme.Rest,
-        pick = { it.efficiency }, format = { "${it.roundToInt()}%" },
+        labelRes = R.string.l10n_insights_screen_rest_b79e5f48,
+        outcomeName = "Rest",
+        outcomeNameRes = R.string.trends_rest,
+        outcomeLowerRes = R.string.ja_ext_g06_outcome_rest_lower,
+        higherIsBetter = true,
+        domain = DomainTheme.Rest,
+        pick = { it.efficiency },
+        format = { "${it.roundToInt()}%" },
     ),
     Rhr(
-        label = uiString(R.string.l10n_insights_screen_rhr_04edf9b3), outcomeName = "Resting HR", higherIsBetter = false, domain = DomainTheme.Stress,
-        pick = { it.restingHr?.toDouble() }, format = { "${it.roundToInt()} bpm" },
+        labelRes = R.string.l10n_insights_screen_rhr_04edf9b3,
+        outcomeName = "Resting HR",
+        outcomeNameRes = R.string.today_card_resting_hr,
+        outcomeLowerRes = R.string.ja_ext_g06_outcome_rhr_lower,
+        higherIsBetter = false,
+        domain = DomainTheme.Stress,
+        pick = { it.restingHr?.toDouble() },
+        format = { "${it.roundToInt()} bpm" },
     ),
 }
 
@@ -127,8 +155,8 @@ private enum class Outcome(
 /** A curated metric relationship plus its computed Pearson correlation. */
 private data class Relationship(
     val id: String,
-    val title: String,
-    val blurb: String,
+    @StringRes val titleRes: Int,
+    @StringRes val blurbRes: Int,
     val r: Double,
     val n: Int,
 ) {
@@ -323,7 +351,7 @@ fun InsightsScreen(vm: AppViewModel, onOpenInsightsHub: () -> Unit = {}) {
     val skyBehindCards = remember { NoopPrefs.skyBehindCards(skyCtx) }
     LazyScreenScaffold(
         title = uiString(R.string.l10n_insights_screen_insights_b4510362),
-        subtitle = "Interrogate what affects what.",
+        subtitle = stringResource(R.string.ja_ext_g06_insights_subtitle),
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).
@@ -500,9 +528,7 @@ fun InsightsScreen(vm: AppViewModel, onOpenInsightsHub: () -> Unit = {}) {
             // No journal yet, explain, without dead-ending on a paid export.
             DataPendingNote(
                 title = uiString(R.string.l10n_insights_screen_insights_read_your_journal_and_outcomes_6ec8aaf9),
-                body = "Log behaviours above. After a few days of answers, NOOP ranks how each " +
-                    "one moves your recovery, HRV and sleep. Importing a WHOOP export (which " +
-                    "includes its journal) backfills history instantly.",
+                body = stringResource(R.string.ja_ext_g06_insights_empty_journal_body),
             )
         } else {
             BehaviourSection(
@@ -570,7 +596,7 @@ private fun WhatMovesYouLink(onOpen: () -> Unit) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // WHOOP tappable-card title: UPPERCASE tracked WHITE label + a trailing "›" chevron
                 // glyph (mirrors the iOS "WHAT MOVES YOU ›" overline). The descriptive line sits beneath.
-                Overline("What moves you ›", color = Palette.textPrimary)
+                Overline(stringResource(R.string.ja_ext_g06_insights_what_moves_you_link), color = Palette.textPrimary)
                 Text(
                     uiString(R.string.l10n_insights_screen_ranked_lag_aware_which_of_your_e0e91b39),
                     style = NoopType.footnote,
@@ -631,7 +657,10 @@ internal fun computeActivityCosts(
 @Composable
 private fun ActivityCostSection(costs: List<com.noop.analytics.ActivityCost>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Activity Cost", overline = "What each activity costs your recovery")
+        SectionHeader(
+            stringResource(R.string.ja_ext_g06_activity_cost_title),
+            overline = stringResource(R.string.ja_ext_g06_activity_cost_overline),
+        )
         if (costs.isEmpty()) {
             NoopCard {
                 Text(
@@ -683,26 +712,26 @@ private fun ActivityCostCard(cost: com.noop.analytics.ActivityCost) {
                     modifier = Modifier.weight(1f),
                 )
                 StatePill(
-                    if (solid) "SOLID" else "BUILDING",
+                    stringResource(if (solid) R.string.today_score_solid else R.string.today_confidence_building),
                     tone = if (solid) StrandTone.Positive else StrandTone.Accent,
                     showsDot = false,
                 )
             }
-            Text(cost.sentence(), style = NoopType.subhead, color = Palette.textSecondary)
+            Text(activityCostSentence(cost), style = NoopType.subhead, color = Palette.textSecondary)
             // 2×2 StatTile grid so tile heights stay uniform on phone widths (matches SummarySection).
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                 StatTile(
                     modifier = Modifier.weight(1f),
                     label = uiString(R.string.l10n_insights_screen_next_morning_61d1ea83),
                     value = "${cost.meanNextMorning.roundToInt()}",
-                    caption = "Charge · $pointsLabel pts",
+                    caption = stringResource(R.string.ja_ext_g06_activity_cost_next_morning_caption, pointsLabel),
                     accent = accent,
                 )
                 StatTile(
                     modifier = Modifier.weight(1f),
                     label = uiString(R.string.l10n_insights_screen_rest_baseline_b3ac52a5),
                     value = "${cost.baselineMean.roundToInt()}",
-                    caption = "untouched days",
+                    caption = stringResource(R.string.ja_ext_g06_activity_cost_untouched_days),
                     accent = Palette.textPrimary,
                 )
             }
@@ -710,18 +739,56 @@ private fun ActivityCostCard(cost: com.noop.analytics.ActivityCost) {
                 StatTile(
                     modifier = Modifier.weight(1f),
                     label = uiString(R.string.l10n_insights_screen_bounce_back_be2d66a4),
-                    value = cost.daysToBaseline?.let { "${it}d" } ?: "—",
-                    caption = if (cost.daysToBaseline != null) "to baseline" else "not within 7d",
+                    value = cost.daysToBaseline?.let { stringResource(R.string.ja_ext_g06_days_short, it) } ?: "—",
+                    caption = stringResource(
+                        if (cost.daysToBaseline != null) R.string.ja_ext_g06_activity_cost_to_baseline
+                        else R.string.ja_ext_g06_activity_cost_not_within_7d,
+                    ),
                     accent = Palette.chargeColor,
                 )
                 StatTile(
                     modifier = Modifier.weight(1f),
                     label = uiString(R.string.l10n_insights_screen_sessions_e11e37a9),
                     value = "${cost.n}",
-                    caption = if (solid) "solid" else "building",
+                    caption = stringResource(
+                        if (solid) R.string.ja_ext_g06_confidence_solid_lower
+                        else R.string.ja_ext_g06_confidence_building_lower,
+                    ),
                     accent = Palette.textPrimary,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun activityCostSentence(cost: com.noop.analytics.ActivityCost): String {
+    val mag = abs(cost.delta)
+    val points = com.noop.analytics.ActivityCostEngine.roundToIntHalfUp(mag)
+    if (mag < com.noop.analytics.ActivityCostEngine.barelyMovesPoints) {
+        return stringResource(R.string.ja_ext_g06_activity_cost_sentence_barely, cost.n)
+    }
+    val ptsText = if (points == 1) {
+        stringResource(R.string.ja_ext_g06_activity_cost_pts_one)
+    } else {
+        stringResource(R.string.ja_ext_g06_activity_cost_pts_other, points)
+    }
+    val days = cost.daysToBaseline
+    val daysText = days?.let {
+        if (it == 1) stringResource(R.string.ja_ext_g06_activity_cost_days_one)
+        else stringResource(R.string.ja_ext_g06_activity_cost_days_other, it)
+    }
+    return if (cost.delta >= 0) {
+        if (daysText != null) {
+            stringResource(R.string.ja_ext_g06_activity_cost_sentence_cost_bounce, ptsText, daysText, cost.n)
+        } else {
+            stringResource(R.string.ja_ext_g06_activity_cost_sentence_cost, ptsText, cost.n)
+        }
+    } else {
+        if (daysText != null) {
+            stringResource(R.string.ja_ext_g06_activity_cost_sentence_lift_bounce, ptsText, daysText, cost.n)
+        } else {
+            stringResource(R.string.ja_ext_g06_activity_cost_sentence_lift, ptsText, cost.n)
         }
     }
 }
@@ -734,6 +801,8 @@ private fun BehaviourSection(
     onOutcome: (Outcome) -> Unit,
     ranked: List<BehaviorEffect>,
 ) {
+    val outcomeLabels = Outcome.entries.associateWith { stringResource(it.labelRes) }
+    val outcomeLower = stringResource(outcome.outcomeLowerRes)
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -741,14 +810,14 @@ private fun BehaviourSection(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 SectionHeader(
-                    "Behaviour Effects",
-                    overline = "What moves your ${outcome.outcomeName.lowercase(Locale.US)}",
+                    stringResource(R.string.ja_ext_g06_behaviour_effects_title),
+                    overline = stringResource(R.string.ja_ext_g06_what_moves_your_outcome, outcomeLower),
                 )
             }
             SegmentedPillControl(
                 items = Outcome.entries.toList(),
                 selection = outcome,
-                label = { it.label },
+                label = { outcomeLabels.getValue(it) },
                 onSelect = onOutcome,
             )
         }
@@ -756,7 +825,7 @@ private fun BehaviourSection(
         if (ranked.isEmpty()) {
             NoopCard {
                 Text(
-                    uiString(R.string.l10n_insights_screen_not_enough_overlap_between_your_journal_0ebdd7a2, outcome.outcomeName.lowercase(Locale.US)),
+                    stringResource(R.string.l10n_insights_screen_not_enough_overlap_between_your_journal_0ebdd7a2, outcomeLower),
                     style = NoopType.subhead,
                     color = Palette.textTertiary,
                 )
@@ -818,7 +887,7 @@ private fun EffectCard(e: BehaviorEffect, outcome: Outcome) {
                     )
                 }
                 StatePill(
-                    if (e.significant) "SIGNIFICANT" else "EXPLORATORY",
+                    stringResource(if (e.significant) R.string.ja_ext_g06_pill_significant else R.string.ja_ext_g06_pill_exploratory),
                     tone = if (e.significant) StrandTone.Positive else StrandTone.Neutral,
                     showsDot = false,
                 )
@@ -854,7 +923,7 @@ private fun EffectCard(e: BehaviorEffect, outcome: Outcome) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Overline("Effect size", modifier = Modifier.weight(1f))
+                Overline(stringResource(R.string.ja_ext_g06_effect_size), modifier = Modifier.weight(1f))
                 Text(
                     String.format(Locale.US, "d = %.2f", e.cohensD),
                     style = NoopType.captionNumber,
@@ -883,10 +952,10 @@ private fun EffectCard(e: BehaviorEffect, outcome: Outcome) {
 // normal journal answer.
 
 /** One experiment window length (and the matching baseline span). */
-private enum class ExperimentLength(val days: Int, val label: String) {
-    OneWeek(7, "7d"),
-    TwoWeeks(14, "14d"),
-    FourWeeks(28, "28d");
+private enum class ExperimentLength(val days: Int, @StringRes val labelRes: Int) {
+    OneWeek(7, R.string.ja_ext_g06_window_7d),
+    TwoWeeks(14, R.string.ja_ext_g06_window_14d),
+    FourWeeks(28, R.string.ja_ext_g06_window_28d);
 
     companion object {
         fun fromDays(d: Int): ExperimentLength = entries.firstOrNull { it.days == d } ?: TwoWeeks
@@ -910,20 +979,33 @@ private data class ExperimentSnapshot(
     val confidence: ExperimentConfidence,
 ) {
     val progress: Float get() = (daysElapsed.toFloat() / durationDays.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val phaseLabel: String get() =
-        if (daysElapsed >= durationDays) "COMPLETE" else "DAY $daysElapsed/$durationDays"
+    val isComplete: Boolean get() = daysElapsed >= durationDays
     val phaseTone: StrandTone get() =
-        if (daysElapsed >= durationDays) StrandTone.Positive else StrandTone.Accent
+        if (isComplete) StrandTone.Positive else StrandTone.Accent
     val delta: Double? get() {
         val i = interventionMean ?: return null
         val b = baselineMean ?: return null
         return i - b
     }
-    val deltaCaption: String get() =
-        if (delta == null) "needs baseline + logged days" else "vs behaviour-free baseline"
 }
 
-private data class ExperimentConfidence(val label: String, val tone: StrandTone)
+@Composable
+private fun experimentPhaseLabel(snapshot: ExperimentSnapshot): String =
+    if (snapshot.isComplete) {
+        stringResource(R.string.ja_ext_g06_experiment_complete)
+    } else {
+        stringResource(R.string.ja_ext_g06_experiment_day_progress, snapshot.daysElapsed, snapshot.durationDays)
+    }
+
+@Composable
+private fun experimentDeltaCaption(snapshot: ExperimentSnapshot): String =
+    if (snapshot.delta == null) {
+        stringResource(R.string.ja_ext_g06_experiment_needs_baseline)
+    } else {
+        stringResource(R.string.ja_ext_g06_experiment_vs_baseline)
+    }
+
+private data class ExperimentConfidence(@StringRes val labelRes: Int, val tone: StrandTone)
 
 @Composable
 private fun ExperimentSection(
@@ -941,9 +1023,9 @@ private fun ExperimentSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(
-            "Personal Experiment",
-            overline = "N-of-1 protocol",
-            trailing = snapshot?.phaseLabel ?: "Setup",
+            stringResource(R.string.ja_ext_g06_personal_experiment_title),
+            overline = stringResource(R.string.ja_ext_g06_personal_experiment_overline),
+            trailing = if (snapshot != null) experimentPhaseLabel(snapshot) else stringResource(R.string.ja_ext_g06_experiment_setup),
         )
         NoopCard {
             if (snapshot != null) {
@@ -975,6 +1057,8 @@ private fun ExperimentSetupCard(
     onLength: (ExperimentLength) -> Unit,
     onStart: () -> Unit,
 ) {
+    val outcomeLabels = Outcome.entries.associateWith { stringResource(it.labelRes) }
+    val lengthLabels = ExperimentLength.entries.associateWith { stringResource(it.labelRes) }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -990,7 +1074,7 @@ private fun ExperimentSetupCard(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            StatePill("LOCAL ONLY", tone = StrandTone.Neutral, showsDot = false)
+            StatePill(stringResource(R.string.ja_ext_g06_pill_local_only), tone = StrandTone.Neutral, showsDot = false)
         }
 
         if (candidates.isEmpty()) {
@@ -1000,26 +1084,26 @@ private fun ExperimentSetupCard(
                 color = Palette.textTertiary,
             )
         } else {
-            ExperimentField("Behaviour") {
+            ExperimentField(stringResource(R.string.ja_ext_g06_experiment_field_behaviour)) {
                 ExperimentBehaviourPicker(
                     candidates = candidates,
                     selection = resolvedBehaviour ?: candidates.first(),
                     onSelect = onBehaviour,
                 )
             }
-            ExperimentField("Outcome") {
+            ExperimentField(stringResource(R.string.ja_ext_g06_experiment_field_outcome)) {
                 SegmentedPillControl(
                     items = Outcome.entries.toList(),
                     selection = outcome,
-                    label = { it.label },
+                    label = { outcomeLabels.getValue(it) },
                     onSelect = onOutcome,
                 )
             }
-            ExperimentField("Window") {
+            ExperimentField(stringResource(R.string.explore_chart_window)) {
                 SegmentedPillControl(
                     items = ExperimentLength.entries.toList(),
                     selection = length,
-                    label = { it.label },
+                    label = { lengthLabels.getValue(it) },
                     onSelect = onLength,
                 )
             }
@@ -1059,14 +1143,18 @@ private fun ActiveExperimentCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    uiString(R.string.l10n_insights_screen_started_snapshot_startday_testing_snapshot_outcome_1839ef40, snapshot.startDay, snapshot.outcome.outcomeName.lowercase(Locale.US)),
+                    stringResource(
+                        R.string.l10n_insights_screen_started_snapshot_startday_testing_snapshot_outcome_1839ef40,
+                        snapshot.startDay,
+                        stringResource(snapshot.outcome.outcomeLowerRes),
+                    ),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
             }
             Spacer(Modifier.width(12.dp))
             StatePill(
-                snapshot.phaseLabel,
+                experimentPhaseLabel(snapshot),
                 tone = snapshot.phaseTone,
                 pulsing = snapshot.daysElapsed < snapshot.durationDays,
             )
@@ -1084,14 +1172,14 @@ private fun ActiveExperimentCard(
                 modifier = Modifier.weight(1f),
                 label = uiString(R.string.l10n_insights_screen_baseline_e6ab7982),
                 value = snapshot.baselineMean?.let { snapshot.outcome.format(it) } ?: "—",
-                caption = "${snapshot.baselineCount} days without it",
+                caption = stringResource(R.string.ja_ext_g06_experiment_days_without, snapshot.baselineCount),
                 tint = Palette.textSecondary,
             )
             ExperimentMeasure(
                 modifier = Modifier.weight(1f),
                 label = uiString(R.string.l10n_insights_screen_intervention_e9b90c40),
                 value = snapshot.interventionMean?.let { snapshot.outcome.format(it) } ?: "—",
-                caption = "${snapshot.interventionCount} logged days",
+                caption = stringResource(R.string.ja_ext_g06_experiment_logged_days, snapshot.interventionCount),
                 tint = Palette.accent,
             )
         }
@@ -1100,14 +1188,17 @@ private fun ActiveExperimentCard(
                 modifier = Modifier.weight(1f),
                 label = uiString(R.string.l10n_insights_screen_change_64fbd995),
                 value = formatExperimentDelta(snapshot.delta, snapshot.outcome),
-                caption = snapshot.deltaCaption,
+                caption = experimentDeltaCaption(snapshot),
                 tint = experimentDeltaColor(snapshot),
             )
             ExperimentMeasure(
                 modifier = Modifier.weight(1f),
                 label = uiString(R.string.l10n_insights_screen_compliance_68f0ae49),
                 value = "${snapshot.compliance.roundToInt()}%",
-                caption = if (snapshot.loggedToday) "logged today" else "not logged today",
+                caption = stringResource(
+                    if (snapshot.loggedToday) R.string.ja_ext_g06_experiment_logged_today
+                    else R.string.ja_ext_g06_experiment_not_logged_today,
+                ),
                 tint = if (snapshot.loggedToday) Palette.statusPositive else Palette.statusWarning,
             )
         }
@@ -1140,7 +1231,7 @@ private fun ActiveExperimentCard(
                     color = Palette.textTertiary,
                     modifier = Modifier.weight(1f),
                 )
-                StatePill(snapshot.confidence.label, tone = snapshot.confidence.tone, showsDot = false)
+                StatePill(stringResource(snapshot.confidence.labelRes), tone = snapshot.confidence.tone, showsDot = false)
             }
         }
 
@@ -1371,23 +1462,27 @@ private fun experimentConfidence(
 ): ExperimentConfidence {
     val paired = minOf(baselineCount, interventionCount)
     return when {
-        paired >= 10 && compliance >= 0.65 -> ExperimentConfidence("STRONGER SIGNAL", StrandTone.Positive)
-        paired >= 5 -> ExperimentConfidence("EARLY SIGNAL", StrandTone.Accent)
-        else -> ExperimentConfidence("LOW SIGNAL", StrandTone.Warning)
+        paired >= 10 && compliance >= 0.65 -> ExperimentConfidence(R.string.ja_ext_g06_experiment_signal_stronger, StrandTone.Positive)
+        paired >= 5 -> ExperimentConfidence(R.string.ja_ext_g06_experiment_signal_early, StrandTone.Accent)
+        else -> ExperimentConfidence(R.string.ja_ext_g06_experiment_signal_low, StrandTone.Warning)
     }
 }
 
+@Composable
 private fun experimentReading(s: ExperimentSnapshot): String {
     val delta = s.delta
-        ?: return "Collect a few logged intervention days before reading the effect. " +
-            "Baseline and imported metrics stay in place."
+        ?: return stringResource(R.string.ja_ext_g06_experiment_reading_collect)
+    val outcomeLabel = stringResource(s.outcome.outcomeNameRes)
     val absStr = formatExperimentDelta(abs(delta), s.outcome, includeSign = false)
     if (abs(delta) < 0.05) {
-        return "${s.outcome.outcomeName} is flat against baseline on logged intervention days."
+        return stringResource(R.string.ja_ext_g06_experiment_reading_flat, outcomeLabel)
     }
     val movedGood = if (s.outcome.higherIsBetter) delta > 0 else delta < 0
-    return "${s.outcome.outcomeName} is $absStr ${if (movedGood) "better" else "worse"} " +
-        "than baseline on days you logged this behaviour."
+    return if (movedGood) {
+        stringResource(R.string.ja_ext_g06_experiment_reading_better, outcomeLabel, absStr)
+    } else {
+        stringResource(R.string.ja_ext_g06_experiment_reading_worse, outcomeLabel, absStr)
+    }
 }
 
 private fun experimentDeltaColor(s: ExperimentSnapshot): Color {
@@ -1448,7 +1543,10 @@ private fun saveExperimentInt(context: Context, key: String, value: Int) {
 @Composable
 private fun RelationshipsSection(rels: List<Relationship>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Metric Relationships", overline = "Pearson r")
+        SectionHeader(
+            stringResource(R.string.ja_ext_g06_metric_relationships_title),
+            overline = stringResource(R.string.ja_ext_g06_metric_relationships_overline),
+        )
 
         if (rels.isEmpty()) {
             NoopCard {
@@ -1493,7 +1591,7 @@ private fun RelationshipRow(rel: Relationship) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                rel.title,
+                stringResource(rel.titleRes),
                 style = NoopType.headline,
                 color = Palette.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -1506,7 +1604,7 @@ private fun RelationshipRow(rel: Relationship) {
                 color = strength,
             )
             StatePill(
-                if (rel.significant) "p < 0.05" else "n.s.",
+                if (rel.significant) "p < 0.05" else stringResource(R.string.ja_ext_g06_stat_not_significant),
                 tone = if (rel.significant) StrandTone.Accent else StrandTone.Neutral,
                 showsDot = false,
             )
@@ -1516,7 +1614,7 @@ private fun RelationshipRow(rel: Relationship) {
         RBar(r = rel.r, color = strength)
 
         Text(sentence, style = NoopType.subhead, color = Palette.textSecondary)
-        Text(rel.blurb, style = NoopType.footnote, color = Palette.textTertiary)
+        Text(stringResource(rel.blurbRes), style = NoopType.footnote, color = Palette.textTertiary)
     }
 }
 
@@ -1609,32 +1707,44 @@ private fun computeRelationships(model: InsightModel): List<Relationship> {
     pearsonAligned(series(Outcome.Hrv), series(Outcome.Recovery))?.let { (r, n) ->
         out.add(
             Relationship(
-                "hrv-rec", "HRV ↔ Charge",
-                "Heart-rate variability as the engine behind your charge score.", r, n,
+                "hrv-rec",
+                R.string.ja_ext_g06_rel_hrv_charge_title,
+                R.string.ja_ext_g06_rel_hrv_charge_blurb,
+                r,
+                n,
             ),
         )
     }
     pearsonAligned(series(Outcome.Sleep), series(Outcome.Recovery))?.let { (r, n) ->
         out.add(
             Relationship(
-                "sleep-rec", "Rest ↔ Charge",
-                "How closely a good night tracks next-morning charge.", r, n,
+                "sleep-rec",
+                R.string.ja_ext_g06_rel_rest_charge_title,
+                R.string.ja_ext_g06_rel_rest_charge_blurb,
+                r,
+                n,
             ),
         )
     }
     pearsonAligned(series(Outcome.Rhr), series(Outcome.Recovery))?.let { (r, n) ->
         out.add(
             Relationship(
-                "rhr-rec", "Resting HR ↔ Charge",
-                "A lower resting heart rate usually means a higher charge.", r, n,
+                "rhr-rec",
+                R.string.ja_ext_g06_rel_rhr_charge_title,
+                R.string.ja_ext_g06_rel_rhr_charge_blurb,
+                r,
+                n,
             ),
         )
     }
     pearsonLagged(series(Outcome.Recovery), lagDays = 1)?.let { (r, n) ->
         out.add(
             Relationship(
-                "rec-lag", "Charge → Next-day charge",
-                "How much one day's charge carries into the next.", r, n,
+                "rec-lag",
+                R.string.ja_ext_g06_rel_charge_lag_title,
+                R.string.ja_ext_g06_rel_charge_lag_blurb,
+                r,
+                n,
             ),
         )
     }
@@ -1693,47 +1803,56 @@ private fun significanceThreshold(n: Int): Double =
 
 // MARK: - Text + colour helpers
 
+@Composable
 private fun effectSentence(e: BehaviorEffect, outcome: Outcome): String {
-    val dir = when {
-        e.delta > 0 -> "higher"
-        e.delta < 0 -> "lower"
-        else -> "no different"
-    }
-    val name = outcome.outcomeName.lowercase(Locale.US)
+    val behavior = e.behavior.lowercase(Locale.US)
+    val name = stringResource(outcome.outcomeLowerRes)
     if (e.delta == 0.0) {
-        return "On days you logged ${e.behavior.lowercase(Locale.US)}, your $name was no different."
+        return stringResource(R.string.ja_ext_g06_effect_sentence_same, behavior, name)
     }
     val withStr = outcome.format(e.meanWith)
     val withoutStr = outcome.format(e.meanWithout)
-    return "On days you logged ${e.behavior.lowercase(Locale.US)}, your $name averaged " +
-        "$withStr, $dir than the $withoutStr on days you didn't."
+    return if (e.delta > 0) {
+        stringResource(R.string.ja_ext_g06_effect_sentence_higher, behavior, name, withStr, withoutStr)
+    } else {
+        stringResource(R.string.ja_ext_g06_effect_sentence_lower, behavior, name, withStr, withoutStr)
+    }
 }
 
+@Composable
 private fun effectMagnitudeWord(d: Double): String {
     val m = abs(d)
     return when {
-        m < 0.2 -> "negligible"
-        m < 0.5 -> "small"
-        m < 0.8 -> "moderate"
-        else -> "large"
+        m < 0.2 -> stringResource(R.string.ja_ext_g06_effect_mag_negligible)
+        m < 0.5 -> stringResource(R.string.ja_ext_g06_effect_mag_small)
+        m < 0.8 -> stringResource(R.string.ja_ext_g06_effect_mag_moderate)
+        else -> stringResource(R.string.ja_ext_g06_effect_mag_large)
     }
 }
 
-private fun strengthWord(r: Double): String {
-    val m = abs(r)
-    return when {
-        m < 0.1 -> "No"
-        m < 0.3 -> "A weak"
-        m < 0.5 -> "A moderate"
-        m < 0.7 -> "A strong"
-        else -> "A very strong"
-    }
-}
-
+@Composable
 private fun relationshipSentence(rel: Relationship): String {
-    val dir = if (rel.r > 0) "positive" else if (rel.r < 0) "negative" else "flat"
-    return "${strengthWord(rel.r)} $dir relationship " +
-        "(r = ${String.format(Locale.US, "%.2f", rel.r)}, n = ${rel.n})."
+    val rFormatted = String.format(Locale.US, "%.2f", rel.r)
+    val m = abs(rel.r)
+    if (m < 0.1) {
+        return stringResource(R.string.ja_ext_g06_rel_sentence_none, rFormatted, rel.n)
+    }
+    val res = if (rel.r > 0) {
+        when {
+            m < 0.3 -> R.string.ja_ext_g06_rel_sentence_pos_weak
+            m < 0.5 -> R.string.ja_ext_g06_rel_sentence_pos_moderate
+            m < 0.7 -> R.string.ja_ext_g06_rel_sentence_pos_strong
+            else -> R.string.ja_ext_g06_rel_sentence_pos_very_strong
+        }
+    } else {
+        when {
+            m < 0.3 -> R.string.ja_ext_g06_rel_sentence_neg_weak
+            m < 0.5 -> R.string.ja_ext_g06_rel_sentence_neg_moderate
+            m < 0.7 -> R.string.ja_ext_g06_rel_sentence_neg_strong
+            else -> R.string.ja_ext_g06_rel_sentence_neg_very_strong
+        }
+    }
+    return stringResource(res, rFormatted, rel.n)
 }
 
 /** Tint a correlation by strength, keyed on the recovery gradient so strong positive

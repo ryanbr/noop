@@ -29,6 +29,12 @@ class AppLanguageTest {
     }
 
     @Test
+    fun japaneseCatalogTagIsSupported() {
+        assertEquals(AppLanguage.JAPANESE, AppLanguage.fromStorage("ja"))
+        assertEquals("日本語", AppLanguage.JAPANESE.autonym)
+    }
+
+    @Test
     fun everyExplicitLanguageRoundTripsItsStableTag() {
         AppLanguage.entries.filter { it != AppLanguage.SYSTEM }.forEach { language ->
             assertEquals(language, AppLanguage.fromStorage(language.storageValue))

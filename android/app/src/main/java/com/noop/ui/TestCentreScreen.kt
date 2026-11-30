@@ -57,6 +57,7 @@ import com.noop.data.HrSample
 import com.noop.polar.PolarModel
 import com.noop.testcentre.CaptureAccumulator
 import com.noop.testcentre.CaptureKind
+import com.noop.testcentre.CaptureUnit
 import com.noop.testcentre.DisplayPerformanceMonitor
 import com.noop.testcentre.ReportReviewGate
 import com.noop.testcentre.TestBundleAssembler
@@ -71,6 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Settings -> Test Centre (spec section 7), the Android twin of TestCentreView. Four sections: domain
@@ -151,13 +153,13 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
 
     ScreenScaffold(
         title = uiString(R.string.l10n_test_centre_screen_test_centre_37b36828),
-        subtitle = "Turn on a test for the thing that's wrong, wear the strap, then tap Report. Everything stays on this phone.",
+        subtitle = stringResource(R.string.ja_ext_g09_tc_subtitle),
     ) {
         // --- Section 1: Domain test modes ---
         SettingsSectionTC(
             icon = Icons.Filled.BugReport,
             title = uiString(R.string.l10n_test_centre_screen_test_modes_e21f1d3c),
-            blurb = "Each test logs extra detail for one part of the app while you wear the strap, then bundles it for a bug report.",
+            blurb = stringResource(R.string.ja_ext_g09_tc_modes_blurb),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val modes = TestCentreLayout.visibleModes(is5MG)
@@ -244,7 +246,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
             SettingsSectionTC(
                 icon = Icons.Filled.Science,
                 title = stringResource(R.string.raw_diag_title),
-                blurb = "Developer tools for protocol research. These are separate from the bounded Raw Data Collector above.",
+                blurb = stringResource(R.string.ja_ext_g09_tc_raw_diag_blurb),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DeveloperToggleRow(
@@ -258,7 +260,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     )
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_broadcast_hr),
-                        detail = "Writes the reversible WHOOP 5/MG advertising flag for Garmin, Zwift, and gym equipment.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_broadcast_hr_detail),
                         checked = broadcastHr,
                         onCheckedChange = {
                             broadcastHr = it
@@ -268,9 +270,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     )
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_pair),
-                        detail = "Experimental explicit Android bonding. Normal 5/MG support does not " +
-                            "require this switch. A strap that refuses pairing defers its handshake for one " +
-                            "connect while this is on, so leave it off unless you are testing #1635.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_pair_detail),
                         checked = explicitBond,
                         onCheckedChange = {
                             explicitBond = it
@@ -279,11 +279,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     )
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_unbonded_offload),
-                        detail = "Subscribes the puffin notify characteristics on a link with no " +
-                            "CLIENT_HELLO, then asks the strap a read-only GET_CLOCK. If it answers, the " +
-                            "clock is set and history is requested. Once per link, and never again on a " +
-                            "strap that refuses. Takes effect on the next connect, not this one. " +
-                            "Leave it off unless you are testing #1635.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_unbonded_offload_detail),
                         checked = unbondedOffload,
                         onCheckedChange = {
                             unbondedOffload = it
@@ -292,12 +288,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     )
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_clear_stale_bond),
-                        detail = "When a bonded fast-path connect keeps dropping before it reaches a " +
-                            "session, the phone is holding a pairing the strap no longer honours. NOOP " +
-                            "already shows the forget-and-re-pair guide at two failures; with this on it " +
-                            "does that step for you at five, once, and only until the strap bonds again. " +
-                            "It cannot make a strap that refuses pairing pair. Leave it off unless you " +
-                            "are testing #1635.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_clear_stale_bond_detail),
                         checked = clearStaleBond,
                         onCheckedChange = {
                             clearStaleBond = it
@@ -306,7 +297,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     )
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_r22),
-                        detail = "Accepted writes have not been shown to enable a separate live stream. Not required for normal sync or raw capture.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_r22_detail),
                         checked = deepData,
                         onCheckedChange = {
                             deepData = it
@@ -330,11 +321,19 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                         onClick = { vm.ble.disableWhoop5DeepData() },
                     )
                     r22DisableReport?.let {
-                        Text(it, style = NoopType.caption, color = Palette.textSecondary)
+                        Text(
+                            if (it == WhoopBleClient.WAITING_DEVICE_CONFIG_PROBE) {
+                                stringResource(R.string.l10n_settings_screen_r22disable_running)
+                            } else {
+                                it
+                            },
+                            style = NoopType.caption,
+                            color = Palette.textSecondary,
+                        )
                     }
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_ecg),
-                        detail = "MG-only protocol research. This is instrumentation, not a medical ECG feature.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_ecg_detail),
                         checked = ecgRawData,
                         onCheckedChange = {
                             ecgRawData = it
@@ -366,9 +365,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     // consent given for a session probe.
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_ecg_probe),
-                        detail = "Sends the three MG ECG session toggles and listens for 30 s. Hold both " +
-                            "clasp electrodes with your other hand for the whole window, or the trace is " +
-                            "flat by design. Instrumentation, not a medical ECG feature.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_ecg_probe_detail),
                         checked = ecgProbe,
                         onCheckedChange = {
                             ecgProbe = it
@@ -402,7 +399,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
                     }
                     DeveloperToggleRow(
                         title = stringResource(R.string.raw_diag_passive),
-                        detail = "Records frames that already arrive during history sync. It does not start IMU or any other sensor and may create large files.",
+                        detail = stringResource(R.string.ja_ext_g09_tc_passive_detail),
                         checked = passiveRawCapture,
                         onCheckedChange = {
                             passiveRawCapture = it
@@ -454,7 +451,7 @@ fun TestCentreScreen(vm: AppViewModel, onOpenGroundTruthCollector: () -> Unit = 
             vm = vm,
             onReport = {
                 // Launched (#1002): buildPending is now suspend (storage probe reads the store).
-                scope.launch { pendingReport = buildPending(context, MASTER_REPORT_MODE, vm.ble.exportLogText(), vm) }
+                scope.launch { pendingReport = buildPending(context, masterReportMode(context), vm.ble.exportLogText(), vm) }
             },
         )
 
@@ -532,8 +529,8 @@ private class PendingReport(
 
 /** The "whole app" report profile for the section-3 manual Report button. MASTER is not a registry mode
  *  (it has no wear-and-capture flow), so the deep-link self-applies the test:all label via this. */
-private val MASTER_REPORT_MODE = TestMode(
-    domain = TestDomain.MASTER, title = uiString(R.string.l10n_test_centre_screen_bug_report_5a7ee5ac), blurb = "", icon = "ic_bug",
+private fun masterReportMode(context: android.content.Context) = TestMode(
+    domain = TestDomain.MASTER, title = context.getString(R.string.l10n_test_centre_screen_bug_report_5a7ee5ac), blurb = "", icon = "ic_bug",
     priority = com.noop.testcentre.TestPriority.HIGH, captures = emptyList(),
     questionnaire = emptyList(), liveReadout = emptyList(),
     capture = com.noop.testcentre.CaptureKind.Toggle, includesScreenshot = false, requires5MG = false,
@@ -636,9 +633,9 @@ private fun TestModeRow(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(mode.title, style = NoopType.body, color = Palette.textPrimary)
+                Text(localizedTestModeTitle(mode), style = NoopType.body, color = Palette.textPrimary)
                 Text(
-                    TestCentreLayout.statusText(mode, on, elapsed, capturedUnits),
+                    localizedTestModeStatus(mode, on, elapsed, capturedUnits),
                     style = NoopType.footnote,
                     color = Palette.textSecondary,
                 )
@@ -649,7 +646,7 @@ private fun TestModeRow(
                 colors = settingsSwitchColors(),
             )
         }
-        Text(mode.blurb, style = NoopType.footnote, color = Palette.textTertiary)
+        Text(localizedTestModeBlurb(mode), style = NoopType.footnote, color = Palette.textTertiary)
         if (on) {
             TestCentreLiveReadoutPanel(
                 mode = mode,
@@ -756,10 +753,22 @@ private fun TestCentreLiveReadoutPanel(
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
         rows.forEach { row ->
+            val label = TestCentreLiveReadouts.labelRes(row.id)?.let { stringResource(it) } ?: row.label
+            val value = if (row.id == "estimateDaysLeft") {
+                batteryEstimate?.let { est ->
+                    if (est.remainingHours < 48) {
+                        stringResource(R.string.ja_ext_g09_tc_readout_runtime_hours, est.remainingHours.roundToLong())
+                    } else {
+                        stringResource(R.string.ja_ext_g09_tc_readout_runtime_days, est.remainingHours / 24.0)
+                    }
+                } ?: row.value
+            } else {
+                TestCentreLiveReadouts.fallbackValueRes(row.id, row.value)?.let { stringResource(it) } ?: row.value
+            }
             Row(Modifier.fillMaxWidth()) {
-                Text(row.label, style = NoopType.footnote, color = Palette.textTertiary)
+                Text(label, style = NoopType.footnote, color = Palette.textTertiary)
                 Spacer(Modifier.weight(1f))
-                Text(row.value, style = NoopType.mono, color = Palette.textSecondary)
+                Text(value, style = NoopType.mono, color = Palette.textSecondary)
             }
         }
     }
@@ -835,7 +844,7 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
     SettingsSectionTC(
         icon = Icons.Filled.Info,
         title = uiString(R.string.l10n_test_centre_screen_diagnostic_tools_04ba4d3f),
-        blurb = "Your strap log, a Charge recalibrate, and the device environment. Nothing leaves the phone unless you share it.",
+        blurb = stringResource(R.string.ja_ext_g09_tc_diag_blurb),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Strap log, the same exportLogText share the Settings Diagnostics button uses.
@@ -894,9 +903,8 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
             // each connect. Off by default. Diagnostic-only — nothing gates behaviour on it.
             polarIdentity?.let { identity ->
                 ToggleRowTC(
-                    title = "Polar debug logging",
-                    description = "$identity.\nLogs this identification to the strap log on each connect, " +
-                        "so a Polar bug report shows the model NOOP resolved your strap to.",
+                    title = stringResource(R.string.ja_ext_g09_tc_polar_debug_title),
+                    description = stringResource(R.string.ja_ext_g09_tc_polar_debug_desc, identity),
                     checked = polarDebugLogging,
                     onCheckedChange = { polarDebugLogging = it; vm.setPolarDebugLogging(it) },
                 )
@@ -904,11 +912,8 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
             // #1284 residual 3: experimental Oura 0x49-onset keying, only when an Oura ring is paired.
             if (ouraPaired) {
                 ToggleRowTC(
-                    title = "Oura onset keying (experimental)",
-                    description = "Keys each Oura sleep night on its stable 0x49 onset and suppresses " +
-                        "duplicate re-serves at the source, instead of the shipped end-anchored persist " +
-                        "(#1284). Off by default — a hardware-validation toggle. Watch the strap log for " +
-                        "'onset-key(#1284)' lines.",
+                    title = stringResource(R.string.ja_ext_g09_tc_oura_onset_title),
+                    description = stringResource(R.string.ja_ext_g09_tc_oura_onset_desc),
                     checked = ouraOnsetKeying,
                     onCheckedChange = { ouraOnsetKeying = it; vm.setOuraOnsetKeying(it) },
                 )
@@ -923,24 +928,20 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
             }
             // #1121 Detailed capture: an adb-like rolling on-device log, no computer needed. Off by default.
             ToggleRowTC(
-                title = "Detailed capture to file",
-                description = "Continuously append the strap log to a rolling on-device file (≤8 MB, one " +
-                    "previous generation kept) so a long-running issue — battery drain, an overnight " +
-                    "offload — is captured for hours instead of the ~50 minutes the in-memory share holds. " +
-                    "Keeps going if the app is killed and resumes on next launch. The file stays on the " +
-                    "phone unless you share it below.",
+                title = stringResource(R.string.ja_ext_g09_tc_detailed_capture_title),
+                description = stringResource(R.string.ja_ext_g09_tc_detailed_capture_desc),
                 checked = detailedCapture,
                 onCheckedChange = { detailedCapture = it; vm.setDetailedCapture(it) },
             )
             if (detailedCapture) {
                 Text(
-                    "Capturing… reproduce the issue, then share the log below.",
+                    stringResource(R.string.ja_ext_g09_tc_detailed_capture_active),
                     style = NoopType.footnote,
                     color = Palette.accent,
                 )
             }
             NoopButton(
-                text = "Share captured log",
+                text = stringResource(R.string.ja_ext_g09_tc_share_captured_log),
                 leadingIcon = Icons.Filled.Upload,
                 kind = NoopButtonKind.Secondary,
                 fullWidth = true,
@@ -1006,7 +1007,7 @@ private fun ExportCard(vm: AppViewModel, onReport: () -> Unit) {
     SettingsSectionTC(
         icon = Icons.Filled.Upload,
         title = uiString(R.string.l10n_test_centre_screen_export_f3e4fadb),
-        blurb = "Report a bug with your log, or have NOOP drop a daily copy into its export folder.",
+        blurb = stringResource(R.string.ja_ext_g09_tc_export_blurb),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NoopButton(
@@ -1042,7 +1043,7 @@ private fun ExportCard(vm: AppViewModel, onReport: () -> Unit) {
                     }
                     TimeChip(
                         minutes = minutes,
-                        accessibilityLabel = "Daily export time",
+                        accessibilityLabel = stringResource(R.string.ja_ext_g09_tc_daily_export_time_a11y),
                         onPicked = {
                             minutes = it
                             settings.timeMinutes = it
@@ -1155,24 +1156,18 @@ private fun ExperimentalAlgorithmsCard(vm: AppViewModel) {
     SettingsSectionTC(
         icon = Icons.Filled.Science,
         title = uiString(R.string.l10n_test_centre_screen_experimental_algorithms_e09581e2),
-        blurb = "Research-grade alternatives / precision tweaks. Opt-in, off by default, non-clinical.",
+        blurb = stringResource(R.string.ja_ext_g09_tc_experimental_blurb),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ToggleRowTC(
                 title = uiString(R.string.l10n_test_centre_screen_hr_from_ppg_sub_lag_interpolation_a3ed1536),
-                description = "When NOOP reconstructs heart rate from the WHOOP 5/MG v26 optical waveform (the " +
-                    "seconds the strap stored no HR), refine the autocorrelation peak with a parabolic sub-lag " +
-                    "fit so the estimate is not quantized to roughly 16 bpm steps near a high HR. It only fills " +
-                    "seconds the strap never reported; it never overrides a stored HR. 5/MG only, off by default.",
+                description = stringResource(R.string.ja_ext_g09_tc_ppg_sub_lag_desc),
                 checked = ppgHrSubLag,
                 onCheckedChange = { ppgHrSubLag = it; puffin.ppgHrSubLagInterp = it },
             )
             ToggleRowTC(
                 title = uiString(R.string.l10n_test_centre_screen_hrv_readiness_plews_altini_bce6578f),
-                description = "A read-only Plews/Altini smallest-worthwhile-change reading of your nightly HRV: " +
-                    "it shows whether your 7-night HRV baseline sits above, inside, or below your personal " +
-                    "normal band. It changes nothing else - the Charge ring is identical whether this is on or " +
-                    "off. This is rough / early testing, not yet validated against varying real data (n=1).",
+                description = stringResource(R.string.ja_ext_g09_tc_hrv_readiness_desc),
                 checked = hrvReadiness,
                 onCheckedChange = { hrvReadiness = it; puffin.hrvReadiness = it },
             )
@@ -1203,16 +1198,20 @@ private fun HrvReadinessReadoutTC(days: List<DailyMetric>) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (result != null) {
-            val (word, color) = when (result.tier) {
-                ReadinessTier.PRIMED -> "primed" to Palette.statusPositive
-                ReadinessTier.NORMAL -> "normal" to Palette.textPrimary
-                ReadinessTier.SUPPRESSED -> "suppressed" to Palette.statusWarning
+            val (wordRes, color) = when (result.tier) {
+                ReadinessTier.PRIMED -> R.string.ja_ext_g09_tc_hrv_tier_primed to Palette.statusPositive
+                ReadinessTier.NORMAL -> R.string.ja_ext_g09_tc_hrv_tier_normal to Palette.textPrimary
+                ReadinessTier.SUPPRESSED -> R.string.ja_ext_g09_tc_hrv_tier_suppressed to Palette.statusWarning
             }
-            Text(uiString(R.string.l10n_test_centre_screen_hrv_readiness_experimental_word_a471930e, word), style = NoopType.subhead, color = color)
+            Text(
+                stringResource(R.string.l10n_test_centre_screen_hrv_readiness_experimental_word_a471930e, stringResource(wordRes)),
+                style = NoopType.subhead,
+                color = color,
+            )
             val base = result.baseline7Ms.roundToInt()
             val lo = result.normalLowMs.roundToInt()
             val hi = result.normalHighMs.roundToInt()
-            val watch = if (result.overreachingWatch) ", overreaching watch" else ""
+            val watch = if (result.overreachingWatch) stringResource(R.string.ja_ext_g09_tc_hrv_overreaching_watch) else ""
             Text(
                 uiString(R.string.l10n_test_centre_screen_7_night_baseline_base_ms_normal_43d9cfa6, base, lo, hi, watch),
                 style = NoopType.footnote, color = Palette.textTertiary,
@@ -1281,7 +1280,7 @@ private fun ReportReviewDialog(
                     style = NoopType.subhead, color = Palette.textSecondary,
                 )
                 Text(
-                    previewText.ifBlank { "(nothing to share yet)" },
+                    previewText.ifBlank { stringResource(R.string.ja_ext_g09_tc_nothing_to_share) },
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                     modifier = Modifier
@@ -1313,7 +1312,7 @@ private fun SettingsSectionTC(
     NoopCard(padding = 20.dp, tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Test Centre")
+                Overline(stringResource(R.string.nav_test_centre))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1339,3 +1338,56 @@ private fun settingsSwitchColors() = SwitchDefaults.colors(
     uncheckedTrackColor = Palette.surfaceInset,
     uncheckedBorderColor = Palette.hairline,
 )
+
+@Composable
+private fun localizedTestModeTitle(mode: TestMode): String = when (mode.domain) {
+    TestDomain.SLEEP -> stringResource(R.string.ja_ext_g09_tc_mode_sleep_title)
+    TestDomain.CONNECTION -> stringResource(R.string.ja_ext_g09_tc_mode_connection_title)
+    TestDomain.WORKOUTS -> stringResource(R.string.ja_ext_g09_tc_mode_workouts_title)
+    TestDomain.DISPLAY -> stringResource(R.string.ja_ext_g09_tc_mode_display_title)
+    TestDomain.IMPORT -> stringResource(R.string.ja_ext_g09_tc_mode_import_title)
+    TestDomain.STEPS -> stringResource(R.string.today_card_steps)
+    TestDomain.BATTERY -> stringResource(R.string.ja_ext_g09_tc_mode_battery_title)
+    TestDomain.RECOVERY -> stringResource(R.string.ja_ext_g09_tc_mode_recovery_title)
+    TestDomain.HRV -> stringResource(R.string.ja_ext_g09_tc_mode_hrv_title)
+    else -> mode.title
+}
+
+@Composable
+private fun localizedTestModeBlurb(mode: TestMode): String = when (mode.domain) {
+    TestDomain.SLEEP -> stringResource(R.string.ja_ext_g09_tc_mode_sleep_blurb)
+    TestDomain.CONNECTION -> stringResource(R.string.ja_ext_g09_tc_mode_connection_blurb)
+    TestDomain.WORKOUTS -> stringResource(R.string.ja_ext_g09_tc_mode_workouts_blurb)
+    TestDomain.DISPLAY -> stringResource(R.string.ja_ext_g09_tc_mode_display_blurb)
+    TestDomain.IMPORT -> stringResource(R.string.ja_ext_g09_tc_mode_import_blurb)
+    TestDomain.STEPS -> stringResource(R.string.ja_ext_g09_tc_mode_steps_blurb)
+    TestDomain.BATTERY -> stringResource(R.string.ja_ext_g09_tc_mode_battery_blurb)
+    TestDomain.RECOVERY -> stringResource(R.string.ja_ext_g09_tc_mode_recovery_blurb)
+    TestDomain.HRV -> stringResource(R.string.ja_ext_g09_tc_mode_hrv_blurb)
+    else -> mode.blurb
+}
+
+@Composable
+private fun localizedTestModeStatus(
+    mode: TestMode,
+    active: Boolean,
+    elapsedSeconds: Double?,
+    capturedUnits: Int?,
+): String {
+    if (!active) return stringResource(R.string.l10n_smart_alarm_screen_off_e3de5ab0)
+    return when (val cap = mode.capture) {
+        is CaptureKind.Toggle -> stringResource(R.string.ja_ext_g09_tc_status_on)
+        is CaptureKind.Guided -> {
+            val k = if (capturedUnits != null) {
+                capturedUnits.coerceIn(0, cap.defaultCount)
+            } else {
+                val elapsed = (elapsedSeconds ?: 0.0).coerceAtLeast(0.0)
+                kotlin.math.ceil(elapsed / 86_400.0).toInt().coerceIn(1, cap.defaultCount)
+            }
+            when (cap.unit) {
+                CaptureUnit.NIGHTS -> stringResource(R.string.ja_ext_g09_tc_status_capturing_nights, k, cap.defaultCount)
+                CaptureUnit.DAYS -> stringResource(R.string.ja_ext_g09_tc_status_capturing_days, k, cap.defaultCount)
+            }
+        }
+    }
+}

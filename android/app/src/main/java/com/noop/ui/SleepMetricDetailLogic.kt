@@ -1,6 +1,8 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.noop.R
 import com.noop.analytics.RestScorer
 import com.noop.analytics.SleepDebt
 import com.noop.data.DailyMetric
@@ -9,26 +11,36 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-internal enum class SleepMetricRange(val label: String, val days: Long?) {
-    WEEK("W", 7), MONTH("M", 30), THREE_MONTH("3M", 90),
-    SIX_MONTH("6M", 180), YEAR("1Y", 365), ALL("ALL", null),
+internal enum class SleepMetricRange(
+    val label: String,
+    @StringRes val labelRes: Int,
+    val days: Long?,
+) {
+    WEEK("W", R.string.ja_ext_g01_range_week, 7),
+    MONTH("M", R.string.ja_ext_g01_range_month, 30),
+    THREE_MONTH("3M", R.string.ja_ext_g01_range_three_month, 90),
+    SIX_MONTH("6M", R.string.ja_ext_g01_range_six_month, 180),
+    YEAR("1Y", R.string.ja_ext_g01_range_year, 365),
+    ALL("ALL", R.string.ja_ext_g01_range_all, null),
 }
 
 internal data class SleepMetricSpec(
     val title: String,
     val unit: String,
     val color: Color,
+    @StringRes val titleRes: Int? = null,
+    @StringRes val unitRes: Int? = null,
     val format: (Double) -> String,
 )
 
 internal fun sleepMetricSpec(key: String): SleepMetricSpec = when (key) {
-    "performance"     -> SleepMetricSpec("Rest", "%", Palette.restColor) { "${it.roundToInt()}" }
-    "efficiency"      -> SleepMetricSpec("Sleep Efficiency", "%", Palette.statusPositive) { "${it.roundToInt()}" }
-    "consistency"     -> SleepMetricSpec("Consistency", "%", Palette.metricCyan) { "${it.roundToInt()}" }
-    "hours_vs_needed" -> SleepMetricSpec("Hours vs Needed", "%", Palette.restColor) { "${it.roundToInt()}" }
-    "restorative"     -> SleepMetricSpec("Restorative", "%", Palette.sleepREM) { "${it.roundToInt()}" }
-    "respiratory"     -> SleepMetricSpec("Respiratory Rate", "rpm", Palette.metricPurple) { String.format(Locale.US, "%.1f", it) }
-    "sleep_debt"      -> SleepMetricSpec("Sleep Debt", "min", Palette.metricRose) { "${it.roundToInt()}" }   // #691: minutes, not decimal hours
+    "performance"     -> SleepMetricSpec("Rest", "%", Palette.restColor, titleRes = R.string.trends_rest) { "${it.roundToInt()}" }
+    "efficiency"      -> SleepMetricSpec("Sleep Efficiency", "%", Palette.statusPositive, titleRes = R.string.l10n_trends_explore_screen_sleep_efficiency_b4b5c293) { "${it.roundToInt()}" }
+    "consistency"     -> SleepMetricSpec("Consistency", "%", Palette.metricCyan, titleRes = R.string.l10n_sleep_screen_consistency_0ea7b95e) { "${it.roundToInt()}" }
+    "hours_vs_needed" -> SleepMetricSpec("Hours vs Needed", "%", Palette.restColor, titleRes = R.string.l10n_sleep_screen_hours_vs_needed_500a0aca) { "${it.roundToInt()}" }
+    "restorative"     -> SleepMetricSpec("Restorative", "%", Palette.sleepREM, titleRes = R.string.ja_ext_g01_sleep_restorative) { "${it.roundToInt()}" }
+    "respiratory"     -> SleepMetricSpec("Respiratory Rate", "rpm", Palette.metricPurple, titleRes = R.string.l10n_health_screen_respiratory_rate_3fbb532f, unitRes = R.string.today_unit_rpm) { String.format(Locale.US, "%.1f", it) }
+    "sleep_debt"      -> SleepMetricSpec("Sleep Debt", "min", Palette.metricRose, titleRes = R.string.l10n_sleep_screen_sleep_debt_3aec7d9c, unitRes = R.string.ja_ext_g01_unit_min) { "${it.roundToInt()}" }   // #691: minutes, not decimal hours
     else              -> SleepMetricSpec(key, "", Palette.accent) { "${it.roundToInt()}" }
 }
 

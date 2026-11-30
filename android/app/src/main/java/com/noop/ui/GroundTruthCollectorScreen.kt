@@ -179,7 +179,7 @@ fun GroundTruthCollectorScreen(vm: AppViewModel) {
                             } catch (failure: Throwable) {
                                 if (failure is kotlinx.coroutines.CancellationException) throw failure
                                 Toast.makeText(context, context.getString(R.string.ground_truth_export_failed,
-                                    "${failure.javaClass.simpleName}: ${failure.message ?: "unknown error"}"), Toast.LENGTH_LONG).show()
+                                    "${failure.javaClass.simpleName}: ${failure.message ?: context.getString(R.string.ja_ext_g09_unknown_error)}"), Toast.LENGTH_LONG).show()
                             } finally {
                                 exportingSessionId = null
                             }
@@ -272,12 +272,12 @@ fun GroundTruthCollectorScreen(vm: AppViewModel) {
                         style = NoopType.headline,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NoopButton("−10 s", kind = NoopButtonKind.Secondary, modifier = Modifier.weight(1f),
+                        NoopButton(stringResource(R.string.ja_ext_g09_ground_truth_minus_10s), kind = NoopButtonKind.Secondary, modifier = Modifier.weight(1f),
                             onClick = { markerEditor = editor.copy(atMs = editor.atMs - 10_000) })
                         NoopButton(stringResource(R.string.ground_truth_marker_now_button),
                             kind = NoopButtonKind.Secondary, modifier = Modifier.weight(1f),
                             onClick = { markerEditor = editor.copy(atMs = markerNowMs) })
-                        NoopButton("+10 s", kind = NoopButtonKind.Secondary, modifier = Modifier.weight(1f),
+                        NoopButton(stringResource(R.string.ja_ext_g09_ground_truth_plus_10s), kind = NoopButtonKind.Secondary, modifier = Modifier.weight(1f),
                             onClick = { markerEditor = editor.copy(atMs = editor.atMs + 10_000) })
                     }
                     listOf(
@@ -442,12 +442,13 @@ private fun pickDateTime(
 private fun diagnosticTime(epochMs: Long): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(epochMs))
 
+@Composable
 private fun diagnosticAge(epochMs: Long): String {
     val seconds = ((System.currentTimeMillis() - epochMs).coerceAtLeast(0L) / 1_000L)
     return when {
-        seconds < 60 -> "${seconds}s"
-        seconds < 3_600 -> "${seconds / 60}m ${seconds % 60}s"
-        else -> "${seconds / 3_600}h ${(seconds % 3_600) / 60}m"
+        seconds < 60 -> stringResource(R.string.ja_ext_g09_age_s, seconds)
+        seconds < 3_600 -> stringResource(R.string.ja_ext_g09_age_ms, seconds / 60, seconds % 60)
+        else -> stringResource(R.string.ja_ext_g09_age_hm, seconds / 3_600, (seconds % 3_600) / 60)
     }
 }
 

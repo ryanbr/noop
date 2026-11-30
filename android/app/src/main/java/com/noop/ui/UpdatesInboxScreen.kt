@@ -103,7 +103,7 @@ fun UpdatesInboxScreen(
     ) {
         // Header — "INBOX" overline + "Updates" title + a live subtitle.
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Overline("Inbox", color = Palette.textTertiary)
+            Overline(stringResource(R.string.ja_ext_g01_inbox_overline), color = Palette.textTertiary)
             Text(uiString(R.string.l10n_updates_inbox_screen_updates_c76d1807), style = NoopType.title1, color = Palette.textPrimary)
             Text(subtitle(store), style = NoopType.caption, color = Palette.textSecondary)
         }
@@ -178,10 +178,15 @@ fun UpdatesInboxScreen(
     }
 }
 
+@Composable
 private fun subtitle(store: UpdateStore): String {
-    if (store.items.isEmpty()) return "What's new in the app and your data"
+    if (store.items.isEmpty()) return stringResource(R.string.ja_ext_g01_inbox_subtitle_empty)
     val n = store.unreadCount
-    return if (n == 0) "All caught up" else "$n unread"
+    return if (n == 0) {
+        stringResource(R.string.ja_ext_g01_inbox_all_caught_up)
+    } else {
+        stringResource(R.string.ja_ext_g01_inbox_unread_count, n)
+    }
 }
 
 @Composable
@@ -297,6 +302,11 @@ private fun UpdateRow(
     onRestore: () -> Unit,
 ) {
     val tint = kindTint(item.kind)
+    val rowDesc = if (item.read) {
+        stringResource(R.string.ja_ext_g01_inbox_row_read_a11y, item.title, item.message)
+    } else {
+        stringResource(R.string.ja_ext_g01_inbox_row_unread_a11y, item.title, item.message)
+    }
     NoopCard(
         // Unread rows carry the kind's colour wash; read rows sit on the plain navy fill.
         tint = if (item.read) null else tint,
@@ -308,11 +318,7 @@ private fun UpdateRow(
                 onClick = onTap,
             )
             .semantics {
-                contentDescription = if (item.read) {
-                    "${item.title}. ${item.message}"
-                } else {
-                    "Unread. ${item.title}. ${item.message}"
-                }
+                contentDescription = rowDesc
             },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

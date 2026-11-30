@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,13 +57,48 @@ private const val APPLE_DEVICE = "apple-health"
 
 // MARK: - Range control (W / M / 3M / 6M / 1Y / ALL) — the ONE pill control.
 
-private enum class AppleRange(val days: Int?, val label: String, val caption: String, val windowName: String) {
-    Week(7, "W", "7 DAYS", "week"),
-    Month(30, "M", "30 DAYS", "month"),
-    Quarter(90, "3M", "90 DAYS", "3 months"),
-    Half(180, "6M", "180 DAYS", "6 months"),
-    Year(365, "1Y", "365 DAYS", "year"),
-    All(null, "ALL", "ALL TIME", "all history");
+private enum class AppleRange(
+    val days: Int?,
+    @StringRes val labelRes: Int,
+    @StringRes val captionRes: Int,
+    @StringRes val windowNameRes: Int,
+) {
+    Week(
+        7,
+        R.string.ja_ext_g02_apple_range_w_label,
+        R.string.ja_ext_g02_apple_range_7d_caption,
+        R.string.ja_ext_g02_apple_window_week,
+    ),
+    Month(
+        30,
+        R.string.ja_ext_g02_apple_range_m_label,
+        R.string.ja_ext_g02_apple_range_30d_caption,
+        R.string.ja_ext_g02_apple_window_month,
+    ),
+    Quarter(
+        90,
+        R.string.ja_ext_g02_apple_range_3m_label,
+        R.string.ja_ext_g02_apple_range_90d_caption,
+        R.string.ja_ext_g02_apple_window_3m,
+    ),
+    Half(
+        180,
+        R.string.ja_ext_g02_apple_range_6m_label,
+        R.string.ja_ext_g02_apple_range_180d_caption,
+        R.string.ja_ext_g02_apple_window_6m,
+    ),
+    Year(
+        365,
+        R.string.ja_ext_g02_apple_range_1y_label,
+        R.string.ja_ext_g02_apple_range_365d_caption,
+        R.string.ja_ext_g02_apple_window_year,
+    ),
+    All(
+        null,
+        R.string.ja_ext_g02_apple_range_all_label,
+        R.string.ja_ext_g02_apple_range_all_caption,
+        R.string.explore_all_history,
+    );
 
     /** This range plus every larger range, ascending — the auto-widen search order. */
     val widening: List<AppleRange>
@@ -183,20 +219,24 @@ fun AppleHealthScreen(vm: AppViewModel) {
 // MARK: - Header span + range control
 
 /** Header subtitle reflects the windowed (visible) per-day span of the steps series. */
+@Composable
 private fun spanSubtitle(loaded: Boolean, data: AppleData, range: AppleRange): String {
     if (!loaded) {
-        return "Steps, heart, sleep, body composition and VO₂ max - synced from the desktop app."
+        return stringResource(R.string.ja_ext_g02_apple_subtitle_default)
     }
     // Use steps as the canonical per-day series for the span readout.
     val rows = resolve(data.raw("steps"), range).rows
     if (rows.isEmpty()) {
-        return "Steps, heart, sleep, body composition and VO₂ max - synced from the desktop app."
+        return stringResource(R.string.ja_ext_g02_apple_subtitle_default)
     }
     val lo = rows.first().day
     val hi = rows.last().day
     val span = if (lo == hi) lo else "$lo → $hi"
-    val unit = if (rows.size == 1) "day" else "days"
-    return "${rows.size} $unit · $span"
+    return stringResource(
+        if (rows.size == 1) R.string.ja_ext_g02_apple_span_day_one else R.string.ja_ext_g02_apple_span_day_other,
+        rows.size,
+        span,
+    )
 }
 
 @Composable
@@ -206,20 +246,24 @@ private fun RangeControl(data: AppleData, range: AppleRange, onSelect: (AppleRan
     val stepsRows = resolve(data.raw("steps"), range).rows
     val anyWidened = data.series.any { (_, s) -> s.isNotEmpty() && resolve(s, range).fellBack }
     val n = stepsRows.size
-    val unit = if (n == 1) "day" else "days"
-    val base = "$n $unit · ${range.windowName}"
-    val caption = if (anyWidened) "$base · some sparse series widened" else base
+    val windowName = stringResource(range.windowNameRes)
+    val caption = when {
+        anyWidened && n == 1 -> stringResource(R.string.ja_ext_g02_apple_range_caption_widened_one, n, windowName)
+        anyWidened -> stringResource(R.string.ja_ext_g02_apple_range_caption_widened_other, n, windowName)
+        n == 1 -> stringResource(R.string.ja_ext_g02_apple_span_day_one, n, windowName)
+        else -> stringResource(R.string.ja_ext_g02_apple_span_day_other, n, windowName)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SegmentedPillControl(
                 items = AppleRange.entries.toList(),
                 selection = range,
-                label = { it.label },
+                label = { uiString(it.labelRes) },
                 onSelect = onSelect,
             )
             Spacer(Modifier.weight(1f))
-            Overline(range.caption, color = Palette.textTertiary)
+            Overline(stringResource(range.captionRes), color = Palette.textTertiary)
         }
         Text(
             caption,
@@ -249,8 +293,7 @@ private fun LoadingCard() {
 private fun EmptyState() {
     DataPendingNote(
         title = uiString(R.string.l10n_apple_health_screen_nothing_imported_yet_f457cdbe),
-        body = "Nothing imported yet. On an iPhone: Health app, tap your photo, Export " +
-            "All Health Data, then import the .zip here in Data Sources.",
+        body = stringResource(R.string.ja_ext_g02_apple_empty_body),
     )
 }
 
@@ -266,31 +309,31 @@ private fun TileGrid(data: AppleData, range: AppleRange) {
     // Two columns of equal-width fixed-height tiles, mirroring the macOS adaptive grid.
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "steps", "Steps", Palette.metricCyan) { intString(it) }
-            MetricTile(Modifier.weight(1f), data, range, "resting_hr", "Resting HR", Palette.metricRose, "bpm") {
+            MetricTile(Modifier.weight(1f), data, range, "steps", stringResource(R.string.today_card_steps), Palette.metricCyan) { intString(it) }
+            MetricTile(Modifier.weight(1f), data, range, "resting_hr", stringResource(R.string.today_card_resting_hr), Palette.metricRose, "bpm") {
                 "${it.roundToInt()}"
             }
         }
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "hrv", "HRV", Palette.metricPurple, "ms") { "${it.roundToInt()}" }
-            MetricTile(Modifier.weight(1f), data, range, "vo2max", "VO₂ Max", Palette.accent, "ml/kg") {
+            MetricTile(Modifier.weight(1f), data, range, "hrv", stringResource(R.string.today_card_hrv), Palette.metricPurple, "ms") { "${it.roundToInt()}" }
+            MetricTile(Modifier.weight(1f), data, range, "vo2max", stringResource(R.string.today_card_vo2max), Palette.accent, "ml/kg") {
                 String.format(Locale.US, "%.1f", it)
             }
         }
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "weight", "Weight", Palette.accent) {
+            MetricTile(Modifier.weight(1f), data, range, "weight", stringResource(R.string.today_metric_weight), Palette.accent) {
                 UnitFormatter.massFromKilograms(it, unitSystem)
             }
-            MetricTile(Modifier.weight(1f), data, range, "body_fat", "Body Fat", Palette.metricAmber, "%") {
+            MetricTile(Modifier.weight(1f), data, range, "body_fat", stringResource(R.string.ja_ext_g02_apple_metric_body_fat), Palette.metricAmber, "%") {
                 String.format(Locale.US, "%.1f", it)
             }
         }
         TileRow {
-            MetricTile(Modifier.weight(1f), data, range, "lean_mass", "Lean Mass", Palette.accent) {
+            MetricTile(Modifier.weight(1f), data, range, "lean_mass", stringResource(R.string.ja_ext_g02_apple_metric_lean_mass), Palette.accent) {
                 UnitFormatter.massFromKilograms(it, unitSystem)
             }
             MetricTile(
-                Modifier.weight(1f), data, range, "asleep_min", "Asleep avg", Palette.metricPurple,
+                Modifier.weight(1f), data, range, "asleep_min", stringResource(R.string.ja_ext_g02_apple_metric_asleep_avg), Palette.metricPurple,
                 aggregate = Aggregate.Mean,
             ) { durationString(it) }
         }
@@ -333,12 +376,12 @@ private fun MetricTile(
         aggregate == Aggregate.Latest -> {
             val v = values.last()
             value = withUnit(fmt(v), unit)
-            caption = rows.lastOrNull()?.let { "as of ${it.day}" }
+            caption = rows.lastOrNull()?.let { stringResource(R.string.ja_ext_g02_apple_tile_as_of, it.day) }
         }
         else -> {
             val m = values.average()
             value = withUnit(fmt(m), unit)
-            caption = "avg · ${values.size}d"
+            caption = stringResource(R.string.ja_ext_g02_apple_tile_avg_days, values.size)
         }
     }
 
@@ -355,17 +398,21 @@ private fun MetricTile(
 
 @Composable
 private fun HeartSection(data: AppleData, range: AppleRange) {
-    ChartSection("Heart & Vitals", "Cardiac", range) {
-        MetricChartCard(data, range, "resting_hr", "Resting heart rate", Palette.metricRose) {
+    ChartSection(
+        stringResource(R.string.ja_ext_g02_apple_section_heart),
+        stringResource(R.string.ja_ext_g02_apple_overline_cardiac),
+        range,
+    ) {
+        MetricChartCard(data, range, "resting_hr", stringResource(R.string.trends_resting_hr_full), Palette.metricRose) {
             "${it.roundToInt()} bpm"
         }
-        MetricChartCard(data, range, "hrv", "Heart rate variability", Palette.metricPurple) {
+        MetricChartCard(data, range, "hrv", stringResource(R.string.trends_hrv_full), Palette.metricPurple) {
             "${it.roundToInt()} ms"
         }
-        MetricChartCard(data, range, "spo2", "Blood oxygen", Palette.metricCyan) {
+        MetricChartCard(data, range, "spo2", stringResource(R.string.today_metric_blood_oxygen), Palette.metricCyan) {
             String.format(Locale.US, "%.1f%%", it)
         }
-        MetricChartCard(data, range, "resp_rate", "Respiratory rate", Palette.accent) {
+        MetricChartCard(data, range, "resp_rate", stringResource(R.string.today_driver_respiratory), Palette.accent) {
             String.format(Locale.US, "%.1f rpm", it)
         }
     }
@@ -373,9 +420,13 @@ private fun HeartSection(data: AppleData, range: AppleRange) {
 
 @Composable
 private fun ActivitySection(data: AppleData, range: AppleRange) {
-    ChartSection("Activity & Energy", "Movement", range) {
-        MetricChartCard(data, range, "steps", "Steps", Palette.metricCyan) { intString(it) }
-        MetricChartCard(data, range, "active_kcal", "Active energy", Palette.metricAmber) {
+    ChartSection(
+        stringResource(R.string.ja_ext_g02_apple_section_activity),
+        stringResource(R.string.ja_ext_g02_apple_overline_movement),
+        range,
+    ) {
+        MetricChartCard(data, range, "steps", stringResource(R.string.today_card_steps), Palette.metricCyan) { intString(it) }
+        MetricChartCard(data, range, "active_kcal", stringResource(R.string.today_card_calories_subtitle), Palette.metricAmber) {
             "${intString(it)} kcal"
         }
     }
@@ -385,14 +436,18 @@ private fun ActivitySection(data: AppleData, range: AppleRange) {
 private fun BodySection(data: AppleData, range: AppleRange) {
     // Weight + lean mass (stored kg) re-label to lb under the imperial preference.
     val unitSystem = UnitPrefs.system(LocalContext.current)
-    ChartSection("Body Composition", "Slow threads", range) {
-        MetricChartCard(data, range, "weight", "Weight", Palette.accent) {
+    ChartSection(
+        stringResource(R.string.ja_ext_g02_apple_section_body),
+        stringResource(R.string.ja_ext_g02_apple_overline_slow_threads),
+        range,
+    ) {
+        MetricChartCard(data, range, "weight", stringResource(R.string.today_metric_weight), Palette.accent) {
             UnitFormatter.massFromKilograms(it, unitSystem)
         }
-        MetricChartCard(data, range, "body_fat", "Body fat", Palette.metricAmber) {
+        MetricChartCard(data, range, "body_fat", stringResource(R.string.ja_ext_g02_apple_card_body_fat), Palette.metricAmber) {
             String.format(Locale.US, "%.1f%%", it)
         }
-        MetricChartCard(data, range, "lean_mass", "Lean body mass", Palette.accent) {
+        MetricChartCard(data, range, "lean_mass", stringResource(R.string.ja_ext_g02_apple_card_lean_body_mass), Palette.accent) {
             UnitFormatter.massFromKilograms(it, unitSystem)
         }
         MetricChartCard(data, range, "bmi", "BMI", Palette.metricPurple) {
@@ -403,8 +458,12 @@ private fun BodySection(data: AppleData, range: AppleRange) {
 
 @Composable
 private fun SleepSection(data: AppleData, range: AppleRange) {
-    ChartSection("Sleep", "Rest", range) {
-        MetricChartCard(data, range, "asleep_min", "Asleep", Palette.metricPurple) { durationString(it) }
+    ChartSection(
+        stringResource(R.string.nav_sleep),
+        stringResource(R.string.today_readiness_rest),
+        range,
+    ) {
+        MetricChartCard(data, range, "asleep_min", stringResource(R.string.ja_ext_g02_apple_card_asleep), Palette.metricPurple) { durationString(it) }
     }
 }
 
@@ -416,7 +475,7 @@ private fun ChartSection(
     content: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(title, overline = overline, trailing = range.caption)
+        SectionHeader(title, overline = overline, trailing = stringResource(range.captionRes))
         content()
     }
 }
@@ -443,10 +502,27 @@ private fun MetricChartCard(
     val mean = if (n > 0) values.average() else null
     val trailing = mean?.let { fmt(it) } ?: "—"
 
-    val subtitle = run {
-        val unit = if (n == 1) "reading" else "readings"
-        if (resolved.fellBack) "$n $unit · sparse - widened to ${resolved.effective.windowName}"
-        else "$n $unit · ${range.windowName}"
+    val subtitle = when {
+        resolved.fellBack && n == 1 -> stringResource(
+            R.string.ja_ext_g02_apple_readings_widened_one,
+            n,
+            stringResource(resolved.effective.windowNameRes),
+        )
+        resolved.fellBack -> stringResource(
+            R.string.ja_ext_g02_apple_readings_widened_other,
+            n,
+            stringResource(resolved.effective.windowNameRes),
+        )
+        n == 1 -> stringResource(
+            R.string.ja_ext_g02_apple_readings_one,
+            n,
+            stringResource(range.windowNameRes),
+        )
+        else -> stringResource(
+            R.string.ja_ext_g02_apple_readings_other,
+            n,
+            stringResource(range.windowNameRes),
+        )
     }
 
     NoopCard(tint = accent) {
@@ -474,16 +550,20 @@ private fun MetricChartCard(
                 else -> EmptyChart()
             }
 
+            val avgLabel = stringResource(R.string.trends_avg)
+            val minLabel = stringResource(R.string.trends_min)
+            val maxLabel = stringResource(R.string.trends_max)
+            val pointsLabel = stringResource(R.string.explore_chart_points)
             ChartFooterRow(
                 items = if (n > 0) {
                     listOf(
-                        "Avg" to fmt(values.average()),
-                        "Min" to fmt(values.min()),
-                        "Max" to fmt(values.max()),
-                        "Points" to "$n",
+                        avgLabel to fmt(values.average()),
+                        minLabel to fmt(values.min()),
+                        maxLabel to fmt(values.max()),
+                        pointsLabel to "$n",
                     )
                 } else {
-                    listOf("Avg" to "—", "Min" to "—", "Max" to "—", "Points" to "0")
+                    listOf(avgLabel to "—", minLabel to "—", maxLabel to "—", pointsLabel to "0")
                 },
             )
         }
@@ -498,7 +578,7 @@ private fun SinglePoint(value: Double, accent: Color, fmt: (Double) -> String) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Overline("Latest reading")
+            Overline(stringResource(R.string.ja_ext_g02_apple_latest_reading))
             Text(fmt(value), style = NoopType.number(34f), color = accent)
         }
     }

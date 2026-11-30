@@ -67,6 +67,7 @@ object IllnessAlertNotifier {
         if (wasRaised == null || wasRaised != (alert != null))
             NoopPrefs.setIllnessWasRaised(context, alert != null)
         if (!notify) return
+        val alertText = alert ?: return
         // Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash a collector.
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
@@ -79,10 +80,10 @@ object IllnessAlertNotifier {
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_heart)
                 .setContentTitle(context.getString(R.string.illness_alert_title))
-                .setContentText(alert)
+                .setContentText(alertText)
                 .setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText("$alert\nOn-device estimate (approximate), not a diagnosis."),
+                        .bigText(context.getString(R.string.ja_ext_g09_illness_alert_big_text, alertText)),
                 )
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
@@ -101,10 +102,11 @@ object IllnessAlertNotifier {
             if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
             mgr.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Illness early-warning",
+                    CHANNEL_ID,
+                    context.getString(R.string.l10n_automations_screen_illness_early_warning_453ab477),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "A heads-up when resting HR, HRV, skin temp or respiration drift together vs your baseline."
+                    description = context.getString(R.string.ja_ext_g09_illness_channel_desc)
                 },
             )
         }

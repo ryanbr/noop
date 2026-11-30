@@ -1,23 +1,15 @@
-# Built application files / Gradle
-*.apk
+# Android build output
 *.aar
 *.ap_
-*.aab
 .gradle/
-build/
+.kotlin/
+.cxx/
+/app/release/
 captures/
 
-# Local config — points at your machine's Android SDK; never commit.
+# Local Android SDK and release signing configuration
 local.properties
+keystore.properties
 
-# Android Studio / IntelliJ
-*.iml
-.idea/
-.DS_Store
-
-# Keystores / signing
-*.jks
-*.keystore
-
-# NDK
-.cxx/
+# Fork CI uses this public debug key for staging builds.
+!/fork-debug.keystore

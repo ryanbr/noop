@@ -1,6 +1,8 @@
 package com.noop.ui
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.noop.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,13 +30,13 @@ sealed class JournalKind {
  * change). Mirrors macOS `JournalGroup` value-for-value. The enum name is the stable persisted key;
  * [title] is the display label.
  */
-enum class JournalGroup(val title: String) {
-    Supplements("Supplements"),
-    Nutrition("Nutrition"),
-    Lifestyle("Lifestyle"),
-    Health("Health"),
-    Behaviour("Behaviour"),
-    Other("Other");
+enum class JournalGroup(val title: String, @StringRes val titleRes: Int) {
+    Supplements("Supplements", R.string.ja_ext_g08_journal_group_supplements),
+    Nutrition("Nutrition", R.string.explore_category_nutrition),
+    Lifestyle("Lifestyle", R.string.ja_ext_g08_journal_group_lifestyle),
+    Health("Health", R.string.ja_ext_g08_journal_group_health),
+    Behaviour("Behaviour", R.string.ja_ext_g08_journal_group_behaviour),
+    Other("Other", R.string.onboarding_other);
 
     companion object {
         /** Fixed display order (matches macOS). Empty groups hide outside edit mode. */
@@ -84,6 +86,27 @@ val STARTER_JOURNAL_GROUPS: Map<String, JournalGroup> = mapOf(
     "Did you feel sick or ill?" to JournalGroup.Health,
     "Did you feel stressed?" to JournalGroup.Behaviour,
 )
+
+/**
+ * Display-only string resource for built-in starter journal questions (and the fixed "Coach advice"
+ * entry). The canonical DB/engine key is NEVER localized or altered; this mapper only translates
+ * what the UI renders when the user has not set a custom [JournalCatalogItem.displayName].
+ */
+@StringRes
+fun starterJournalQuestionRes(canonical: String): Int? = when (normJournalKey(canonical)) {
+    "did you drink any alcohol?" -> R.string.ja_ext_g08_journal_q_alcohol
+    "did you have caffeine late in the day?" -> R.string.ja_ext_g08_journal_q_late_caffeine
+    "did you view a screen in bed?" -> R.string.ja_ext_g08_journal_q_screen_in_bed
+    "did you eat close to bedtime?" -> R.string.ja_ext_g08_journal_q_eat_close_to_bed
+    "did you feel stressed?" -> R.string.ja_ext_g08_journal_q_stressed
+    "did you use a sauna?" -> R.string.ja_ext_g08_journal_q_sauna
+    "did you share your bed?" -> R.string.ja_ext_g08_journal_q_share_bed
+    "did you feel sick or ill?" -> R.string.ja_ext_g08_journal_q_sick
+    "did you take magnesium?" -> R.string.ja_ext_g08_journal_q_magnesium
+    "did you read before bed?" -> R.string.ja_ext_g08_journal_q_read_before_bed
+    "coach advice" -> R.string.ja_ext_g08_journal_q_coach_advice
+    else -> null
+}
 
 // MARK: - Pure catalog logic (JVM-testable; mirrors macOS)
 

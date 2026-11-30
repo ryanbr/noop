@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import com.noop.R
 import com.noop.analytics.Baselines
@@ -79,6 +80,19 @@ internal data class Vital(
             if (banding.band == VitalBands.Band.IN_RANGE) "In your range" else "Off your baseline"
         else ->
             if (banding.band == VitalBands.Band.IN_RANGE) "In typical range" else "Outside typical range"
+    }
+
+    @StringRes
+    internal val baseCaptionRes: Int? = when {
+        isEstimate && banding.band != VitalBands.Band.NO_DATA -> R.string.ja_ext_g04_vital_estimate_unverified
+        key == "spo2raw" && banding.band != VitalBands.Band.NO_DATA -> R.string.ja_ext_g04_vital_uncalibrated
+        banding.band == VitalBands.Band.NO_DATA -> null
+        banding.basis == VitalBands.Basis.PERSONAL ->
+            if (banding.band == VitalBands.Band.IN_RANGE) R.string.ja_ext_g04_vital_in_your_range
+            else R.string.ja_ext_g04_vital_off_your_baseline
+        else ->
+            if (banding.band == VitalBands.Band.IN_RANGE) R.string.ja_ext_g04_vital_in_typical_range
+            else R.string.ja_ext_g04_vital_outside_typical_range
     }
 
     /** #1118: the base caption plus any "unverified" caveat (an over-counted HRV night), so the caveat
@@ -277,7 +291,7 @@ internal fun vitalsFor(
     fun rangeCaption(allValues: List<Double>, unit: String, format: (Double) -> String): String? {
         val min = allValues.minOrNull() ?: return null
         val max = allValues.maxOrNull() ?: return null
-        return "within ${format(min)} -- ${format(max)} $unit"
+        return uiString(R.string.ja_ext_g04_vital_within_range, format(min), format(max), unit)
     }
     // Trailing values (oldest → newest) feeding each tile's sparkline trail. Built from the same
     // history already gathered for banding, including the displayed day's value. Presentation-only.
@@ -347,7 +361,7 @@ internal fun vitalsFor(
     return listOf(
         Vital(
             key = "resp", label = uiString(R.string.l10n_health_screen_resp_rate_1c48dbd8), unit = "rpm",
-            missingCaption = "No respiratory-rate value",
+            missingCaption = uiString(R.string.ja_ext_g04_vital_missing_resp),
             value = d?.respRateBpm, format = { String.format("%.1f", it) },
             deltaText = deltaText(d?.respRateBpm, previous { it.respRateBpm }),
             readingDay = todayKey,
@@ -395,7 +409,7 @@ internal fun vitalsFor(
             // full u16 span just keeps the tile cyan (never "off range"); `stateCaption` labels it
             // uncalibrated, so we never assert an in/out-of-range clinical judgment on raw sensor data.
             key = "spo2raw", label = uiString(R.string.l10n_health_screen_raw_spo_ccfe80c1), unit = "ADC",
-            missingCaption = "No raw SpO₂ decode for the night",
+            missingCaption = uiString(R.string.ja_ext_g04_vital_missing_spo2raw),
             value = d?.let(spo2RawMean), format = { String.format("%.0f", it) },
             deltaText = deltaText(d?.let(spo2RawMean), previous(spo2RawMean), decimals = 0),
             readingDay = todayKey,
@@ -407,7 +421,7 @@ internal fun vitalsFor(
         ),
         Vital(
             key = "rhr", label = uiString(R.string.l10n_health_screen_resting_hr_26677094), unit = "bpm",
-            missingCaption = "No resting HR value",
+            missingCaption = uiString(R.string.ja_ext_g04_vital_missing_rhr),
             value = d?.restingHr?.toDouble(), format = { it.roundToInt().toString() },
             deltaText = deltaText(d?.restingHr?.toDouble(), previous { it.restingHr?.toDouble() }, decimals = 0),
             readingDay = todayKey,
@@ -421,13 +435,13 @@ internal fun vitalsFor(
             sparkline = trail(d?.restingHr?.toDouble()) { it.restingHr?.toDouble() },
         ),
         Vital(
-            key = "hrv", label = "HRV", unit = "ms",
+            key = "hrv", label = uiString(R.string.today_card_hrv), unit = "ms",
             // #2335: say WHY the tile is blank when NOOP knows. The #1118 caveat below cannot answer
             // this: it decorates a value that IS shown, and the over-count verdict is the very thing
             // that blanks the value, so on the reported night there is no row for it to attach to.
             missingCaption = if (hrvBlankedByOverCount(hrvOverCountByDay))
                 uiString(R.string.l10n_health_screen_over_reports_r_r_so_no_9d050d53)
-            else "No HRV value",
+            else uiString(R.string.ja_ext_g04_vital_missing_hrv),
             value = d?.avgHrv, format = { it.roundToInt().toString() },
             deltaText = deltaText(d?.avgHrv, previous { it.avgHrv }, decimals = 0),
             readingDay = todayKey,
@@ -440,7 +454,9 @@ internal fun vitalsFor(
             // artifact inflates R-R and contaminates RMSSD, so NOOP's HRV won't match WHOOP until the
             // de-dup fix lands. The flag is written only for NOOP's own measured capture, so an imported
             // night never sets it. Gated on the flag alone (no source check) — twin of the Swift caveat.
-            caveat = if ((d?.day?.let { hrvOverCountByDay[it] } ?: 0.0) >= 0.5) "unverified · over-reports R-R" else null,
+            caveat = if ((d?.day?.let { hrvOverCountByDay[it] } ?: 0.0) >= 0.5)
+                uiString(R.string.ja_ext_g04_vital_hrv_overcount_caveat)
+            else null,
         ),
         Vital(
             key = "skin", label = skinTitle, unit = skinUnitLabel,
@@ -529,6 +545,20 @@ private fun latestVital(
         }
         ?.copy(asOfLabel = asOfLabel(row.day))
         ?: emptyByKey.getValue(key)
+}
+
+@StringRes
+internal fun selectedDayLabelRes(offset: Int): Int = when (offset) {
+    0 -> R.string.nav_today
+    1 -> R.string.today_day_yesterday
+    else -> R.string.ja_ext_g04_two_days_ago
+}
+
+@StringRes
+internal fun missingVitalsTitleRes(offset: Int): Int = when (offset) {
+    0 -> R.string.ja_ext_g04_missing_vitals_today
+    1 -> R.string.ja_ext_g04_missing_vitals_yesterday
+    else -> R.string.ja_ext_g04_missing_vitals_two_days_ago
 }
 
 internal fun selectedDayLabel(offset: Int): String = when (offset) {

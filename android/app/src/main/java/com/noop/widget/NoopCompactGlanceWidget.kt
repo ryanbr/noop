@@ -155,15 +155,16 @@ private fun CompactWidgetContent(snap: WidgetSnapshot, dark: Boolean) {
             )
         }
         Spacer(modifier = GlanceModifier.height(1.dp))
+        val context = androidx.glance.LocalContext.current
         Text(
             text = when {
-                snap.connected -> "Connected"
+                snap.connected -> context.getString(R.string.recording_chip_title_connected)
                 snap.updatedAtMs > 0L ->
                     java.text.SimpleDateFormat(   // #1821: the reader's chosen clock
-                        ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(androidx.glance.LocalContext.current)),
+                        ClockFormat.hourMinutePattern(ClockPrefs.uses24Hour(context)),
                         java.util.Locale.getDefault(),
                     ).format(Date(snap.updatedAtMs))
-                else -> "Open NOOP to connect"
+                else -> context.getString(R.string.ja_ext_g09_widget_open_to_connect)
             },
             style = TextStyle(color = textSecondary, fontSize = 11.sp),
         )

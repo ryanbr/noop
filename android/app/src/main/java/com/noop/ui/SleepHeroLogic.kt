@@ -1,5 +1,9 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.noop.R
 import com.noop.analytics.RestScorer
 import com.noop.data.DailyMetric
 import com.noop.data.SleepSession
@@ -10,6 +14,15 @@ internal fun sleepScoreWord(score: Double): String = when {
     score < 70.0 -> "Fair"
     score < 85.0 -> "Good"
     else -> "Optimal"
+}
+
+/** Resource-backed twin of [sleepScoreWord] for Compose surfaces. */
+@StringRes
+internal fun sleepScoreWordRes(score: Double): Int = when {
+    score < 50.0 -> R.string.ja_ext_g01_sleep_score_poor
+    score < 70.0 -> R.string.ja_ext_g01_sleep_score_fair
+    score < 85.0 -> R.string.ja_ext_g01_sleep_score_good
+    else -> R.string.ja_ext_g01_sleep_score_optimal
 }
 
 /**
@@ -52,6 +65,14 @@ internal fun nightRelativeLabel(offset: Int): String = when (offset) {
     0 -> "Last night"
     1 -> "1 night ago"
     else -> "$offset nights ago"
+}
+
+/** Localized twin of [nightRelativeLabel] for Compose surfaces. */
+@Composable
+internal fun localizedNightRelativeLabel(offset: Int): String = when (offset) {
+    0 -> stringResource(R.string.today_card_sleep_subtitle)
+    1 -> stringResource(R.string.ja_ext_g01_one_night_ago)
+    else -> stringResource(R.string.ja_ext_g01_n_nights_ago, offset)
 }
 
 /**
@@ -125,4 +146,14 @@ internal fun restHeroSource(
     wakeDay != null && imported.performance[wakeDay] != null -> "Whoop"
     activeIsOura -> "Oura"
     else -> "On-device"
+}
+
+/** Resource-backed twin of [restHeroSource] for Compose surfaces. */
+@StringRes
+internal fun restHeroSourceRes(
+    imported: ImportedSleepSeries, wakeDay: String?, activeIsOura: Boolean = false,
+): Int = when {
+    wakeDay != null && imported.performance[wakeDay] != null -> R.string.today_source_whoop
+    activeIsOura -> R.string.today_source_oura
+    else -> R.string.today_source_on_device
 }

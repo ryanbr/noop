@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,9 @@ import com.noop.analytics.CircadianEngine
 import com.noop.analytics.CyclePhaseEngine
 import com.noop.analytics.IllnessDistance
 import com.noop.analytics.IllnessSignalEngine
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -73,7 +77,7 @@ import kotlin.math.roundToInt
 // MARK: - Shared chrome
 
 @Composable
-private fun PrivacyNote(text: String = uiString(com.noop.R.string.cycle_tracker_privacy)) {
+private fun PrivacyNote(text: String = stringResource(R.string.cycle_tracker_privacy)) {
     Row(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -125,9 +129,9 @@ fun CycleAwarenessCard(
             // Header: overline + confidence pill.
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Cycle awareness")
+                    Overline(stringResource(R.string.l10n_skin_temp_cards_screen_cycle_awareness_ffb94783))
                     Text(
-                        uiString(R.string.l10n_skin_temp_cards_screen_from_your_nightly_temperature_ff8cca1a),
+                        stringResource(R.string.l10n_skin_temp_cards_screen_from_your_nightly_temperature_ff8cca1a),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
@@ -156,7 +160,7 @@ fun CycleAwarenessCard(
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = hue, modifier = Modifier.size(16.dp))
                     Text(
-                        uiString(R.string.l10n_skin_temp_cards_screen_a_period_is_likely_between_prettyday_bc501b32, prettyDay(w.earliestDay), prettyDay(w.latestDay)),
+                        stringResource(R.string.l10n_skin_temp_cards_screen_a_period_is_likely_between_prettyday_bc501b32, prettyDay(w.earliestDay), prettyDay(w.latestDay)),
                         style = NoopType.subhead,
                         color = Palette.textSecondary,
                     )
@@ -167,17 +171,17 @@ fun CycleAwarenessCard(
             if (onLogPeriod != null || onOpenDetail != null || onTurnOff != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
                     if (onLogPeriod != null) {
-                        OutlinedButton(onClick = onLogPeriod) { Text(uiString(R.string.l10n_skin_temp_cards_screen_log_period_start_c97241d0)) }
+                        OutlinedButton(onClick = onLogPeriod) { Text(stringResource(R.string.l10n_skin_temp_cards_screen_log_period_start_c97241d0)) }
                     }
                     if (onOpenDetail != null) {
                         OutlinedButton(
                             onClick = onOpenDetail,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-                        ) { Text(uiString(R.string.l10n_skin_temp_cards_screen_view_detail_27af4b67)) }
+                        ) { Text(stringResource(R.string.l10n_skin_temp_cards_screen_view_detail_27af4b67)) }
                     }
                     // #801: symmetric off-control (turn cycle awareness off where it was turned on).
                     if (onTurnOff != null) {
-                        OutlinedButton(onClick = onTurnOff) { Text(uiString(R.string.l10n_skin_temp_cards_screen_turn_off_8807c2b3)) }
+                        OutlinedButton(onClick = onTurnOff) { Text(stringResource(R.string.l10n_skin_temp_cards_screen_turn_off_8807c2b3)) }
                     }
                 }
             }
@@ -185,7 +189,7 @@ fun CycleAwarenessCard(
             HorizontalDivider(color = Palette.hairline)
 
             // Standing awareness-only legal line (verbatim from the engine) + privacy promise.
-            Text(CyclePhaseEngine.awarenessLine, style = NoopType.footnote, color = Palette.textTertiary)
+            Text(stringResource(R.string.ja_ext_g06_cycle_awareness_line), style = NoopType.footnote, color = Palette.textTertiary)
             PrivacyNote()
         }
     }
@@ -201,15 +205,15 @@ fun CycleAwarenessOptInCard(onEnable: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.Thermostat, contentDescription = null, tint = Palette.restColor, modifier = Modifier.size(18.dp))
-                Text(uiString(R.string.l10n_skin_temp_cards_screen_cycle_awareness_ffb94783), style = NoopType.headline, color = Palette.textPrimary)
+                Text(stringResource(R.string.l10n_skin_temp_cards_screen_cycle_awareness_ffb94783), style = NoopType.headline, color = Palette.textPrimary)
             }
             Text(
-                uiString(R.string.l10n_skin_temp_cards_screen_noop_can_read_a_coarse_menstrual_c79e4b85),
+                stringResource(R.string.l10n_skin_temp_cards_screen_noop_can_read_a_coarse_menstrual_c79e4b85),
                 style = NoopType.subhead,
                 color = Palette.textSecondary,
             )
             PrivacyNote()
-            OutlinedButton(onClick = onEnable) { Text(uiString(R.string.l10n_skin_temp_cards_screen_turn_on_cycle_awareness_7c2d328f)) }
+            OutlinedButton(onClick = onEnable) { Text(stringResource(R.string.l10n_skin_temp_cards_screen_turn_on_cycle_awareness_7c2d328f)) }
         }
     }
 }
@@ -231,8 +235,8 @@ fun BodyClockCard(
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline("Body clock")
-                    Text(uiString(R.string.l10n_skin_temp_cards_screen_light_sleep_timing_only_df2a1552), style = NoopType.footnote, color = Palette.textTertiary)
+                    Overline(stringResource(R.string.l10n_body_clock_dial_card_body_clock_b0b9b988))
+                    Text(stringResource(R.string.l10n_skin_temp_cards_screen_light_sleep_timing_only_df2a1552), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 StatePill(bodyClockConfidenceLabel(estimate.confidence), tone = bodyClockConfidenceTone(estimate.confidence))
             }
@@ -244,7 +248,7 @@ fun BodyClockCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.NightsStay, contentDescription = null, tint = hue, modifier = Modifier.size(14.dp))
                 Text(
-                    uiString(R.string.l10n_skin_temp_cards_screen_estimated_body_clock_low_around_clockstring_fb0f0790, clockString(estimate.tempMinHour)),
+                    stringResource(R.string.l10n_skin_temp_cards_screen_estimated_body_clock_low_around_clockstring_fb0f0790, clockString(estimate.tempMinHour)),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
@@ -254,9 +258,9 @@ fun BodyClockCard(
             if (plan != null && plan.direction != CircadianEngine.ShiftDirection.NONE && firstDay != null) {
                 HorizontalDivider(color = Palette.hairline)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Overline("Plan · ${plan.estimatedDays}-day shift")
+                    Overline(stringResource(R.string.ja_ext_g06_body_clock_plan_overline, plan.estimatedDays))
                     Text(
-                        uiString(R.string.l10n_skin_temp_cards_screen_day_1_bright_light_clockstring_firstday_43b5fe87, clockString(firstDay.brightLightStartHour), clockString(firstDay.brightLightEndHour), clockString(firstDay.targetSleepHour)),
+                        stringResource(R.string.l10n_skin_temp_cards_screen_day_1_bright_light_clockstring_firstday_43b5fe87, clockString(firstDay.brightLightStartHour), clockString(firstDay.brightLightEndHour), clockString(firstDay.targetSleepHour)),
                         style = NoopType.subhead,
                         color = Palette.textSecondary,
                     )
@@ -268,7 +272,14 @@ fun BodyClockCard(
                 OutlinedButton(
                     onClick = onOpenPlanner,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.accent),
-                ) { Text(if (plan == null) "Plan a trip or shift" else "View the full plan") }
+                ) {
+                    Text(
+                        stringResource(
+                            if (plan == null) R.string.ja_ext_g06_body_clock_plan_trip
+                            else R.string.ja_ext_g06_body_clock_view_plan,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -310,11 +321,12 @@ fun HeadsUpCard(
 
             // The visible "why": which signals fired.
             if (result.firedSignals.isNotEmpty()) {
-                WhyRow("Signals up", result.firedSignals, hue)
+                WhyRow(stringResource(R.string.ja_ext_g06_heads_up_signals_up), result.firedSignals, hue)
             }
             // ...and what was ruled out (the differentiating part vs a black-box warning).
             if (result.suppressedBy.isNotEmpty()) {
-                WhyRow("Explained by", result.suppressedBy, Palette.textTertiary)
+                val localizedReasons = result.suppressedBy.map { localizedConfounderReason(it) }
+                WhyRow(stringResource(R.string.ja_ext_g06_heads_up_explained_by), localizedReasons, Palette.textTertiary)
             }
             // Optional confidence read from the parallel Mahalanobis distance, only when the level is
             // raised. Subtle by design: it augments, never gates (the engine already decided to raise).
@@ -332,24 +344,29 @@ fun HeadsUpCard(
  * (distance 0.0)", so it's excluded. The raised path always has >= 2 present features, so its distance is
  * meaningful. The band mirrors iOS exactly. Augment-only, never gates.
  */
+@Composable
 private fun headsUpConfidenceLine(
     level: IllnessSignalEngine.Level,
     distance: IllnessDistance.Result?,
 ): String? {
     if (level != IllnessSignalEngine.Level.RAISED) return null
     val d = distance ?: return null
-    return "Confidence: ${illnessConfidenceBand(d.distance)} (distance ${illnessConfidenceFormatted(d.distance)})"
+    val res = when {
+        d.distance >= 3.5 -> R.string.ja_ext_g06_heads_up_conf_strong_line
+        d.distance >= 2.5 -> R.string.ja_ext_g06_heads_up_conf_moderate_line
+        else -> R.string.ja_ext_g06_heads_up_conf_slight_line
+    }
+    return stringResource(res, illnessConfidenceFormatted(d.distance))
 }
 
-/**
- * Maps the parallel Mahalanobis distance to a plain confidence word. Presentation-only: NEVER decides
- * whether the Heads-Up card shows (the engine's level already did). Bands: >= 3.5 strong, >= 2.5
- * moderate, else slight. Identical to the Swift twin (IllnessConfidence.band).
- */
-private fun illnessConfidenceBand(distance: Double): String = when {
-    distance >= 3.5 -> "strong"
-    distance >= 2.5 -> "moderate"
-    else -> "slight"
+@Composable
+private fun localizedConfounderReason(reason: String): String = when (reason) {
+    "alcohol" -> stringResource(R.string.ja_ext_g06_confounder_alcohol)
+    "stress" -> stringResource(R.string.ja_ext_g06_confounder_stress)
+    "sauna" -> stringResource(R.string.ja_ext_g06_confounder_sauna)
+    "a hard or late workout" -> stringResource(R.string.ja_ext_g06_confounder_hard_workout)
+    "travel" -> stringResource(R.string.ja_ext_g06_confounder_travel)
+    else -> reason
 }
 
 /** One-decimal display value for the distance, locale-independent. Mirrors iOS String(format: "%.1f"). */
@@ -359,11 +376,12 @@ private fun illnessConfidenceFormatted(distance: Double): String =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhyRow(label: String, values: List<String>, tint: Color) {
+    val summary = stringResource(R.string.skin_temp_reason_summary, label, values.joinToString(", "))
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.semantics {
-            contentDescription = uiString(R.string.skin_temp_reason_summary, label, values.joinToString(", "))
+            contentDescription = summary
         },
     ) {
         Overline(label)
@@ -379,28 +397,28 @@ private fun WhyRow(label: String, values: List<String>, tint: Color) {
 
 // MARK: - Derived copy / presentation (mirror the Swift card exactly)
 
+@Composable
 private fun cyclePhaseTitle(phase: CyclePhaseEngine.Phase): String = when (phase) {
-    CyclePhaseEngine.Phase.FOLLICULAR -> uiString(R.string.cycle_phase_follicular)
-    CyclePhaseEngine.Phase.PERI_OVULATORY -> uiString(R.string.cycle_phase_mid_cycle)
-    CyclePhaseEngine.Phase.LUTEAL -> uiString(R.string.cycle_phase_luteal)
-    CyclePhaseEngine.Phase.UNKNOWN -> uiString(R.string.cycle_phase_unclear)
-    CyclePhaseEngine.Phase.LEARNING -> uiString(R.string.cycle_phase_learning)
+    CyclePhaseEngine.Phase.FOLLICULAR -> stringResource(R.string.cycle_phase_follicular)
+    CyclePhaseEngine.Phase.PERI_OVULATORY -> stringResource(R.string.cycle_phase_mid_cycle)
+    CyclePhaseEngine.Phase.LUTEAL -> stringResource(R.string.cycle_phase_luteal)
+    CyclePhaseEngine.Phase.UNKNOWN -> stringResource(R.string.cycle_phase_unclear)
+    CyclePhaseEngine.Phase.LEARNING -> stringResource(R.string.cycle_phase_learning)
 }
 
 /** "~day 18–22" — always a RANGE, never a single point. */
+@Composable
 private fun cycleDayText(r: CyclePhaseEngine.Result): String? {
     val lo = r.cycleDayLow ?: return null
     val hi = r.cycleDayHigh ?: return null
-    // Localized (uiString resolves via the app's resources — safe outside composition). Was a hardcoded
-    // interpolation, so the label shipped English regardless of locale; the audit misses it because this
-    // isn't a @Composable. Twin of the iOS `· ~day %lld` / `· ~day %lld–%lld` catalog entries.
-    return if (lo == hi) uiString(R.string.cycle_day_single, lo) else uiString(R.string.cycle_day_range, lo, hi)
+    return if (lo == hi) stringResource(R.string.cycle_day_single, lo) else stringResource(R.string.cycle_day_range, lo, hi)
 }
 
+@Composable
 private fun cycleConfidenceLabel(c: CyclePhaseEngine.Confidence): String = when (c) {
-    CyclePhaseEngine.Confidence.LEARNING -> "Learning"
-    CyclePhaseEngine.Confidence.BUILDING -> "Building"
-    CyclePhaseEngine.Confidence.SOLID -> "Solid"
+    CyclePhaseEngine.Confidence.LEARNING -> stringResource(R.string.ja_ext_g06_confidence_learning)
+    CyclePhaseEngine.Confidence.BUILDING -> stringResource(R.string.scoring_guide_building)
+    CyclePhaseEngine.Confidence.SOLID -> stringResource(R.string.scoring_guide_solid)
 }
 
 private fun cycleConfidenceTone(c: CyclePhaseEngine.Confidence): StrandTone = when (c) {
@@ -410,18 +428,25 @@ private fun cycleConfidenceTone(c: CyclePhaseEngine.Confidence): StrandTone = wh
 }
 
 /** "About 25 min later than your schedule" — a plain, skimmable headline. */
+@Composable
 private fun bodyClockOffsetTitle(e: CircadianEngine.PhaseEstimate): String {
-    if (e.confidence == CircadianEngine.PhaseConfidence.UNREADABLE) return "Hard to read right now"
+    if (e.confidence == CircadianEngine.PhaseConfidence.UNREADABLE) {
+        return stringResource(R.string.ja_ext_g06_body_clock_hard_to_read)
+    }
     val mins = abs(e.offsetVsScheduleMinutes).roundToInt()
-    if (mins <= 20) return "About in sync with your schedule"
-    val dir = if (e.offsetVsScheduleMinutes > 0) "later" else "earlier"
-    return "About $mins min $dir than your schedule"
+    if (mins <= 20) return stringResource(R.string.ja_ext_g06_body_clock_in_sync)
+    return stringResource(
+        if (e.offsetVsScheduleMinutes > 0) R.string.ja_ext_g06_body_clock_later
+        else R.string.ja_ext_g06_body_clock_earlier,
+        mins,
+    )
 }
 
+@Composable
 private fun bodyClockConfidenceLabel(c: CircadianEngine.PhaseConfidence): String = when (c) {
-    CircadianEngine.PhaseConfidence.UNREADABLE -> "Calibrating"
-    CircadianEngine.PhaseConfidence.WIDE -> "Building"
-    CircadianEngine.PhaseConfidence.SOLID -> "Solid"
+    CircadianEngine.PhaseConfidence.UNREADABLE -> stringResource(R.string.today_calibrating)
+    CircadianEngine.PhaseConfidence.WIDE -> stringResource(R.string.scoring_guide_building)
+    CircadianEngine.PhaseConfidence.SOLID -> stringResource(R.string.scoring_guide_solid)
 }
 
 private fun bodyClockConfidenceTone(c: CircadianEngine.PhaseConfidence): StrandTone = when (c) {
@@ -445,12 +470,13 @@ private fun headsUpGlyph(level: IllnessSignalEngine.Level): ImageVector = when (
     IllnessSignalEngine.Level.QUIET -> Icons.Filled.CheckCircle
 }
 
+@Composable
 private fun headsUpTitle(level: IllnessSignalEngine.Level): String = when (level) {
-    IllnessSignalEngine.Level.RAISED -> "Heads-up"
-    IllnessSignalEngine.Level.ALREADY_UNWELL -> "Rest up"
-    IllnessSignalEngine.Level.SUPPRESSED -> "Probably not illness"
-    IllnessSignalEngine.Level.MILD -> "A few signals are up"
-    IllnessSignalEngine.Level.QUIET -> "Nothing notable"
+    IllnessSignalEngine.Level.RAISED -> stringResource(R.string.ja_ext_g06_heads_up_title_raised)
+    IllnessSignalEngine.Level.ALREADY_UNWELL -> stringResource(R.string.ja_ext_g06_heads_up_title_unwell)
+    IllnessSignalEngine.Level.SUPPRESSED -> stringResource(R.string.ja_ext_g06_heads_up_title_suppressed)
+    IllnessSignalEngine.Level.MILD -> stringResource(R.string.ja_ext_g06_heads_up_title_mild)
+    IllnessSignalEngine.Level.QUIET -> stringResource(R.string.ja_ext_g06_heads_up_title_quiet)
 }
 
 // MARK: - Formatting helpers (locale-free, matching the engine's own helpers)
@@ -465,13 +491,16 @@ private fun clockString(hour: Double): String {
     return "%02d:%02d".format(hh, mm)
 }
 
-/** "12 Jun" from a "yyyy-MM-dd" key (display only; the engine math stays UTC). */
+/** Localized "12 Jun" from a "yyyy-MM-dd" key (display only; the engine math stays UTC). */
+@Composable
 private fun prettyDay(key: String): String {
-    val parts = key.split("-")
-    if (parts.size != 3) return key
-    val m = parts[1].toIntOrNull() ?: return key
-    val d = parts[2].toIntOrNull() ?: return key
-    if (m !in 1..12) return key
-    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    return "$d ${months[m - 1]}"
+    val locale = Locale.getDefault()
+    val pattern = remember(locale) {
+        runCatching {
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+        }.getOrNull() ?: "d MMM"
+    }
+    return runCatching {
+        LocalDate.parse(key).format(DateTimeFormatter.ofPattern(pattern, locale))
+    }.getOrDefault(key)
 }

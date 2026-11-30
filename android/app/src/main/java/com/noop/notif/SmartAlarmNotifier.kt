@@ -56,10 +56,11 @@ object SmartAlarmNotifier {
             if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
             mgr.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Smart alarm",
+                    CHANNEL_ID,
+                    context.getString(R.string.ja_ext_g09_smart_alarm_channel_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = "Your wake-up smart alarm went off on the strap."
+                    description = context.getString(R.string.ja_ext_g09_smart_alarm_notif_channel_desc)
                 },
             )
         }

@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -99,7 +100,10 @@ fun InsightsHubScreen(vm: AppViewModel) {
     // PERF (#707): lazy scaffold — each section (and its standalone Spacer, a real child of the eager
     // `spacedBy(20.dp)` Column) becomes one `item { }`, so the LazyColumn's matching `spacedBy(20.dp)`
     // reproduces identical spacing and only on-screen sections compose + are semantics-walked.
-    LazyScreenScaffold(title = uiString(R.string.l10n_insights_hub_screen_insights_b4510362), subtitle = "Patterns in your own data: association, not cause.") {
+    LazyScreenScaffold(
+        title = uiString(R.string.l10n_insights_hub_screen_insights_b4510362),
+        subtitle = stringResource(R.string.ja_ext_g06_hub_subtitle),
+    ) {
         if (!state.loaded) {
             item {
             NoopCard {
@@ -123,7 +127,7 @@ fun InsightsHubScreen(vm: AppViewModel) {
         item {
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Overline("How to read this", color = Palette.textTertiary)
+                Overline(stringResource(R.string.ja_ext_g06_hub_how_to_read), color = Palette.textTertiary)
                 Text(
                     uiString(R.string.l10n_insights_hub_screen_everything_here_is_a_pattern_in_ed2162a6),
                     style = NoopType.footnote,
@@ -143,24 +147,26 @@ private fun MoversSection(
     onOutcome: (InsightsOutcome) -> Unit,
     ranked: List<RankedEffect>,
 ) {
+    val outcomeLabels = InsightsOutcome.entries.associateWith { stringResource(it.labelRes) }
+    val outcomeLower = stringResource(outcome.outcomeLowerRes)
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         // Header then the outcome selector on its own row below it — on a ~360dp phone the pill
         // control can't share a row with the weighted header without compressing (matches macOS).
         SectionHeader(
-            "What moves your ${outcome.outcomeName.lowercase(Locale.US)}",
-            overline = "Ranked · your data",
+            stringResource(R.string.ja_ext_g06_what_moves_your_outcome, outcomeLower),
+            overline = stringResource(R.string.ja_ext_g06_hub_ranked_overline),
         )
         SegmentedPillControl(
             items = InsightsOutcome.entries.toList(),
             selection = outcome,
-            label = { it.label },
+            label = { outcomeLabels.getValue(it) },
             onSelect = onOutcome,
         )
 
         if (ranked.isEmpty()) {
             NoopCard {
                 Text(
-                    uiString(R.string.l10n_insights_hub_screen_not_enough_overlap_between_your_journal_0ebdd7a2, outcome.outcomeName.lowercase(Locale.US)),
+                    stringResource(R.string.l10n_insights_hub_screen_not_enough_overlap_between_your_journal_0ebdd7a2, outcomeLower),
                     style = NoopType.subhead,
                     color = Palette.textTertiary,
                 )
@@ -214,12 +220,12 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                StatePill(r.leadLagText, tone = StrandTone.Accent, showsDot = false)
+                StatePill(leadLagLabel(r.lag), tone = StrandTone.Accent, showsDot = false)
                 Spacer(Modifier.width(6.dp))
                 ConfidencePill(r.confidence)
             }
 
-            Text(r.sentence(), style = NoopType.body, color = Palette.textSecondary)
+            Text(rankedEffectSentence(r, outcome), style = NoopType.body, color = Palette.textSecondary)
 
             // With / without means as uniform StatTiles.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -244,7 +250,7 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
             HorizontalDivider(color = Palette.hairline)
 
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Overline("Effect size", modifier = Modifier.weight(1f))
+                Overline(stringResource(R.string.ja_ext_g06_effect_size), modifier = Modifier.weight(1f))
                 Text(
                     String.format(Locale.US, "d = %.2f", e.cohensD),
                     style = NoopType.captionNumber,
@@ -262,7 +268,10 @@ private fun MoverCard(r: RankedEffect, outcome: InsightsOutcome) {
 @Composable
 private fun DoseSection(cards: List<DoseCardData>) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Dose-response", overline = "Personal curve · prior-shrunk")
+        SectionHeader(
+            stringResource(R.string.ja_ext_g06_hub_dose_title),
+            overline = stringResource(R.string.ja_ext_g06_hub_dose_overline),
+        )
         if (cards.isEmpty()) {
             NoopCard {
                 Text(
@@ -286,6 +295,7 @@ private fun DoseResponseCard(card: DoseCardData) {
     val domain = if (card.outcomeName == "HRV") DomainTheme.Rest else DomainTheme.Charge
     // The evening preview dose, defaulting to a 2nd drink so the headline reads as a 2nd-drink forecast.
     var previewDose by remember(card.id) { mutableStateOf(2) }
+    val curveA11y = curveDescription(card, r)
 
     NoopCard(tint = domain.color) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -293,11 +303,11 @@ private fun DoseResponseCard(card: DoseCardData) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(card.icon, contentDescription = null, tint = domain.color, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(card.title, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                Text(stringResource(card.titleRes), style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                 ConfidencePill(r.confidence)
             }
 
-            Text(r.sentence(), style = NoopType.body, color = Palette.textSecondary)
+            Text(doseResponseSentence(card, r), style = NoopType.body, color = Palette.textSecondary)
 
             // The prior-shrunk curve.
             DoseCurveChart(
@@ -306,18 +316,17 @@ private fun DoseResponseCard(card: DoseCardData) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(132.dp)
-                    .clearAndSetSemantics { contentDescription = curveDescription(card, r) },
+                    .clearAndSetSemantics { contentDescription = curveA11y },
             )
 
             if (r.priorDominated) {
                 HonestyBanner(
-                    "Based mostly on typical patterns, not yet yours. Log a few more " +
-                        "${card.unitLabel.lowercase(Locale.US)} days and this becomes yours.",
+                    stringResource(R.string.ja_ext_g06_hub_banner_prior, stringResource(card.unitLabelRes)),
                     accent = Palette.textTertiary,
                 )
             } else if (r.contradictsPrior) {
                 HonestyBanner(
-                    "In your data so far, this doesn’t move your ${card.outcomeName} the way it typically does.",
+                    stringResource(R.string.ja_ext_g06_hub_banner_contradicts, card.localizedOutcomeName()),
                     accent = Palette.statusPositive,
                 )
             }
@@ -348,16 +357,17 @@ private fun DamageForecast(
     val fromDose = 1
     val delta = r.delta(fromDose, previewDose)
     val projected = card.latestOutcome?.let { max(0.0, min(card.outcomeCeiling, it + delta)) }
-    val stepLabel = if (previewDose <= 1) "no extra" else "$previewDose${card.dosePlusSuffix(previewDose)}"
+    val stepLabel = card.localizedStepLabel(previewDose)
+    val doseChoiceLabels = card.doseChoices.associateWith { card.localizedDoseChoiceLabel(it) }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         // Overline then the dose stepper on its own row — the choices (0…max+) overflow a ~360dp
         // phone if they share a row with the overline (matches the macOS fix).
-        Overline(card.forecastOverline, modifier = Modifier.fillMaxWidth())
+        Overline(stringResource(card.forecastOverlineRes), modifier = Modifier.fillMaxWidth())
         SegmentedPillControl(
             items = card.doseChoices,
             selection = previewDose,
-            label = { card.doseChoiceLabel(it) },
+            label = { doseChoiceLabels.getValue(it) },
             onSelect = onPreviewDose,
         )
 
@@ -370,16 +380,23 @@ private fun DamageForecast(
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             StatTile(
                 modifier = Modifier.weight(1f),
-                label = uiString(R.string.l10n_insights_hub_screen_per_extra_card_unitnoun_a92a5e91, card.unitNoun),
+                label = stringResource(R.string.l10n_insights_hub_screen_per_extra_card_unitnoun_a92a5e91, stringResource(card.unitNounRes)),
                 value = signed(r.perUnit, card.outcomeSuffix),
-                caption = if (r.priorDominated) "typical" else "your data",
+                caption = stringResource(
+                    if (r.priorDominated) R.string.ja_ext_g06_hub_caption_typical
+                    else R.string.ja_ext_g06_hub_caption_your_data,
+                ),
                 accent = if (r.perUnit < 0) Palette.statusCritical else Palette.statusPositive,
             )
             StatTile(
                 modifier = Modifier.weight(1f),
-                label = uiString(R.string.l10n_insights_hub_screen_tomorrow_s_card_outcomename_ad70b7f9, card.outcomeName),
+                label = stringResource(R.string.l10n_insights_hub_screen_tomorrow_s_card_outcomename_ad70b7f9, card.localizedOutcomeName()),
                 value = projected?.let { "${it.roundToInt()}${card.outcomeSuffix}" } ?: "—",
-                caption = if (projected != null) "projected · $stepLabel" else "needs a recent day",
+                caption = if (projected != null) {
+                    stringResource(R.string.ja_ext_g06_hub_projected_caption, stepLabel)
+                } else {
+                    stringResource(R.string.ja_ext_g06_hub_needs_recent_day)
+                },
                 accent = domain.color,
             )
         }
@@ -405,12 +422,12 @@ private fun HonestyBanner(text: String, accent: Color) {
 /** The confidence-lifecycle pill: Solid (positive/gold) / Building (accent) / Calibrating (neutral). */
 @Composable
 private fun ConfidencePill(c: ScoreConfidence) {
-    val (label, tone) = when (c) {
-        ScoreConfidence.SOLID -> "Solid" to StrandTone.Positive
-        ScoreConfidence.BUILDING -> "Building" to StrandTone.Accent
-        ScoreConfidence.CALIBRATING -> "Calibrating" to StrandTone.Neutral
+    val (labelRes, tone) = when (c) {
+        ScoreConfidence.SOLID -> R.string.scoring_guide_solid to StrandTone.Positive
+        ScoreConfidence.BUILDING -> R.string.scoring_guide_building to StrandTone.Accent
+        ScoreConfidence.CALIBRATING -> R.string.today_calibrating to StrandTone.Neutral
     }
-    StatePill(label, tone = tone, showsDot = false)
+    StatePill(stringResource(labelRes), tone = tone, showsDot = false)
 }
 
 // MARK: - Dose curve chart
@@ -476,18 +493,36 @@ private fun DoseCurveChart(points: List<DoseCurvePoint>, accent: Color, modifier
 // MARK: - Outcome
 
 internal enum class InsightsOutcome(
-    val label: String,
+    @StringRes val labelRes: Int,
     val outcomeName: String,
+    @StringRes val outcomeNameRes: Int,
+    @StringRes val outcomeLowerRes: Int,
     val key: String,
     val higherIsBetter: Boolean,
     val domain: DomainTheme,
     val pick: (DailyMetric) -> Double?,
     val format: (Double) -> String,
 ) {
-    Recovery("Charge", "Charge", "recovery", true, DomainTheme.Charge, { it.recovery }, { "${it.roundToInt()}%" }),
-    Hrv("HRV", "HRV", "hrv", true, DomainTheme.Rest, { it.avgHrv }, { "${it.roundToInt()} ms" }),
-    Sleep("Rest", "Rest", "sleep_performance", true, DomainTheme.Rest, { it.efficiency }, { "${it.roundToInt()}%" }),
-    Rhr("RHR", "Resting HR", "rhr", false, DomainTheme.Stress, { it.restingHr?.toDouble() }, { "${it.roundToInt()} bpm" }),
+    Recovery(
+        R.string.trends_charge, "Charge", R.string.trends_charge,
+        R.string.ja_ext_g06_outcome_charge_lower, "recovery", true, DomainTheme.Charge,
+        { it.recovery }, { "${it.roundToInt()}%" },
+    ),
+    Hrv(
+        R.string.today_card_hrv, "HRV", R.string.today_card_hrv,
+        R.string.today_card_hrv, "hrv", true, DomainTheme.Rest,
+        { it.avgHrv }, { "${it.roundToInt()} ms" },
+    ),
+    Sleep(
+        R.string.trends_rest, "Rest", R.string.trends_rest,
+        R.string.ja_ext_g06_outcome_rest_lower, "sleep_performance", true, DomainTheme.Rest,
+        { it.efficiency }, { "${it.roundToInt()}%" },
+    ),
+    Rhr(
+        R.string.l10n_insights_screen_rhr_04edf9b3, "Resting HR", R.string.today_card_resting_hr,
+        R.string.ja_ext_g06_outcome_rhr_lower, "rhr", false, DomainTheme.Stress,
+        { it.restingHr?.toDouble() }, { "${it.roundToInt()} bpm" },
+    ),
 }
 
 // MARK: - Dose card view-data
@@ -499,32 +534,79 @@ internal data class DoseCardData(
 ) {
     val id: String get() = behavior.raw
     val outcomeName: String get() = response.outcome
-    val title: String get() = if (behavior == DosedBehavior.ALCOHOL) "Alcohol" else "Caffeine"
+    @get:StringRes
+    val titleRes: Int get() = if (behavior == DosedBehavior.ALCOHOL) {
+        R.string.ja_ext_g06_hub_alcohol
+    } else {
+        R.string.l10n_caffeine_log_caffeine_22859fa3
+    }
     val icon get() = if (behavior == DosedBehavior.ALCOHOL) Icons.Filled.LocalBar else Icons.Filled.Coffee
-    val unitNoun: String get() = if (behavior == DosedBehavior.ALCOHOL) "drink" else "later step"
-    val unitLabel: String get() = if (behavior == DosedBehavior.ALCOHOL) "drink" else "late-caffeine"
+    @get:StringRes
+    val unitNounRes: Int get() = if (behavior == DosedBehavior.ALCOHOL) {
+        R.string.ja_ext_g06_hub_unit_drink
+    } else {
+        R.string.ja_ext_g06_hub_unit_later_step
+    }
+    @get:StringRes
+    val unitLabelRes: Int get() = if (behavior == DosedBehavior.ALCOHOL) {
+        R.string.ja_ext_g06_hub_unit_label_drink
+    } else {
+        R.string.ja_ext_g06_hub_unit_label_caffeine
+    }
     val timingProxy: Boolean get() = behavior == DosedBehavior.CAFFEINE
     val outcomeSuffix: String get() = if (outcomeName == "HRV") " ms" else "%"
     val outcomeCeiling: Double get() = if (outcomeName == "HRV") 400.0 else 100.0
-    val forecastOverline: String
-        get() = if (behavior == DosedBehavior.ALCOHOL) "Tonight’s forecast" else "Timing forecast"
+    @get:StringRes
+    val forecastOverlineRes: Int
+        get() = if (behavior == DosedBehavior.ALCOHOL) {
+            R.string.ja_ext_g06_hub_forecast_tonight
+        } else {
+            R.string.ja_ext_g06_hub_forecast_timing
+        }
 
     val doseChoices: List<Int> get() = (0..DoseResponseEngine.maxCurveDose).toList()
 
-    fun doseChoiceLabel(d: Int): String = when (behavior) {
+    @Composable
+    fun localizedDoseChoiceLabel(d: Int): String = when (behavior) {
         DosedBehavior.ALCOHOL -> if (d >= DoseResponseEngine.maxCurveDose) "$d+" else "$d"
         DosedBehavior.CAFFEINE -> when (d) {
-            0 -> "AM"
-            1 -> "Noon"
-            2 -> "2pm+"
-            else -> "Eve"
+            0 -> stringResource(R.string.ja_ext_g06_hub_caffeine_am)
+            1 -> stringResource(R.string.ja_ext_g06_hub_caffeine_noon)
+            2 -> stringResource(R.string.ja_ext_g06_hub_caffeine_2pm)
+            else -> stringResource(R.string.ja_ext_g06_hub_caffeine_eve)
         }
     }
 
-    fun dosePlusSuffix(d: Int): String =
-        if (behavior == DosedBehavior.ALCOHOL) {
-            if (d >= DoseResponseEngine.maxCurveDose) "+ drinks" else " drinks"
-        } else ""
+    @Composable
+    fun localizedStepLabel(d: Int): String {
+        if (d <= 1) return stringResource(R.string.ja_ext_g06_hub_no_extra)
+        return when (behavior) {
+            DosedBehavior.ALCOHOL -> if (d >= DoseResponseEngine.maxCurveDose) {
+                stringResource(R.string.ja_ext_g06_hub_drinks_plus, d)
+            } else {
+                stringResource(R.string.ja_ext_g06_hub_drinks_count, d)
+            }
+            DosedBehavior.CAFFEINE -> localizedDoseChoiceLabel(d)
+        }
+    }
+
+    @Composable
+    fun localizedOutcomeName(): String = when (outcomeName) {
+        "Charge" -> stringResource(R.string.trends_charge)
+        "HRV" -> stringResource(R.string.today_card_hrv)
+        "Rest" -> stringResource(R.string.trends_rest)
+        "Resting HR" -> stringResource(R.string.today_card_resting_hr)
+        else -> outcomeName
+    }
+
+    @Composable
+    fun localizedOutcomeNameLower(): String = when (outcomeName) {
+        "Charge" -> stringResource(R.string.ja_ext_g06_outcome_charge_lower)
+        "HRV" -> stringResource(R.string.today_card_hrv)
+        "Rest" -> stringResource(R.string.ja_ext_g06_outcome_rest_lower)
+        "Resting HR" -> stringResource(R.string.ja_ext_g06_outcome_rhr_lower)
+        else -> outcomeName.lowercase(Locale.US)
+    }
 }
 
 // MARK: - View-model
@@ -634,25 +716,112 @@ internal class InsightsHubViewModel {
 
 // MARK: - Copy helpers
 
-private fun forecastSentence(card: DoseCardData, previewDose: Int, delta: Double, stepLabel: String): String {
-    if (previewDose <= 1) {
-        return "No extra tonight. Your ${card.outcomeName.lowercase(Locale.US)} forecast stays where it is."
-    }
-    val mag = abs(delta).roundToInt()
-    val dir = if (delta <= 0) "lower" else "higher"
-    val basis = if (card.response.priorDominated) {
-        "based on typical patterns"
-    } else {
-        "based on ${card.response.nUser} of your ${card.unitLabel.lowercase(Locale.US)} days"
-    }
-    return "A $stepLabel tonight tends to line up with about $mag${card.outcomeSuffix} $dir on " +
-        "tomorrow’s ${card.outcomeName.lowercase(Locale.US)} for you, $basis."
+@Composable
+private fun leadLagLabel(lag: Int): String = when (lag) {
+    0 -> stringResource(R.string.ja_ext_g06_hub_lag_same_day)
+    1 -> stringResource(R.string.ja_ext_g06_hub_lag_next_morning)
+    else -> stringResource(R.string.ja_ext_g06_hub_lag_n_mornings, lag)
 }
 
+@Composable
+private fun rankedEffectSentence(r: RankedEffect, outcome: InsightsOutcome): String {
+    val e = r.effect
+    val outcomeLabel = stringResource(outcome.outcomeNameRes)
+    val avgWith = EffectRanker.roundedInt(e.meanWith)
+    val avgWithout = EffectRanker.roundedInt(e.meanWithout)
+    val lagLabel = leadLagLabel(r.lag)
+    if (e.delta == 0.0) {
+        return stringResource(
+            R.string.ja_ext_g06_hub_effect_sentence_same,
+            e.behavior, outcomeLabel, avgWith, avgWithout, e.nWith, e.nWithout, lagLabel,
+        )
+    }
+    val pct = e.pctChange
+    return if (e.delta > 0) {
+        if (pct != null) {
+            stringResource(
+                R.string.ja_ext_g06_hub_effect_sentence_pct_higher,
+                e.behavior, outcomeLabel, EffectRanker.roundedInt(abs(pct)),
+                avgWith, avgWithout, e.nWith, e.nWithout, lagLabel,
+            )
+        } else {
+            stringResource(
+                R.string.ja_ext_g06_hub_effect_sentence_abs_higher,
+                e.behavior, outcomeLabel, String.format(Locale.US, "%.1f", EffectRanker.round1(abs(e.delta))),
+                avgWith, avgWithout, e.nWith, e.nWithout, lagLabel,
+            )
+        }
+    } else {
+        if (pct != null) {
+            stringResource(
+                R.string.ja_ext_g06_hub_effect_sentence_pct_lower,
+                e.behavior, outcomeLabel, EffectRanker.roundedInt(abs(pct)),
+                avgWith, avgWithout, e.nWith, e.nWithout, lagLabel,
+            )
+        } else {
+            stringResource(
+                R.string.ja_ext_g06_hub_effect_sentence_abs_lower,
+                e.behavior, outcomeLabel, String.format(Locale.US, "%.1f", EffectRanker.round1(abs(e.delta))),
+                avgWith, avgWithout, e.nWith, e.nWithout, lagLabel,
+            )
+        }
+    }
+}
+
+@Composable
+private fun doseResponseSentence(card: DoseCardData, r: DoseResponse): String {
+    val mag = String.format(Locale.US, "%.1f", EffectRanker.round1(abs(r.perUnit)))
+    val outcomeLabel = card.localizedOutcomeName()
+    return when {
+        r.priorDominated -> stringResource(
+            if (r.perUnit <= 0) R.string.ja_ext_g06_hub_dose_sentence_prior_lower
+            else R.string.ja_ext_g06_hub_dose_sentence_prior_higher,
+            mag, outcomeLabel, r.nUser,
+        )
+        r.contradictsPrior -> stringResource(
+            R.string.ja_ext_g06_hub_dose_sentence_contradicts,
+            outcomeLabel, r.nUser,
+        )
+        else -> stringResource(
+            if (r.perUnit <= 0) R.string.ja_ext_g06_hub_dose_sentence_user_lower
+            else R.string.ja_ext_g06_hub_dose_sentence_user_higher,
+            mag, outcomeLabel, r.nUser,
+        )
+    }
+}
+
+@Composable
+private fun forecastSentence(card: DoseCardData, previewDose: Int, delta: Double, stepLabel: String): String {
+    val outcomeLower = card.localizedOutcomeNameLower()
+    if (previewDose <= 1) {
+        return stringResource(R.string.ja_ext_g06_hub_forecast_none, outcomeLower)
+    }
+    val mag = "${abs(delta).roundToInt()}${card.outcomeSuffix}"
+    val lower = delta <= 0
+    return if (card.response.priorDominated) {
+        stringResource(
+            if (lower) R.string.ja_ext_g06_hub_forecast_lower_prior
+            else R.string.ja_ext_g06_hub_forecast_higher_prior,
+            stepLabel, mag, outcomeLower,
+        )
+    } else {
+        stringResource(
+            if (lower) R.string.ja_ext_g06_hub_forecast_lower_user
+            else R.string.ja_ext_g06_hub_forecast_higher_user,
+            stepLabel, mag, outcomeLower, card.response.nUser, stringResource(card.unitLabelRes),
+        )
+    }
+}
+
+@Composable
 private fun curveDescription(card: DoseCardData, r: DoseResponse): String =
-    "Dose-response curve. Each extra ${card.unitNoun} lines up with about " +
-        "${signed(r.perUnit, card.outcomeSuffix)} on ${card.outcomeName}, " +
-        if (r.priorDominated) "typical patterns." else "your own data."
+    stringResource(
+        if (r.priorDominated) R.string.ja_ext_g06_hub_curve_a11y_prior
+        else R.string.ja_ext_g06_hub_curve_a11y_user,
+        stringResource(card.unitNounRes),
+        signed(r.perUnit, card.outcomeSuffix),
+        card.localizedOutcomeName(),
+    )
 
 private fun signed(v: Double, suffix: String): String {
     val mag = abs(v)
@@ -662,9 +831,10 @@ private fun signed(v: Double, suffix: String): String {
     return "$sign$body$suffix"
 }
 
+@Composable
 private fun effectMagnitudeWord(d: Double): String = when {
-    abs(d) < 0.2 -> "negligible"
-    abs(d) < 0.5 -> "small"
-    abs(d) < 0.8 -> "moderate"
-    else -> "large"
+    abs(d) < 0.2 -> stringResource(R.string.ja_ext_g06_effect_mag_negligible)
+    abs(d) < 0.5 -> stringResource(R.string.ja_ext_g06_effect_mag_small)
+    abs(d) < 0.8 -> stringResource(R.string.ja_ext_g06_effect_mag_moderate)
+    else -> stringResource(R.string.ja_ext_g06_effect_mag_large)
 }

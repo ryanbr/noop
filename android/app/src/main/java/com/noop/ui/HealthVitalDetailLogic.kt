@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.annotation.StringRes
+import com.noop.R
 import com.noop.analytics.Baselines
 import com.noop.analytics.StepsDetailBucket
 import com.noop.analytics.StepsDetailDensity
@@ -241,10 +243,18 @@ internal fun vitalReadingRows(
     unit: String,
     strapDeviceId: String,
     format: (Double) -> String,
+    todayWord: String = "Today",
+    yesterdayWord: String = "Yesterday",
+    datePattern: String = "EEE d MMM",
 ): List<VitalReadingRow> =
     readings.asReversed().map { reading ->
         VitalReadingRow(
-            time = vitalReadingDateLabel(reading.day),
+            time = vitalReadingDateLabel(
+                reading.day,
+                todayWord = todayWord,
+                yesterdayWord = yesterdayWord,
+                datePattern = datePattern,
+            ),
             value = "${format(reading.value)} $unit".trim(),
             source = provenanceDisplayLabel(reading.source, strapDeviceId),
         )
@@ -256,25 +266,28 @@ internal fun vitalReadingDateLabel(
     day: String,
     today: LocalDate = LocalDate.now(),
     locale: Locale = Locale.getDefault(),
+    todayWord: String = "Today",
+    yesterdayWord: String = "Yesterday",
+    datePattern: String = "EEE d MMM",
 ): String {
     val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return day
-    val dated = date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+    val dated = date.format(DateTimeFormatter.ofPattern(datePattern, locale))
     return when (date) {
-        today -> "Today · ${date.format(DateTimeFormatter.ofPattern("EEE", locale))}"
-        today.minusDays(1) -> "Yesterday · ${date.format(DateTimeFormatter.ofPattern("EEE", locale))}"
+        today -> "$todayWord · ${date.format(DateTimeFormatter.ofPattern("EEE", locale))}"
+        today.minusDays(1) -> "$yesterdayWord · ${date.format(DateTimeFormatter.ofPattern("EEE", locale))}"
         else -> dated
     }
 }
 
-internal enum class VitalDetailRange(val label: String, val days: Long?) {
-    WEEK("W", 7),
-    TWO_WEEK("2W", 14),
-    THREE_WEEK("3W", 21),
-    MONTH("M", 30),
-    THREE_MONTH("3M", 90),
-    SIX_MONTH("6M", 180),
-    YEAR("1Y", 365),
-    ALL("ALL", null),
+internal enum class VitalDetailRange(val label: String, @StringRes val labelRes: Int, val days: Long?) {
+    WEEK("W", R.string.ja_ext_g04_range_w, 7),
+    TWO_WEEK("2W", R.string.ja_ext_g04_range_2w, 14),
+    THREE_WEEK("3W", R.string.ja_ext_g04_range_3w, 21),
+    MONTH("M", R.string.ja_ext_g04_range_m, 30),
+    THREE_MONTH("3M", R.string.ja_ext_g04_range_3m, 90),
+    SIX_MONTH("6M", R.string.ja_ext_g04_range_6m, 180),
+    YEAR("1Y", R.string.ja_ext_g04_range_1y, 365),
+    ALL("ALL", R.string.ja_ext_g04_range_all, null),
 }
 
 /** Android-facing view of the shared steps projection. Every chart-facing surface consumes this one

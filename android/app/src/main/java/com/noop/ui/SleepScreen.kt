@@ -527,7 +527,7 @@ fun SleepScreen(
     // data (strap off-body) is skipped by the carousel, so labelling by index makes two nights either
     // side of it read as consecutive and desyncs the "N nights ago" labels. Shared by the Rest hero
     // overline and the nav header so both name the SAME calendar night.
-    val nightLabel = nightRelativeLabel(
+    val nightLabel = localizedNightRelativeLabel(
         calendarNightsAgo(navDays, nightOffset, java.util.TimeZone.getDefault())
     )
 
@@ -604,7 +604,7 @@ fun SleepScreen(
 
     LazyScreenScaffold(
         title = uiString(R.string.l10n_sleep_screen_sleep_3cac34e6),
-        subtitle = "Last night, read in two seconds.",
+        subtitle = stringResource(R.string.ja_ext_g01_sleep_screen_subtitle),
         listState = sleepListState,   // #sleep-layout: the hold-to-drag frame loop drives this list state
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the static time-of-day liquid sky
         // settles into the theme canvas behind the header + hero, bled full-width up behind the status bar
@@ -719,7 +719,7 @@ fun SleepScreen(
                     score = if (night != null) heroPerformanceScore(night, days, imported)
                             else tilesModel?.performance?.latest,
                     asleepMin = model?.stages?.asleep,
-                    source = restHeroSource(imported, night?.dayKey ?: days.lastOrNull()?.day, activeIsOura),
+                    source = stringResource(restHeroSourceRes(imported, night?.dayKey ?: days.lastOrNull()?.day, activeIsOura)),
                     overline = nightLabel,
                 )
             }
@@ -768,7 +768,16 @@ fun SleepScreen(
                             vm.repo.upsertMetricSeries(listOf(mark.metricPoint("my-whoop")))
                         }
                     }
-                    Toast.makeText(context, mark.confirmation(), Toast.LENGTH_SHORT).show()
+                    val clockText = java.text.DateFormat.getTimeInstance(
+                        java.text.DateFormat.SHORT,
+                        Locale.getDefault(),
+                    ).format(Date(mark.tsMs))
+                    val confirmMsg = context.getString(
+                        if (type == SleepMarkType.BEDTIME) R.string.ja_ext_g01_sleep_mark_logged_bedtime
+                        else R.string.ja_ext_g01_sleep_mark_logged_wake,
+                        clockText,
+                    )
+                    Toast.makeText(context, confirmMsg, Toast.LENGTH_SHORT).show()
                 },
             )
                     }
@@ -848,7 +857,7 @@ fun SleepScreen(
                         // pickers used to do exactly that): tell the user why nothing changed. (#940)
                         Toast.makeText(
                             context,
-                            "That time can't be saved (it lands in the future or ends before it starts).",
+                            context.getString(R.string.ja_ext_g01_sleep_time_cannot_be_saved),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -1031,7 +1040,11 @@ private fun SleepAlarmsEntry(onOpenAlarms: () -> Unit) {
 @Composable
 internal fun SleepMarkCard(onMark: (SleepMarkType) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(title = uiString(R.string.l10n_sleep_screen_sleep_marks_8e9b86f0), overline = "Tap to log", trailing = "Phase 1")
+        SectionHeader(
+            title = uiString(R.string.l10n_sleep_screen_sleep_marks_8e9b86f0),
+            overline = stringResource(R.string.ja_ext_g01_sleep_tap_to_log),
+            trailing = stringResource(R.string.ja_ext_g01_sleep_phase_1),
+        )
         NoopCard(tint = Palette.restColor) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -1107,9 +1120,9 @@ private fun SleepUndoBanner(undo: SleepUndoState, onUndo: () -> Unit) {
     // reversible, and as clearly stated, as an outright delete. Count-free wording so one dropped fragment
     // and several read the same (no plural forms in the Android catalogue yet).
     val message = when {
-        undo.fromEdit -> uiString(R.string.l10n_sleep_screen_sleep_outside_the_new_times_was_6229881e)
-        session.userEdited -> "Sleep deleted."
-        else -> "Sleep deleted. NOOP won't detect sleep between $startText and $endText again."
+        undo.fromEdit -> stringResource(R.string.l10n_sleep_screen_sleep_outside_the_new_times_was_6229881e)
+        session.userEdited -> stringResource(R.string.ja_ext_g01_sleep_deleted_short)
+        else -> stringResource(R.string.ja_ext_g01_sleep_deleted_suppressed, startText, endText)
     }
     NoopCard(tint = Palette.restColor) {
         Row(
@@ -1143,7 +1156,12 @@ private fun DeletedSleepWindowsCard(
     onHide: (DismissedSleep) -> Unit,
     onRecompute: (DismissedSleep) -> Unit,
 ) {
-    val dateFmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
+    val dateFmt = remember(Locale.getDefault()) {
+        SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdHHmm"),
+            Locale.getDefault(),
+        )
+    }
     NoopCard(tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space2)) {
@@ -1241,7 +1259,11 @@ private val LIQUID_HERO_RADIUS: Dp = 26.dp
 @Composable
 private fun RestHero(score: Double?, asleepMin: Double?, source: String, overline: String) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Sleep performance", overline = overline, trailing = "Rest")
+        SectionHeader(
+            stringResource(R.string.ja_ext_g01_sleep_performance),
+            overline = overline,
+            trailing = stringResource(R.string.trends_rest),
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1269,7 +1291,7 @@ private fun RestHero(score: Double?, asleepMin: Double?, source: String, overlin
                         tint = Palette.restColor,
                         diameter = 184.dp,
                     )
-                    Text(sleepScoreWord(score), style = NoopType.subhead, color = Palette.textSecondary)
+                    Text(stringResource(sleepScoreWordRes(score)), style = NoopType.subhead, color = Palette.textSecondary)
                 } else {
                     // No 0–100 score for the night — lead with hours slept as a big rounded headline
                     // whose minutes tick up on appear (the same count-up the scored hero rolls). Mirrors the
@@ -1411,9 +1433,14 @@ private fun Hero(
             // An Oura night's stages are the ring's RAW on-device SleepNet classification (decoded off the
             // 0x49 phase stream), NOT a NOOP approximation — so it gets its own honest caption instead of the
             // "approx. stages (on-device)" one that describes NOOP's own sparse-motion staging.
-            val stageCaption = if (activeIsOura) " · raw on-device stages" else " · approx. stages (on-device)"
-            val subtitle = "${durationText(inBedMin)} in bed · ${display.efficiencyText} efficiency" +
-                (if (display.realSegments != null) stageCaption else "")
+            val subtitle = when {
+                display.realSegments == null ->
+                    stringResource(R.string.ja_ext_g01_sleep_stages_subtitle, durationText(inBedMin), display.efficiencyText)
+                activeIsOura ->
+                    stringResource(R.string.ja_ext_g01_sleep_stages_subtitle_raw, durationText(inBedMin), display.efficiencyText)
+                else ->
+                    stringResource(R.string.ja_ext_g01_sleep_stages_subtitle_approx, durationText(inBedMin), display.efficiencyText)
+            }
             // iOS #988 port: true per-epoch segments (≥ 2 — a single run has no transitions to lay
             // out) get the per-stage timeline rows; the rows ARE the legend, so no footer. Anything
             // else keeps the honest proportional strip + StageBreakdownRows footer.
@@ -1623,9 +1650,9 @@ private fun NapsCard(
             if (naps.isNotEmpty()) {
                 // Main / Nap(s) / Total split — only meaningful once a nap exists. Total = main + naps.
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    NapSummaryCell("Main sleep", durationText(mainMin), Modifier.weight(1f))
-                    NapSummaryCell("Nap(s)", durationText(napMin), Modifier.weight(1f))
-                    NapSummaryCell("Total", durationText(mainMin + napMin), Modifier.weight(1f))
+                    NapSummaryCell(stringResource(R.string.settings_day_cycle_sleep), durationText(mainMin), Modifier.weight(1f))
+                    NapSummaryCell(stringResource(R.string.ja_ext_g01_sleep_naps_cell), durationText(napMin), Modifier.weight(1f))
+                    NapSummaryCell(stringResource(R.string.ja_ext_g01_sleep_total_cell), durationText(mainMin + napMin), Modifier.weight(1f))
                 }
             }
             if (naps.isEmpty()) {
@@ -1665,11 +1692,9 @@ private fun OuraRawStagesNote() {
         verticalAlignment = Alignment.Top,
         modifier = Modifier.padding(horizontal = 2.dp),
     ) {
-        SourceBadge(text = "Raw on-device stages", tint = Palette.restColor)
+        SourceBadge(text = stringResource(R.string.ja_ext_g01_oura_raw_stages_badge), tint = Palette.restColor)
         Text(
-            "This split is the ring's raw on-device classification read over Bluetooth, not the adjusted " +
-                "stages the Oura app shows. Expect more Awake and less Deep/REM here than in the Oura app " +
-                "for the same night.",
+            stringResource(R.string.ja_ext_g01_oura_raw_stages_body),
             style = NoopType.caption,
             color = Palette.textTertiary,
         )
@@ -1861,7 +1886,7 @@ private fun MainSleepFooter(
     habitualMidsleepSec: Long?,
     activeIsOura: Boolean = false,
 ) {
-    val reason = mainSleepReasonText(listOf(main) + naps, habitualMidsleepSec)
+    val reason = localizedMainSleepReasonText(listOf(main) + naps, habitualMidsleepSec)
     // C4 — the real merge winner, the SAME wording the By-Day badge uses ("Oura" / "On-device" / "Whoop" /
     // "Apple Health"), keyed on the main block's source. A persisted Oura night already carries the ring id
     // (→ "Oura" from daySourceBadge); a night that merely COMPUTED under a live Oura strap reads "On-device"
@@ -1869,10 +1894,17 @@ private fun MainSleepFooter(
     val base = daySourceBadge(main.deviceId)
     val (sourceText, sourceTint) =
         if (base.first == "On-device" && activeIsOura) "Oura" to Palette.restColor else base
+    val localizedSourceText = when (sourceText) {
+        "On-device" -> stringResource(R.string.today_source_on_device)
+        "Oura" -> stringResource(R.string.today_source_oura)
+        "Whoop" -> stringResource(R.string.today_source_whoop)
+        "Apple Health" -> stringResource(R.string.today_source_apple_health)
+        else -> sourceText
+    }
     var showWhy by remember(main.startTs) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SourceBadge(text = sourceText, tint = sourceTint)
+            SourceBadge(text = localizedSourceText, tint = sourceTint)
             Spacer(Modifier.weight(1f))
             if (reason != null) {
                 Row(
@@ -1924,6 +1956,27 @@ internal fun mainSleepReasonText(blocks: List<SleepSession>, habitualMidsleepSec
             "Picked as your main sleep because it was your longest block ($dur), near your usual bedtime."
         SleepStageTotals.MainNightReason.alignedToUsual ->
             "Picked as your main sleep because it started near your usual sleep time."
+    }
+}
+
+/** Localized twin of [mainSleepReasonText] for Compose surfaces. */
+@Composable
+private fun localizedMainSleepReasonText(blocks: List<SleepSession>, habitualMidsleepSec: Long?): String? {
+    val sel = SleepStageTotals.mainNightSelection(
+        blocks.map { SleepStageTotals.NightBlock(it.effectiveStartTs, it.endTs) },
+        uiTzOffsetSec(),
+        habitualMidsleepSec,
+    ) ?: return null
+    val dur = durationText(sel.asleepSec / 60.0)
+    return when (sel.reason) {
+        SleepStageTotals.MainNightReason.onlyBlock ->
+            stringResource(R.string.ja_ext_g01_main_sleep_reason_only_block)
+        SleepStageTotals.MainNightReason.longest ->
+            stringResource(R.string.ja_ext_g01_main_sleep_reason_longest, dur)
+        SleepStageTotals.MainNightReason.longestNearUsual ->
+            stringResource(R.string.ja_ext_g01_main_sleep_reason_longest_near_usual, dur)
+        SleepStageTotals.MainNightReason.alignedToUsual ->
+            stringResource(R.string.ja_ext_g01_main_sleep_reason_aligned_to_usual)
     }
 }
 
@@ -1992,7 +2045,9 @@ private fun NapRow(
             IconButton(onClick = { editingStart = true }) {
                 Icon(
                     Icons.Filled.Edit,
-                    contentDescription = if (nap.userEdited) "Edit nap times (edited)" else "Edit nap times",
+                    contentDescription = stringResource(
+                        if (nap.userEdited) R.string.ja_ext_g01_nap_edit_times_edited else R.string.ja_ext_g01_nap_edit_times,
+                    ),
                     tint = Palette.restColor,
                     modifier = Modifier.size(18.dp),
                 )
@@ -2043,7 +2098,7 @@ private fun NapRow(
                     editingEnd = true
                 },
                 startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), true,
-            ).apply { setTitle("Nap started") }
+            ).apply { setTitle(context.getString(R.string.ja_ext_g01_sleep_nap_started)) }
             dialog.setOnDismissListener { editingStart = false }
             dialog.show()
             onDispose { runCatching { dialog.dismiss() } }
@@ -2069,7 +2124,7 @@ private fun NapRow(
                     pendingStart = 0L
                 },
                 endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), true,
-            ).apply { setTitle("Nap ended") }
+            ).apply { setTitle(context.getString(R.string.ja_ext_g01_sleep_nap_ended)) }
             dialog.setOnDismissListener { editingEnd = false }
             dialog.show()
             onDispose { runCatching { dialog.dismiss() } }
@@ -2167,6 +2222,14 @@ private fun StageTimelineRow(
     val segColor = if (dimmed) Palette.textTertiary.copy(alpha = 0.55f) else color
     val pctColor = if (dimmed) Palette.textTertiary else color
     val shape = RoundedCornerShape(Metrics.stageRowCorner)
+    val displayLabel = localizedSleepStage(label)
+    val clickLabel = stringResource(R.string.ja_ext_g01_sleep_stage_highlight_action)
+    val rowDesc = stringResource(
+        R.string.l10n_sleep_screen_label_durationtext_minutes_percent_percent_of_6ab7ae87,
+        displayLabel,
+        durationText(minutes),
+        percent,
+    )
     Column(
         verticalArrangement = Arrangement.spacedBy(Metrics.space6),
         modifier = Modifier
@@ -2174,15 +2237,15 @@ private fun StageTimelineRow(
             .clip(shape)
             .background(Palette.textPrimary.copy(alpha = 0.045f))
             .then(if (selected) Modifier.border(1.5.dp, Palette.hairlineStrong, shape) else Modifier)
-            .clickable(onClickLabel = "Highlights this stage on the sleep chart", onClick = onTap)
+            .clickable(onClickLabel = clickLabel, onClick = onTap)
             .padding(horizontal = Metrics.stageRowPadH, vertical = Metrics.stageRowPadV)
             .semantics(mergeDescendants = true) {
-                contentDescription = uiString(R.string.l10n_sleep_screen_label_durationtext_minutes_percent_percent_of_6ab7ae87, label, durationText(minutes), percent)
+                contentDescription = rowDesc
             },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                label.uppercase(Locale.getDefault()),
+                displayLabel.uppercase(Locale.getDefault()),
                 style = NoopType.overline,
                 color = Palette.textPrimary,
                 maxLines = 1,
@@ -2260,7 +2323,7 @@ private fun StageInsight(selectedStage: String?, s: Stages) {
         "Light" -> stageInsightLine("Light", s.light, stageSharePercent("Light", s))
         "Deep" -> stageInsightLine("Deep", s.deep, stageSharePercent("Deep", s))
         "REM" -> stageInsightLine("REM", s.rem, stageSharePercent("REM", s))
-        else -> "Tap a stage to highlight it across the night."
+        else -> stringResource(R.string.ja_ext_g01_sleep_stage_tap_hint)
     }
     Box(
         modifier = Modifier.fillMaxWidth().height(Metrics.stageInsightHeight),
@@ -2270,8 +2333,14 @@ private fun StageInsight(selectedStage: String?, s: Stages) {
     }
 }
 
+@Composable
 private fun stageInsightLine(label: String, minutes: Double, percent: Int): String =
-    "$label tonight: ${durationText(minutes)} — $percent% of the night."
+    stringResource(
+        R.string.ja_ext_g01_sleep_stage_insight_line,
+        localizedSleepStage(label),
+        durationText(minutes),
+        percent,
+    )
 
 /**
  * The night's four stages as whole percentages that sum to exactly 100 (largest-remainder), keyed by

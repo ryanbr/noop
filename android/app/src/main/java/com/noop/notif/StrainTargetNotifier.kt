@@ -78,11 +78,12 @@ object StrainTargetNotifier {
             )
         ) return
         // Non-null: shouldNotify above required target != null before returning true.
-        val copy = StrainTargetPolicy.copy(target21!!)
+        val title = context.getString(R.string.l10n_notifications_settings_screen_optimal_strain_reached_2862ec2b)
+        val body = context.getString(R.string.ja_ext_g09_strain_target_body, target21!!)
         runCatching {
             if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
             ensureChannel(context)
-            post(context, STRAIN_TARGET_NOTIF_ID, copy.first, copy.second)
+            post(context, STRAIN_TARGET_NOTIF_ID, title, body)
             // Mark fired only after a successful post, so a notifications-disabled day still notifies once
             // they're re-enabled while the same day still shows the reached target.
             NoopPrefs.setReportStrainTargetDay(context, day)
@@ -116,10 +117,11 @@ object StrainTargetNotifier {
             if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
             mgr.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Daily reports",
+                    CHANNEL_ID,
+                    context.getString(R.string.l10n_notifications_settings_screen_daily_reports_c1a22a74),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "A morning recap and post-workout summary, after your strap syncs."
+                    description = context.getString(R.string.ja_ext_g09_daily_reports_channel_desc)
                 },
             )
         }

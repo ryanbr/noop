@@ -112,17 +112,12 @@ object RhythmConsent {
 
     /** The points the user must read before turning the feature on (spec §9). No condition
      *  name, no diagnosis, no "consider a clinician" verdict. Kept identical to macOS. */
-    val points: List<Pair<String, String>> = listOf(
-        "Experimental, and not a medical device" to
-            "This is an experimental wellness visualization of your beat-to-beat timing. It is NOT an ECG, and it cannot diagnose, detect, or rule out any heart condition.",
-        "It is a picture, not a verdict" to
-            "It shows the shape of your heartbeat timing and a plain-language description of how steady it looked. It does not tell you whether anything is right or wrong.",
-        "Variation is normal and often benign" to
-            "Beat-to-beat timing varies for many ordinary reasons: breathing, movement, an imperfect optical reading, or the occasional extra or skipped beat that most healthy people have.",
-        "It is not a substitute for a professional" to
-            "If you feel unwell or are worried about your heart, contact a qualified professional; in an emergency, your local emergency service. Do not rely on NOOP.",
-        "Everything stays on your device" to
-            "All of this is computed on your own device from data you already have. No heartbeat data leaves it.",
+    val points: List<Pair<Int, Int>> = listOf(
+        R.string.ja_ext_g06_rhythm_consent_head_1 to R.string.ja_ext_g06_rhythm_consent_body_1,
+        R.string.ja_ext_g06_rhythm_consent_head_2 to R.string.ja_ext_g06_rhythm_consent_body_2,
+        R.string.ja_ext_g06_rhythm_consent_head_3 to R.string.ja_ext_g06_rhythm_consent_body_3,
+        R.string.ja_ext_g06_rhythm_consent_head_4 to R.string.ja_ext_g06_rhythm_consent_body_4,
+        R.string.l10n_app_changelog_everything_stays_on_your_device_575125e9 to R.string.ja_ext_g06_rhythm_consent_body_5,
     )
 }
 
@@ -143,10 +138,10 @@ fun RhythmConsentGate(
     Surface(modifier = Modifier.fillMaxSize(), color = Palette.surfaceBase) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(40.dp))
-            Text(uiString(R.string.l10n_rhythm_screen_before_you_turn_on_rhythm_e85a832c), style = NoopType.title1, color = Palette.textPrimary)
+            Text(stringResource(R.string.l10n_rhythm_screen_before_you_turn_on_rhythm_e85a832c), style = NoopType.title1, color = Palette.textPrimary)
             Spacer(Modifier.height(4.dp))
             Text(
-                uiString(R.string.l10n_rhythm_screen_an_experimental_picture_of_your_beat_966289c6),
+                stringResource(R.string.l10n_rhythm_screen_an_experimental_picture_of_your_beat_966289c6),
                 style = NoopType.subhead, color = Palette.textSecondary,
             )
             Spacer(Modifier.height(20.dp))
@@ -157,12 +152,12 @@ fun RhythmConsentGate(
             ) {
                 RhythmConsent.points.forEach { (head, body) ->
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(head, style = NoopType.headline, color = Palette.textPrimary)
-                        Text(body, style = NoopType.footnote, color = Palette.textSecondary)
+                        Text(stringResource(head), style = NoopType.headline, color = Palette.textPrimary)
+                        Text(stringResource(body), style = NoopType.footnote, color = Palette.textSecondary)
                     }
                 }
                 Text(
-                    uiString(R.string.l10n_rhythm_screen_this_is_a_wellness_visualization_not_3409b935),
+                    stringResource(R.string.l10n_rhythm_screen_this_is_a_wellness_visualization_not_3409b935),
                     style = NoopType.footnote, color = Palette.textTertiary,
                 )
             }
@@ -176,7 +171,7 @@ fun RhythmConsentGate(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    uiString(R.string.l10n_rhythm_screen_i_understand_this_is_an_experimental_3dab06e6),
+                    stringResource(R.string.l10n_rhythm_screen_i_understand_this_is_an_experimental_3dab06e6),
                     style = NoopType.footnote, color = Palette.textPrimary,
                     modifier = Modifier.padding(top = 14.dp),
                 )
@@ -191,11 +186,11 @@ fun RhythmConsentGate(
                     contentColor = Palette.goldDeepText,
                 ),
             ) {
-                Text(uiString(R.string.l10n_rhythm_screen_turn_on_rhythm_2275168c), style = NoopType.body)
+                Text(stringResource(R.string.l10n_rhythm_screen_turn_on_rhythm_2275168c), style = NoopType.body)
             }
             if (onCancel != null) {
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-                    Text(uiString(R.string.l10n_rhythm_screen_not_now_e4571490), style = NoopType.body, color = Palette.gold)
+                    Text(stringResource(R.string.l10n_rhythm_screen_not_now_e4571490), style = NoopType.body, color = Palette.gold)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -256,19 +251,19 @@ private fun RhythmVisualization(
     // only on-screen cards compose + are accessibility-walked, with the LazyColumn's `spacedBy(20.dp)`
     // reproducing the eager column's inter-card spacing exactly. The Poincaré PlotCard is the heavy one.
     LazyScreenScaffold(
-        title = uiString(R.string.l10n_rhythm_screen_rhythm_c715bb28),
-        subtitle = "An experimental picture of your beat-to-beat timing",
+        title = stringResource(R.string.l10n_rhythm_screen_rhythm_c715bb28),
+        subtitle = stringResource(R.string.ja_ext_g06_rhythm_subtitle),
         trailing = if (onClose != null) {
             {
                 IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = uiString(R.string.l10n_rhythm_screen_close_rhythm_e0239fa8), tint = Palette.textTertiary)
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.l10n_rhythm_screen_close_rhythm_e0239fa8), tint = Palette.textTertiary)
                 }
             }
         } else {
             null
         },
     ) {
-        item { SourceBadge("Experimental", tint = Palette.restColor) }
+        item { SourceBadge(stringResource(R.string.ja_ext_g06_experimental), tint = Palette.restColor) }
 
         if (allPoints.isEmpty()) {
             item { RhythmEmptyStateNote(emptyReason) }
@@ -290,24 +285,23 @@ private fun RhythmVisualization(
  * #1360: a TRUTHFUL empty state. When every window was refused for a *capture* reason the device can
  * never satisfy — its beats arrive banked, or it records no stillness signal at all — say so, instead of
  * the "try again after a settled night" copy that is a lie when tomorrow is structurally identical.
- * GATHERING_DATA/NONE keep the original "no clear reading yet" wording (a genuine try-again). The bodies
- * are English literals matching the screen's existing empty-state body (localized copy follows when the
- * Android rhythm loader lands — the screen is not yet fed real windows). Twin of the Swift `emptyState`.
+ * GATHERING_DATA/NONE keep the original "no clear reading yet" wording (a genuine try-again). Twin of the
+ * Swift `emptyState`.
  */
 @Composable
 private fun RhythmEmptyStateNote(reason: RhythmEmptyState) {
     when (reason) {
         RhythmEmptyState.DEVICE_BANKS_BEATS -> DataPendingNote(
-            title = uiString(R.string.l10n_rhythm_screen_this_device_can_t_support_a_bb41aada),
-            body = "Rhythm needs beat-to-beat timing measured one beat at a time. Your device stores its heartbeats in batches, so the exact spacing between them isn't recoverable. Nothing is wrong with your night.",
+            title = stringResource(R.string.l10n_rhythm_screen_this_device_can_t_support_a_bb41aada),
+            body = stringResource(R.string.ja_ext_g06_rhythm_empty_banked),
         )
         RhythmEmptyState.DEVICE_NO_MOTION -> DataPendingNote(
-            title = uiString(R.string.l10n_rhythm_screen_this_device_can_t_support_a_bb41aada),
-            body = "Rhythm reads only during still, resting windows, and this device doesn't record the stillness signal it needs to find them. Nothing is wrong with your night.",
+            title = stringResource(R.string.l10n_rhythm_screen_this_device_can_t_support_a_bb41aada),
+            body = stringResource(R.string.ja_ext_g06_rhythm_empty_no_motion),
         )
         RhythmEmptyState.NONE, RhythmEmptyState.GATHERING_DATA -> DataPendingNote(
-            title = uiString(R.string.l10n_rhythm_screen_no_clear_reading_yet_92f40443),
-            body = "Rhythm only looks during quiet, still, resting windows, so it needs a calm night's worth of steady beats. Once there's a clean window, the scatter and its description show here.",
+            title = stringResource(R.string.l10n_rhythm_screen_no_clear_reading_yet_92f40443),
+            body = stringResource(R.string.ja_ext_g06_rhythm_empty_gathering),
         )
     }
 }
@@ -323,7 +317,7 @@ private fun SummaryCard(
     NoopCard(padding = 18.dp, tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Overline("Last night", modifier = Modifier.weight(1f))
+                Overline(stringResource(R.string.today_card_sleep_subtitle), modifier = Modifier.weight(1f))
                 ConfidencePill(headline = headline, readable = night?.readableWindows)
             }
             StatusChip(label)
@@ -370,14 +364,17 @@ private fun StatusChip(label: RhythmRegularity) {
 private fun ConfidencePill(headline: RhythmScreener.WindowResult?, readable: Int?) {
     when (headline?.confidence ?: RhythmConfidence.CALIBRATING) {
         RhythmConfidence.SOLID ->
-            StatePill("Solid", tone = StrandTone.Accent)
+            StatePill(stringResource(R.string.scoring_guide_solid), tone = StrandTone.Accent)
         RhythmConfidence.BUILDING ->
             StatePill(
-                if ((readable ?: 0) <= 1) "Building · 1 window" else "Building",
+                stringResource(
+                    if ((readable ?: 0) <= 1) R.string.ja_ext_g06_rhythm_building_one_window
+                    else R.string.scoring_guide_building,
+                ),
                 tone = StrandTone.Warning,
             )
         RhythmConfidence.CALIBRATING ->
-            StatePill("Calibrating", tone = StrandTone.Neutral)
+            StatePill(stringResource(R.string.today_calibrating), tone = StrandTone.Neutral)
     }
 }
 
@@ -387,7 +384,7 @@ private fun ConfidencePill(headline: RhythmScreener.WindowResult?, readable: Int
 private fun PlotCard(points: List<RhythmScreener.PoincarePoint>) {
     NoopCard(padding = 18.dp, tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Beat-to-beat scatter")
+            Overline(stringResource(R.string.ja_ext_g06_rhythm_scatter_title))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -405,7 +402,7 @@ private fun PlotCard(points: List<RhythmScreener.PoincarePoint>) {
                 )
             }
             Text(
-                uiString(R.string.l10n_rhythm_screen_each_dot_pairs_one_heartbeat_interval_07a1502c),
+                stringResource(R.string.l10n_rhythm_screen_each_dot_pairs_one_heartbeat_interval_07a1502c),
                 style = NoopType.footnote, color = Palette.textTertiary,
             )
         }
@@ -472,40 +469,43 @@ private fun PoincarePlot(
 @Composable
 private fun StatsCard(headline: RhythmScreener.WindowResult?) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(title = uiString(R.string.l10n_rhythm_screen_the_numbers_7b3cbf64), overline = "Descriptive stats")
+        SectionHeader(
+            title = stringResource(R.string.l10n_rhythm_screen_the_numbers_7b3cbf64),
+            overline = stringResource(R.string.ja_ext_g06_rhythm_descriptive_stats),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_short_axis_66a0b7bf), value = fmt(headline?.sd1, "%.0f"),
+                label = stringResource(R.string.l10n_rhythm_screen_short_axis_66a0b7bf), value = fmt(headline?.sd1, "%.0f"),
                 caption = "SD1 · ms", accent = Palette.restBright,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_long_axis_02300830), value = fmt(headline?.sd2, "%.0f"),
+                label = stringResource(R.string.l10n_rhythm_screen_long_axis_02300830), value = fmt(headline?.sd2, "%.0f"),
                 caption = "SD2 · ms", accent = Palette.restColor,
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_cloud_shape_2a745ff0), value = fmt(headline?.sd1sd2, "%.2f"),
-                caption = "SD1:SD2 ratio", accent = Palette.metricCyan,
+                label = stringResource(R.string.l10n_rhythm_screen_cloud_shape_2a745ff0), value = fmt(headline?.sd1sd2, "%.2f"),
+                caption = stringResource(R.string.ja_ext_g06_rhythm_caption_sd1_sd2_ratio), accent = Palette.metricCyan,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_beat_to_beat_34a3a652), value = percent(headline?.normRmssd),
-                caption = "variation index", accent = Palette.metricPurple,
+                label = stringResource(R.string.l10n_rhythm_screen_beat_to_beat_34a3a652), value = percent(headline?.normRmssd),
+                caption = stringResource(R.string.ja_ext_g06_rhythm_caption_variation_index), accent = Palette.metricPurple,
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_extra_skipped_4a153489), value = percent(headline?.ectopicFraction),
-                caption = "of beats", accent = Palette.restColor,
+                label = stringResource(R.string.l10n_rhythm_screen_extra_skipped_4a153489), value = percent(headline?.ectopicFraction),
+                caption = stringResource(R.string.ja_ext_g06_rhythm_caption_of_beats), accent = Palette.restColor,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = uiString(R.string.l10n_rhythm_screen_beats_read_15da45e3), value = headline?.nBeats?.toString() ?: "—",
-                caption = "clean intervals", accent = Palette.textSecondary,
+                label = stringResource(R.string.l10n_rhythm_screen_beats_read_15da45e3), value = headline?.nBeats?.toString() ?: "—",
+                caption = stringResource(R.string.ja_ext_g06_rhythm_caption_clean_intervals), accent = Palette.textSecondary,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -518,9 +518,9 @@ private fun StatsCard(headline: RhythmScreener.WindowResult?) {
 private fun MethodologyCard() {
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Overline("How this is measured")
+            Overline(stringResource(R.string.ja_ext_g06_rhythm_how_measured))
             Text(
-                uiString(R.string.l10n_rhythm_screen_during_quiet_still_resting_windows_noop_45488969),
+                stringResource(R.string.l10n_rhythm_screen_during_quiet_still_resting_windows_noop_45488969),
                 style = NoopType.footnote, color = Palette.textTertiary,
             )
         }
@@ -545,7 +545,7 @@ private fun RhythmDisclaimerNote() {
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                uiString(R.string.l10n_rhythm_screen_experimental_wellness_visualization_not_a_diagnosis_0745e8b7),
+                stringResource(R.string.l10n_rhythm_screen_experimental_wellness_visualization_not_a_diagnosis_0745e8b7),
                 style = NoopType.footnote, color = Palette.textTertiary,
             )
         }
@@ -556,22 +556,24 @@ private fun RhythmDisclaimerNote() {
 
 /** SHORT neutral status word inside the status chip (compact, so the chip reads like OpenStrap's; the
  *  sentence-length [headlineDetail] carries the description below). Twin of Swift `chipLabel`. */
+@Composable
 private fun chipLabel(label: RhythmRegularity): String = when (label) {
-    RhythmRegularity.STEADY -> "Steady"
-    RhythmRegularity.OCCASIONAL_ECTOPY -> "Some variation"
-    RhythmRegularity.VARIED -> "More varied"
-    RhythmRegularity.UNREADABLE -> "No clear reading"
+    RhythmRegularity.STEADY -> stringResource(R.string.ja_ext_g06_rhythm_chip_steady)
+    RhythmRegularity.OCCASIONAL_ECTOPY -> stringResource(R.string.ja_ext_g06_rhythm_chip_some_variation)
+    RhythmRegularity.VARIED -> stringResource(R.string.ja_ext_g06_rhythm_chip_more_varied)
+    RhythmRegularity.UNREADABLE -> stringResource(R.string.ja_ext_g06_rhythm_chip_no_clear_reading)
 }
 
+@Composable
 private fun headlineDetail(label: RhythmRegularity): String = when (label) {
     RhythmRegularity.STEADY ->
-        "Across the quiet windows we could read, your beat-to-beat timing held a tight, even shape."
+        stringResource(R.string.ja_ext_g06_rhythm_detail_steady)
     RhythmRegularity.OCCASIONAL_ECTOPY ->
-        "Mostly steady, with a few isolated extra or skipped beats. Very common and usually nothing."
+        stringResource(R.string.ja_ext_g06_rhythm_detail_occasional)
     RhythmRegularity.VARIED ->
-        "The scatter looked rounder and more spread out than a tight, steady beat. This has many ordinary causes and is not a diagnosis."
+        stringResource(R.string.ja_ext_g06_rhythm_detail_varied)
     RhythmRegularity.UNREADABLE ->
-        "There wasn't a calm, still window clean enough to describe. Try again after a settled night."
+        stringResource(R.string.ja_ext_g06_rhythm_detail_unreadable)
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────────────────────

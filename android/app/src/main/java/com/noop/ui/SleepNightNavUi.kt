@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -212,7 +213,7 @@ internal fun NightNavHeader(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Overline("Bedtime", color = Palette.textTertiary)
+                            Overline(stringResource(R.string.l10n_caffeine_log_bedtime_e3cb8bd6), color = Palette.textTertiary)
                             Spacer(Modifier.height(Metrics.space4))
                             Text(bedText, style = NoopType.headline, color = Palette.textPrimary)
                         }
@@ -228,7 +229,7 @@ internal fun NightNavHeader(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Overline("Wake-up", color = Palette.textTertiary)
+                            Overline(stringResource(R.string.ja_ext_g01_sleep_wake_up), color = Palette.textTertiary)
                             Spacer(Modifier.height(Metrics.space4))
                             Text(wakeText, style = NoopType.headline, color = Palette.textPrimary)
                         }
@@ -302,7 +303,7 @@ internal fun NightNavHeader(
                         },
                         startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), true,
                     ).apply {
-                        setTitle("Bedtime")
+                        setTitle(context.getString(R.string.l10n_caffeine_log_bedtime_e3cb8bd6))
                         setOnDismissListener {
                             editingBed = false
                             if (sleepEditDraft != null) showTimeChoice = true
@@ -356,7 +357,7 @@ internal fun NightNavHeader(
                         },
                         endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE), true,
                     ).apply {
-                        setTitle("Wake-up time")
+                        setTitle(context.getString(R.string.ja_ext_g01_sleep_edit_wake_time))
                         setOnDismissListener {
                             editingWake = false
                             if (sleepEditDraft != null) showTimeChoice = true
@@ -367,7 +368,7 @@ internal fun NightNavHeader(
                 endCal.get(Calendar.YEAR), endCal.get(Calendar.MONTH), endCal.get(Calendar.DAY_OF_MONTH),
             ).apply {
                 datePicker.maxDate = System.currentTimeMillis()
-                setTitle("Wake-up date")
+                setTitle(context.getString(R.string.ja_ext_g01_sleep_edit_wake_date))
                 setOnDismissListener {
                     if (editingWake && !dateChosen) {
                         editingWake = false
@@ -436,7 +437,7 @@ internal fun NightNavHeader(
                 startCal.get(Calendar.HOUR_OF_DAY),
                 startCal.get(Calendar.MINUTE),
                 true,
-            ).apply { setTitle("Nap started") }
+            ).apply { setTitle(context.getString(R.string.ja_ext_g01_sleep_nap_started)) }
             dialog.setOnDismissListener { addingNapStart = false }
             dialog.show()
             onDispose { runCatching { dialog.dismiss() } }
@@ -466,7 +467,7 @@ internal fun NightNavHeader(
                 endCal.get(Calendar.HOUR_OF_DAY),
                 endCal.get(Calendar.MINUTE),
                 true,
-            ).apply { setTitle("Nap ended") }
+            ).apply { setTitle(context.getString(R.string.ja_ext_g01_sleep_nap_ended)) }
             dialog.setOnDismissListener { addingNapEnd = false }
             dialog.show()
             onDispose { runCatching { dialog.dismiss() } }
@@ -526,7 +527,7 @@ internal fun NightNavHeader(
                     // the gold pop lives only on the date text below.
                     .background(Palette.surfaceInset)
                     .border(Metrics.divider, Palette.hairline, blockShape)
-                    .clickable(enabled = onPickNightDate != null, onClickLabel = "Pick night date") { showDatePicker = true }
+                    .clickable(enabled = onPickNightDate != null, onClickLabel = stringResource(R.string.ja_ext_g01_sleep_pick_night_date)) { showDatePicker = true }
                     .padding(vertical = Metrics.selectorPadding, horizontal = Metrics.selectorPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

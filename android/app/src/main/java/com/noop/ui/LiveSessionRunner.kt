@@ -1,6 +1,8 @@
 package com.noop.ui
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.noop.R
 import com.noop.analytics.LiveSessionEngine
 import com.noop.data.LiveSessionRow
 import com.noop.protocol.LiveSessionHaptics
@@ -257,21 +259,26 @@ object LiveSessionPrefs {
 // MARK: - Pure summary helpers (verdict + streak), Context-free so they are JVM-testable
 
 /**
- * One-line plain-English verdict for the summary, from the three accrued buckets. Honest tiers: under a
- * scoreable minute it refuses to judge; ~70%+ in-band is a clean match; then the dominant miss names
- * itself. Never a number dressed up as praise.
+ * One-line plain-English verdict resource for the summary, from the three accrued buckets. Honest
+ * tiers: under a scoreable minute it refuses to judge; ~70%+ in-band is a clean match; then the
+ * dominant miss names itself. Never a number dressed up as praise.
  */
-internal fun liveSessionVerdict(inBandSec: Double, belowSec: Double, aboveSec: Double): String {
+@StringRes
+internal fun liveSessionVerdictRes(inBandSec: Double, belowSec: Double, aboveSec: Double): Int {
     val total = inBandSec + belowSec + aboveSec
-    if (total < 60.0) return "Too short to judge."
+    if (total < 60.0) return R.string.ja_ext_g07_live_session_verdict_too_short
     val share = inBandSec / total
     return when {
-        share >= 0.70 -> "On track. You matched what today could pay for."
-        share >= 0.45 -> "Mixed. In the band about half the time."
-        belowSec >= aboveSec -> "Easy day. You sat under the band most of the way."
-        else -> "Hot. You ran above today's ceiling most of the way."
+        share >= 0.70 -> R.string.ja_ext_g07_live_session_verdict_on_track
+        share >= 0.45 -> R.string.ja_ext_g07_live_session_verdict_mixed
+        belowSec >= aboveSec -> R.string.ja_ext_g07_live_session_verdict_easy
+        else -> R.string.ja_ext_g07_live_session_verdict_hot
     }
 }
+
+/** Localized verdict string resolving [liveSessionVerdictRes] outside composition. */
+internal fun liveSessionVerdict(inBandSec: Double, belowSec: Double, aboveSec: Double): String =
+    uiString(liveSessionVerdictRes(inBandSec, belowSec, aboveSec))
 
 /**
  * Consecutive-day session streak ending [today], from the (local) days of recent completed sessions.

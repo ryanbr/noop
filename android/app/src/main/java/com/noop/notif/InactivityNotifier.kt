@@ -31,9 +31,9 @@ object InactivityNotifier {
         // Mirror the iOS master gate: the engine already honours it before buzzing, re-check anyway.
         if (!NotifPrefs.getBool(context, NotifPrefs.MASTER, false)) return
         val body = if (minutes > 0) {
-            "You've been seated for about $minutes min. Time to move."
+            context.getString(R.string.ja_ext_g09_inactivity_body_minutes, minutes)
         } else {
-            "Time to move. You've been seated a while."
+            context.getString(R.string.ja_ext_g09_inactivity_body_generic)
         }
         // Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash the offload.
         runCatching {
@@ -64,10 +64,11 @@ object InactivityNotifier {
             if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
             mgr.createNotificationChannel(
                 NotificationChannel(
-                    CHANNEL_ID, "Inactivity reminder",
+                    CHANNEL_ID,
+                    context.getString(R.string.l10n_automations_screen_inactivity_reminder_ca49b1ba),
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "A nudge to move after a long sedentary stretch."
+                    description = context.getString(R.string.ja_ext_g09_inactivity_channel_desc)
                 },
             )
         }

@@ -120,7 +120,7 @@ fun AutomationsScreen(viewModel: AppViewModel) {
     // accessibility-walked on scroll.
     LazyScreenScaffold(
         title = uiString(R.string.l10n_automations_screen_automations_82542d6d),
-        subtitle = "Make the strap do things: tap to act, walk away to lock, train by feel.",
+        subtitle = stringResource(R.string.ja_ext_g09_auto_subtitle),
     ) {
         // #haptics (#1115): per-event in-session haptic toggles, default ON (opt-out) — turn off any cue you
         // find noisy; the feature keeps working, just without that wrist buzz.
@@ -128,33 +128,33 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.Vibration,
             title = uiString(R.string.haptics_section_title),
-            blurb = "Choose which in-session cues buzz your wrist during a breathing session, timer, or workout.",
+            blurb = stringResource(R.string.ja_ext_g09_auto_haptics_blurb),
             active = breathingHaptic || intervalsHaptic || liveSessionHaptic || workoutHaptic,
         ) {
             ToggleRow(
                 label = uiString(R.string.haptics_breathing_label),
-                help = "Buzz each inhale and exhale during a breathing or resonance session.",
+                help = stringResource(R.string.ja_ext_g09_auto_haptics_breathing_help),
                 checked = breathingHaptic,
                 onChange = { breathingHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.BREATHING, it) },
             )
             RowDivider()
             ToggleRow(
                 label = uiString(R.string.haptics_intervals_label),
-                help = "Buzz on each interval change.",
+                help = stringResource(R.string.ja_ext_g09_auto_haptics_intervals_help),
                 checked = intervalsHaptic,
                 onChange = { intervalsHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.INTERVALS, it) },
             )
             RowDivider()
             ToggleRow(
                 label = uiString(R.string.haptics_live_session_label),
-                help = "Coaching buzzes during a live workout session.",
+                help = stringResource(R.string.ja_ext_g09_auto_haptics_live_session_help),
                 checked = liveSessionHaptic,
                 onChange = { liveSessionHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.LIVE_SESSION, it) },
             )
             RowDivider()
             ToggleRow(
                 label = uiString(R.string.haptics_workout_label),
-                help = "A buzz confirms a workout starting and saving.",
+                help = stringResource(R.string.ja_ext_g09_auto_haptics_workout_help),
                 checked = workoutHaptic,
                 onChange = { workoutHaptic = it; HapticPrefs.setEnabled(ctx, HapticPrefs.WORKOUT, it) },
             )
@@ -167,7 +167,7 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.TouchApp,
             title = uiString(R.string.l10n_automations_screen_double_tap_8d2f1646),
-            blurb = "Double-tap the strap to trigger an action on this device. (The strap exposes a single double-tap gesture.)",
+            blurb = stringResource(R.string.ja_ext_g09_auto_double_tap_blurb),
             active = doubleTapAction != DoubleTapAction.NONE,
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -191,7 +191,8 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 }
                 Spacer(Modifier.weight(1f))
                 StatePill(
-                    if (live.bonded) "Strap bonded" else "Not connected",
+                    if (live.bonded) stringResource(R.string.ja_ext_g09_auto_strap_bonded)
+                    else stringResource(R.string.today_not_connected),
                     tone = if (live.bonded) StrandTone.Positive else StrandTone.Warning,
                 )
             }
@@ -203,12 +204,12 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.Bolt,
             title = uiString(R.string.l10n_automations_screen_haptic_coaching_e2fab286),
-            blurb = "Train by feel. The strap buzzes so you don't have to watch a screen.",
+            blurb = stringResource(R.string.ja_ext_g09_auto_coaching_blurb),
             active = zoneCoaching,
         ) {
             ToggleRow(
                 label = uiString(R.string.l10n_automations_screen_hr_zone_coaching_9306e6e1),
-                help = "A triple-buzz when you climb into your top zone (Zone 5, ≥ $zone5Bpm bpm), a cue to ease off. Max HR comes from Settings.",
+                help = stringResource(R.string.ja_ext_g09_auto_zone5_help, zone5Bpm),
                 checked = zoneCoaching,
                 onChange = { viewModel.setZoneCoaching(it) },
             )
@@ -216,7 +217,7 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 RowDivider()
                 ToggleRow(
                     label = uiString(R.string.l10n_automations_screen_recovery_buzz_1abc9a51),
-                    help = "Also buzz once when your heart rate drops back to Zone 1, a cue that you've recovered.",
+                    help = stringResource(R.string.ja_ext_g09_auto_recovery_buzz_help),
                     checked = zoneCoachRecovery,
                     onChange = { viewModel.setZoneCoachRecovery(it) },
                 )
@@ -233,12 +234,12 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.Timer,
             title = uiString(R.string.l10n_automations_screen_inactivity_reminder_ca49b1ba),
-            blurb = "A gentle wrist buzz when you've been sitting too long, a nudge to get up and move. Inferred from the strap's motion on each history sync, so it lags real time by a sync or two.",
+            blurb = stringResource(R.string.ja_ext_g09_auto_inactivity_blurb),
             active = inactivityEnabled,
         ) {
             ToggleRow(
                 label = uiString(R.string.l10n_automations_screen_enable_inactivity_reminder_468c3017),
-                help = "Buzzes after you've been sitting past your threshold.",
+                help = stringResource(R.string.ja_ext_g09_auto_inactivity_enable_help),
                 checked = inactivityEnabled,
                 onChange = {
                     inactivityEnabled = it
@@ -256,8 +257,8 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 RowDivider()
                 StepperRow(
                     label = uiString(R.string.l10n_automations_screen_sitting_for_e464c472),
-                    help = "Minutes seated before the first nudge.",
-                    value = inactivityThreshold, suffix = "min", range = 15..120, step = 15,
+                    help = stringResource(R.string.ja_ext_g09_auto_sitting_help),
+                    value = inactivityThreshold, suffix = stringResource(R.string.ja_ext_g09_unit_min), range = 15..120, step = 15,
                     onChange = {
                         inactivityThreshold = it
                         InactivityPrefs.setInt(ctx, InactivityPrefs.THRESHOLD_MIN, it)
@@ -266,8 +267,8 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 RowDivider()
                 StepperRow(
                     label = uiString(R.string.l10n_automations_screen_re_nudge_every_646023cd),
-                    help = "If you're still seated, buzz again this often.",
-                    value = inactivityReNudge, suffix = "min", range = 15..120, step = 15,
+                    help = stringResource(R.string.ja_ext_g09_auto_renudge_help),
+                    value = inactivityReNudge, suffix = stringResource(R.string.ja_ext_g09_unit_min), range = 15..120, step = 15,
                     onChange = {
                         inactivityReNudge = it
                         InactivityPrefs.setInt(ctx, InactivityPrefs.RENUDGE_MIN, it)
@@ -276,7 +277,7 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 RowDivider()
                 StepperRow(
                     label = uiString(R.string.l10n_automations_screen_buzz_strength_e895f99e),
-                    help = "How strong the buzz is.",
+                    help = stringResource(R.string.ja_ext_g09_auto_buzz_strength_help),
                     value = inactivityBuzzLoops, suffix = "×", range = 1..4, step = 1,
                     onChange = {
                         inactivityBuzzLoops = it
@@ -286,7 +287,7 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                 RowDivider()
                 ToggleRow(
                     label = uiString(R.string.l10n_automations_screen_only_during_active_hours_29c53fc9),
-                    help = "Only nudge during your active hours.",
+                    help = stringResource(R.string.ja_ext_g09_auto_active_hours_help),
                     checked = inactivityActiveHours,
                     onChange = {
                         inactivityActiveHours = it
@@ -300,18 +301,18 @@ fun AutomationsScreen(viewModel: AppViewModel) {
                         Spacer(Modifier.weight(1f))
                         TimeChip(
                             minutes = inactivityActiveStart,
-                            accessibilityLabel = "Active hours start",
+                            accessibilityLabel = stringResource(R.string.ja_ext_g09_auto_active_start_a11y),
                             onPicked = {
                                 inactivityActiveStart = it
                                 InactivityPrefs.setInt(ctx, InactivityPrefs.ACTIVE_START_MIN, it)
                             },
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("to", style = NoopType.body, color = Palette.textSecondary)
+                        Text(stringResource(R.string.ja_ext_g09_auto_time_range_to), style = NoopType.body, color = Palette.textSecondary)
                         Spacer(Modifier.width(8.dp))
                         TimeChip(
                             minutes = inactivityActiveEnd,
-                            accessibilityLabel = "Active hours end",
+                            accessibilityLabel = stringResource(R.string.ja_ext_g09_auto_active_end_a11y),
                             onPicked = {
                                 inactivityActiveEnd = it
                                 InactivityPrefs.setInt(ctx, InactivityPrefs.ACTIVE_END_MIN, it)
@@ -333,12 +334,12 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.MonitorHeart,
             title = uiString(R.string.l10n_automations_screen_illness_early_warning_453ab477),
-            blurb = "Watches your resting HR, HRV, skin temperature and respiration against your own 28-day baseline. On-device and approximate: informational only, not a diagnosis.",
+            blurb = stringResource(R.string.ja_ext_g09_auto_illness_blurb),
             active = illnessWatch,
         ) {
             ToggleRow(
                 label = uiString(R.string.l10n_automations_screen_watch_for_early_illness_signs_4c22e127),
-                help = "Needs at least 14 days of history. When two or more signals drift together you get a banner on Today and a notification, at most once a day.",
+                help = stringResource(R.string.ja_ext_g09_auto_illness_help),
                 checked = illnessWatch,
                 onChange = { viewModel.setIllnessWatchEnabled(it) },
             )
@@ -350,19 +351,19 @@ fun AutomationsScreen(viewModel: AppViewModel) {
         SettingsSection(
             icon = Icons.Filled.BatteryStd,
             title = uiString(R.string.l10n_automations_screen_battery_alerts_f3679d60),
-            blurb = "A heads-up when the strap battery gets low so you can recharge before bed, and a note when it's finished charging.",
+            blurb = stringResource(R.string.ja_ext_g09_auto_battery_blurb),
             active = batteryAlerts,
         ) {
             ToggleRow(
                 label = uiString(R.string.l10n_automations_screen_notify_on_low_and_full_battery_d1903bb8),
-                help = "Sends a notification when the strap drops to 15% or reaches a full charge, at most once per charge cycle.",
+                help = stringResource(R.string.ja_ext_g09_auto_battery_help),
                 checked = batteryAlerts,
                 onChange = { viewModel.setBatteryAlertsEnabled(it) },
             )
             if (batteryAlerts) {
                 ToggleRow(
                     label = uiString(R.string.l10n_automations_screen_predictive_runtime_warning_4d85f5a6),
-                    help = "An early \"recharge tonight\" heads-up when the strap has about a day of estimated runtime left, at most once per discharge cycle. Turn off to keep only the 15% warning.",
+                    help = stringResource(R.string.ja_ext_g09_auto_battery_predictive_help),
                     checked = predictiveBatteryAlerts,
                     onChange = { viewModel.setPredictiveBatteryAlertsEnabled(it) },
                 )
@@ -390,14 +391,12 @@ private fun NapDetectionSection(viewModel: AppViewModel) {
     SettingsSection(
         icon = Icons.Filled.Bedtime,
         title = uiString(R.string.l10n_automations_screen_nap_detection_ca2dedf5),
-        blurb = "Spots a likely daytime nap from the strap's motion and heart rate on each history sync, " +
-            "then asks you to confirm it. Inferred and approximate: NOOP never adds a nap to your sleep " +
-            "without your OK.",
+        blurb = stringResource(R.string.ja_ext_g09_auto_nap_blurb),
         active = enabled,
     ) {
         ToggleRow(
             label = uiString(R.string.l10n_automations_screen_detect_short_naps_bbfd136d),
-            help = "When a sync shows a quiet, settled stretch in the day, NOOP offers it here for you to keep or skip.",
+            help = stringResource(R.string.ja_ext_g09_auto_nap_help),
             checked = enabled,
             onChange = {
                 viewModel.setNapDetectionEnabled(it)
@@ -436,9 +435,9 @@ private fun NapReviewRow(nap: NapCandidate, onAccept: () -> Unit, onDismiss: () 
             Text(napDetailLabel(nap), style = NoopType.footnote, color = Palette.textTertiary)
         }
         Spacer(Modifier.width(8.dp))
-        NapActionButton(Icons.Filled.Check, "Keep this nap", Palette.statusPositive, onAccept)
+        NapActionButton(Icons.Filled.Check, stringResource(R.string.ja_ext_g09_auto_nap_keep_a11y), Palette.statusPositive, onAccept)
         Spacer(Modifier.width(8.dp))
-        NapActionButton(Icons.Filled.Close, "Skip this nap", Palette.textTertiary, onDismiss)
+        NapActionButton(Icons.Filled.Close, stringResource(R.string.ja_ext_g09_auto_nap_skip_a11y), Palette.textTertiary, onDismiss)
     }
 }
 
@@ -457,6 +456,7 @@ private fun NapActionButton(icon: ImageVector, contentDescription: String, tint:
 }
 
 /** "HH:mm–HH:mm · ~N min", local time. Pure-ish (reads the device clock format only). */
+@Composable
 private fun napWindowLabel(nap: NapCandidate, ctx: android.content.Context): String {
     // #1821: the reader's chosen clock, not the raw device format.
     val fmt = java.text.SimpleDateFormat(
@@ -465,11 +465,13 @@ private fun napWindowLabel(nap: NapCandidate, ctx: android.content.Context): Str
     val start = fmt.format(java.util.Date(nap.start * 1000L))
     val end = fmt.format(java.util.Date(nap.end * 1000L))
     val mins = nap.durationS / 60
-    return "$start-$end · ~$mins min"
+    return stringResource(R.string.ja_ext_g09_auto_nap_window, start, end, mins)
 }
 
+@Composable
 private fun napDetailLabel(nap: NapCandidate): String =
-    if (nap.meanHr != null) "Quiet and settled, mean HR ~${nap.meanHr} bpm." else "Quiet and settled."
+    if (nap.meanHr != null) stringResource(R.string.ja_ext_g09_auto_nap_detail_hr, nap.meanHr)
+    else stringResource(R.string.ja_ext_g09_auto_nap_detail_plain)
 
 // MARK: - Per-weekday wake-time overrides (PR #554 reimpl under NoopApp)
 
@@ -494,8 +496,9 @@ internal fun AlarmDayOverridePicker(
         fireDays.forEach { dow ->
             val effective = overrides[dow] ?: defaultMinutes
             val hasOverride = overrides.containsKey(dow)
+            val dayName = localizedSmartAlarmWeekdayName(dow)
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(smartAlarmWeekdayName(dow), style = NoopType.body, color = Palette.textPrimary)
+                Text(dayName, style = NoopType.body, color = Palette.textPrimary)
                 Spacer(Modifier.weight(1f))
                 if (hasOverride) {
                     Text(
@@ -511,7 +514,7 @@ internal fun AlarmDayOverridePicker(
                 }
                 TimeChip(
                     minutes = effective,
-                    accessibilityLabel = "${smartAlarmWeekdayName(dow)} wake time",
+                    accessibilityLabel = stringResource(R.string.ja_ext_g09_auto_day_wake_a11y, dayName),
                     onPicked = { onSetOverride(dow, it) },
                 )
             }
@@ -537,8 +540,8 @@ private fun SettingsSection(
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline("Automation")
-                    if (active) Overline("ON", color = Palette.accent)
+                    Overline(stringResource(R.string.ja_ext_g09_auto_overline))
+                    if (active) Overline(stringResource(R.string.ja_ext_g09_auto_overline_on), color = Palette.accent)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -573,7 +576,7 @@ private fun DoubleTapActionPicker(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(selected.label, style = NoopType.body, color = Palette.textPrimary)
+            Text(doubleTapActionLabel(selected), style = NoopType.body, color = Palette.textPrimary)
             Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.Filled.ArrowDropDown,
@@ -587,7 +590,7 @@ private fun DoubleTapActionPicker(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            action.label,
+                            doubleTapActionLabel(action),
                             style = NoopType.body,
                             color = if (action == selected) Palette.accent else Palette.textPrimary,
                         )
@@ -597,6 +600,15 @@ private fun DoubleTapActionPicker(
             }
         }
     }
+}
+
+@Composable
+private fun doubleTapActionLabel(action: DoubleTapAction): String = when (action) {
+    DoubleTapAction.NONE -> stringResource(R.string.ja_ext_g09_double_tap_none)
+    DoubleTapAction.BUZZ_BACK -> stringResource(R.string.ja_ext_g09_double_tap_buzz_back)
+    DoubleTapAction.MARK_MOMENT -> stringResource(R.string.ja_ext_g09_double_tap_mark_moment)
+    DoubleTapAction.SLEEP_MARK -> stringResource(R.string.ja_ext_g09_double_tap_sleep_mark)
+    DoubleTapAction.HAPTIC_CLOCK -> stringResource(R.string.ja_ext_g09_double_tap_haptic_clock)
 }
 
 @Composable
@@ -660,7 +672,7 @@ internal fun AlarmWeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        smartAlarmWeekdayInitial(dow),
+                        localizedSmartAlarmWeekdayInitial(dow),
                         style = NoopType.caption,
                         color = if (on) Palette.surfaceBase else Palette.textSecondary,
                         textAlign = TextAlign.Center,
@@ -668,7 +680,7 @@ internal fun AlarmWeekdayPicker(selected: Set<Int>, onToggle: (Int) -> Unit) {
                 }
             }
         }
-        Text(smartAlarmWeekdaySummary(selected), style = NoopType.caption, color = Palette.textTertiary)
+        Text(localizedSmartAlarmWeekdaySummary(selected), style = NoopType.caption, color = Palette.textTertiary)
     }
 }
 
@@ -711,6 +723,43 @@ private fun smartAlarmWeekdayName(dow: Int): String = when (dow) {
     1 -> "Sun"; 2 -> "Mon"; 3 -> "Tue"; 4 -> "Wed"; 5 -> "Thu"; 6 -> "Fri"; 7 -> "Sat"; else -> "?"
 }
 
+@Composable
+private fun localizedSmartAlarmWeekdaySummary(days: Set<Int>): String = when {
+    days.isEmpty() || days.size == 7 -> stringResource(R.string.ja_ext_g09_weekday_every_day)
+    days == setOf(2, 3, 4, 5, 6) -> stringResource(R.string.ja_ext_g09_weekday_weekdays)
+    days == setOf(1, 7) -> stringResource(R.string.ja_ext_g09_weekday_weekends)
+    else -> {
+        val sep = stringResource(R.string.ja_ext_g09_weekday_list_sep)
+        SMART_ALARM_WEEKDAY_ORDER.filter { days.contains(it) }
+            .map { localizedSmartAlarmWeekdayName(it) }
+            .joinToString(sep)
+    }
+}
+
+@Composable
+private fun localizedSmartAlarmWeekdayInitial(dow: Int): String = when (dow) {
+    1 -> stringResource(R.string.ja_ext_g09_weekday_initial_sun)
+    2 -> stringResource(R.string.ja_ext_g09_weekday_initial_mon)
+    3 -> stringResource(R.string.ja_ext_g09_weekday_initial_tue)
+    4 -> stringResource(R.string.ja_ext_g09_weekday_initial_wed)
+    5 -> stringResource(R.string.ja_ext_g09_weekday_initial_thu)
+    6 -> stringResource(R.string.ja_ext_g09_weekday_initial_fri)
+    7 -> stringResource(R.string.ja_ext_g09_weekday_initial_sat)
+    else -> "?"
+}
+
+@Composable
+private fun localizedSmartAlarmWeekdayName(dow: Int): String = when (dow) {
+    1 -> stringResource(R.string.ja_ext_g09_weekday_short_sun)
+    2 -> stringResource(R.string.ja_ext_g09_weekday_short_mon)
+    3 -> stringResource(R.string.ja_ext_g09_weekday_short_tue)
+    4 -> stringResource(R.string.ja_ext_g09_weekday_short_wed)
+    5 -> stringResource(R.string.ja_ext_g09_weekday_short_thu)
+    6 -> stringResource(R.string.ja_ext_g09_weekday_short_fri)
+    7 -> stringResource(R.string.ja_ext_g09_weekday_short_sat)
+    else -> "?"
+}
+
 /** A label/help row with a −[value]+ stepper, clamped to [range] and moved by [step]. */
 @Composable
 private fun StepperRow(
@@ -728,7 +777,11 @@ private fun StepperRow(
             Text(help, style = NoopType.footnote, color = Palette.textTertiary)
         }
         Spacer(Modifier.width(12.dp))
-        StepButton(Icons.Filled.Remove, "Decrease $label", enabled = value > range.first) {
+        StepButton(
+            Icons.Filled.Remove,
+            stringResource(R.string.l10n_components_decrease_accessibility_df5f1511, label),
+            enabled = value > range.first,
+        ) {
             onChange((value - step).coerceAtLeast(range.first))
         }
         Text(
@@ -738,7 +791,11 @@ private fun StepperRow(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 8.dp).widthIn(min = 56.dp),
         )
-        StepButton(Icons.Filled.Add, "Increase $label", enabled = value < range.last) {
+        StepButton(
+            Icons.Filled.Add,
+            stringResource(R.string.l10n_components_increase_accessibility_0949c0e9, label),
+            enabled = value < range.last,
+        ) {
             onChange((value + step).coerceAtMost(range.last))
         }
     }

@@ -28,7 +28,7 @@ import kotlin.math.abs
 class HrvGoldAgreementTest {
 
     private val dir: String = System.getProperty("noop.hrvGoldFixtures")
-        ?: "C:/Users/DavidGillot/Projects/whoop/whoop data/datasets/agreement-fixtures"
+        ?: "${System.getProperty("user.home")}/Projects/whoop/whoop data/datasets/agreement-fixtures"
 
     private val tol = 1e-6
 

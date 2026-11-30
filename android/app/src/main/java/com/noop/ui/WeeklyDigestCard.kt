@@ -40,6 +40,9 @@ import com.noop.analytics.WeeklyDigestEngine
 import com.noop.analytics.WeeklyMetric
 import com.noop.analytics.WeeklyMetricSummary
 import com.noop.data.DailyMetric
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -127,13 +130,15 @@ fun WeeklyDigestCard(vm: AppViewModel, modifier: Modifier = Modifier) {
 fun WeeklyDigestScreen(vm: AppViewModel) {
     val days by vm.recentDays.collectAsStateWithLifecycle()
     val factor = effortDisplayFactor(UnitPrefs.effortScale(LocalContext.current))
-    ScreenScaffold(title = uiString(R.string.l10n_weekly_digest_card_week_in_review_66d95a07), subtitle = "Your Monday-to-Sunday, read in one glance.") {
+    ScreenScaffold(
+        title = stringResource(R.string.l10n_weekly_digest_card_week_in_review_66d95a07),
+        subtitle = stringResource(R.string.ja_ext_g05_weekly_digest_subtitle),
+    ) {
         val digest = buildWeeklyDigest(days, effortDisplayFactor = factor)
         if (digest.isEmpty) {
             DataPendingNote(
-                title = uiString(R.string.l10n_weekly_digest_card_no_readings_this_week_yet_0745a2df),
-                body = "Wear your strap or import your WHOOP export in Data Sources. Once this week has a " +
-                    "day or two of data, your week-in-review appears here.",
+                title = stringResource(R.string.l10n_weekly_digest_card_no_readings_this_week_yet_0745a2df),
+                body = stringResource(R.string.ja_ext_g05_weekly_digest_empty_body),
             )
         } else {
             NoopCard { WeeklyDigestContent(digest = digest, compact = false) }
@@ -142,10 +147,6 @@ fun WeeklyDigestScreen(vm: AppViewModel) {
 }
 
 // MARK: - Shared content
-
-private val MONTHS = arrayOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-)
 
 private val DISPLAY_ORDER = listOf(
     WeeklyMetric.CHARGE, WeeklyMetric.EFFORT, WeeklyMetric.REST, WeeklyMetric.HRV, WeeklyMetric.RHR,
@@ -161,6 +162,10 @@ fun WeeklyDigestContent(digest: WeeklyDigest, compact: Boolean = false) {
     // read-out in the app (Swift's DigestScoreCard already does). Read once here, threaded to the
     // rows, so a 0-21 user can't see "Effort 22" beside a Trends chart reading 4.6.
     val effortScale = UnitPrefs.effortScale(LocalContext.current)
+    val daysA11y = stringResource(
+        R.string.l10n_weekly_digest_card_digest_dayswithdata_of_7_days_had_8068f0ee,
+        digest.daysWithData,
+    )
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Header.
         Row(
@@ -168,15 +173,15 @@ fun WeeklyDigestContent(digest: WeeklyDigest, compact: Boolean = false) {
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Week in review")
+                Overline(stringResource(R.string.trends_week_in_review))
                 Text(weekRangeLabel(digest), style = NoopType.title2, color = Palette.textPrimary)
             }
             Text(
-                uiString(R.string.l10n_weekly_digest_card_digest_dayswithdata_7_days_182e6a18, digest.daysWithData),
+                stringResource(R.string.l10n_weekly_digest_card_digest_dayswithdata_7_days_182e6a18, digest.daysWithData),
                 style = NoopType.footnote,
                 color = Palette.textSecondary,
                 modifier = Modifier.semantics {
-                    contentDescription = uiString(R.string.l10n_weekly_digest_card_digest_dayswithdata_of_7_days_had_8068f0ee, digest.daysWithData)
+                    contentDescription = daysA11y
                 },
             )
         }
@@ -202,14 +207,14 @@ fun WeeklyDigestContent(digest: WeeklyDigest, compact: Boolean = false) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 digest.sleepConsistencySD?.let { sd ->
                     Text(
-                        uiString(R.string.l10n_weekly_digest_card_sleep_steadiness_rest_varied_fmt1_sd_44997f21, fmt1(sd)),
+                        stringResource(R.string.l10n_weekly_digest_card_sleep_steadiness_rest_varied_fmt1_sd_44997f21, fmt1(sd)),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
                 }
                 Text(digest.balance.sentence, style = NoopType.footnote, color = Palette.textTertiary)
                 Text(
-                    uiString(R.string.l10n_weekly_digest_card_informational_only_not_medical_advice_593feb77),
+                    stringResource(R.string.l10n_weekly_digest_card_informational_only_not_medical_advice_593feb77),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
@@ -237,15 +242,16 @@ private fun FocalRow(line: String) {
 
 @Composable
 private fun MetricRow(s: WeeklyMetricSummary, effortScale: EffortScale) {
+    val rowA11y = rowAccessibility(s, effortScale)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = rowAccessibility(s, effortScale) },
+            .semantics(mergeDescendants = true) { contentDescription = rowA11y },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            uiString(s.metric.labelRes()),
+            stringResource(s.metric.labelRes()),
             style = NoopType.subhead,
             color = Palette.textSecondary,
             modifier = Modifier.width(92.dp),
@@ -270,6 +276,11 @@ private fun DeltaChip(s: WeeklyMetricSummary) {
         s.wowDelta < 0 -> Icons.Filled.ArrowDownward
         else -> Icons.Filled.Remove
     }
+    val chipText = if (s.weekOverWeek.current.n == 0 || s.weekOverWeek.previous.n == 0) {
+        stringResource(R.string.ja_ext_g05_weekly_delta_new)
+    } else {
+        deltaText(s)
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -279,20 +290,30 @@ private fun DeltaChip(s: WeeklyMetricSummary) {
             .clearAndSetSemantics { },
     ) {
         Icon(arrow, contentDescription = null, tint = tone, modifier = Modifier.size(10.dp))
-        Text(deltaText(s), style = NoopType.captionNumber, color = tone)
+        Text(chipText, style = NoopType.captionNumber, color = tone)
     }
 }
 
 // MARK: - Formatting
 
+@Composable
 private fun weekRangeLabel(digest: WeeklyDigest): String =
-    "${shortDate(digest.weekStart)}-${shortDate(digest.weekEnd)}"
+    stringResource(
+        R.string.ja_ext_g05_date_range_sep,
+        shortDate(digest.weekStart),
+        shortDate(digest.weekEnd),
+    )
 
-/** "Jun 8" from "2026-06-08", via the engine's own pure parse (no Calendar). */
+/** Localized compact month+day from "2026-06-08", via the engine's own pure parse. */
 private fun shortDate(ymd: String): String {
     val p = WeeklyDigestEngine.parseYMD(ymd) ?: return ymd
-    val name = if (p[1] in 1..12) MONTHS[p[1] - 1] else p[1].toString()
-    return "$name ${p[2]}"
+    return runCatching {
+        val locale = Locale.getDefault()
+        val pattern = runCatching {
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+        }.getOrNull() ?: "MMM d"
+        LocalDate.of(p[0], p[1], p[2]).format(DateTimeFormatter.ofPattern(pattern, locale))
+    }.getOrDefault(ymd)
 }
 
 internal fun meanText(s: WeeklyMetricSummary, effortScale: EffortScale): String {
@@ -338,20 +359,27 @@ private fun WeeklyMetric.labelRes(): Int = when (this) {
     WeeklyMetric.HRV -> R.string.today_metric_hrv
 }
 
+@Composable
 private fun rowAccessibility(s: WeeklyMetricSummary, effortScale: EffortScale): String {
+    val metricLabel = stringResource(s.metric.labelRes())
     val mean = meanText(s, effortScale)
     if (s.weekOverWeek.current.n == 0 || s.weekOverWeek.previous.n == 0) {
-        return "${s.metric.label}: $mean this week, no comparison."
+        return stringResource(R.string.ja_ext_g05_weekly_a11y_no_comparison, metricLabel, mean)
     }
-    val dir = if (s.wowDelta > 0) "up" else if (s.wowDelta < 0) "down" else "unchanged"
+    val delta = deltaText(s)
+    val dirPhrase = when {
+        s.wowDelta > 0 -> stringResource(R.string.ja_ext_g05_weekly_a11y_dir_up, delta)
+        s.wowDelta < 0 -> stringResource(R.string.ja_ext_g05_weekly_a11y_dir_down, delta)
+        else -> stringResource(R.string.ja_ext_g05_weekly_a11y_dir_unchanged, delta)
+    }
     // A rough comparison drops the verdict framing too, so VoiceOver/TalkBack matches the neutral chip.
-    val frame = when {
-        s.isRoughComparison -> ""
-        s.wowGoodness == 1 -> ", a good sign"
-        s.wowGoodness == -1 -> ", worth a look"
-        else -> ""
+    val sentenceRes = when {
+        s.isRoughComparison -> R.string.ja_ext_g05_weekly_a11y_neutral
+        s.wowGoodness == 1 -> R.string.ja_ext_g05_weekly_a11y_good_sign
+        s.wowGoodness == -1 -> R.string.ja_ext_g05_weekly_a11y_worth_a_look
+        else -> R.string.ja_ext_g05_weekly_a11y_neutral
     }
-    return "${s.metric.label}: $mean this week, $dir ${deltaText(s)} week over week$frame."
+    return stringResource(sentenceRes, metricLabel, mean, dirPhrase)
 }
 
 private fun fmt1(x: Double): String = ((x * 10).roundToInt() / 10.0).toString()

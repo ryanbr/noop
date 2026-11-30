@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -172,15 +173,15 @@ fun DevicesScreen(
     val removedDevices = all.filter { it.status == DeviceStatus.archived.name }
     val currentActiveName =
         all.firstOrNull { it.status == DeviceStatus.active.name }?.let { displayName(it) }
-            ?: "Your current strap"
+            ?: stringResource(R.string.ja_ext_g03_devices_current_strap_fallback)
 
     // PERF (#707): lazy scaffold — each device card is virtualized via `items(...)` (each was a direct
     // child of the eager `spacedBy(20.dp)` column, so the LazyColumn's matching spacing is identical) and
     // the static button/footer are single items. Only on-screen cards compose + are accessibility-walked.
     // Conditional rows use `if (cond) { item/items }` so a hidden section adds no row.
     LazyScreenScaffold(
-        title = uiString(R.string.l10n_devices_screen_devices_df485c87),
-        subtitle = "Pair and manage the bands NOOP reads from.",
+        title = stringResource(R.string.l10n_devices_screen_devices_df485c87),
+        subtitle = stringResource(R.string.ja_ext_g03_devices_subtitle),
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the flat canvas behind the top of the screen so the frosted device cards float over it. The
         // static sky (LiquidSkyStatic inside the helper) carries no per-frame cost on this scrolling list.
@@ -219,8 +220,8 @@ fun DevicesScreen(
             // The registry resolves a beat after launch. Show a calm pending note in that brief window.
             item {
             DataPendingNote(
-                title = uiString(R.string.l10n_devices_screen_getting_your_devices_ready_bd391949),
-                body = "NOOP is opening your on-device data. Your paired bands will appear here in a moment.",
+                title = stringResource(R.string.l10n_devices_screen_getting_your_devices_ready_bd391949),
+                body = stringResource(R.string.ja_ext_g03_devices_pending_body),
             )
             }
             return@LazyScreenScaffold
@@ -295,10 +296,10 @@ fun DevicesScreen(
                 // Manual connect and disconnect for the WHOOP. A short toast confirms the tap, since the link
                 // state only changes a few seconds later.
                 onConnect = if (device.brand.equals("WHOOP", ignoreCase = true)) {
-                    { Toast.makeText(context, "Reconnecting…", Toast.LENGTH_SHORT).show(); viewModel.connect() }
+                    { Toast.makeText(context, context.getString(R.string.ja_ext_g03_devices_reconnecting), Toast.LENGTH_SHORT).show(); viewModel.connect() }
                 } else null,
                 onDisconnect = if (device.brand.equals("WHOOP", ignoreCase = true)) {
-                    { Toast.makeText(context, "Disconnecting", Toast.LENGTH_SHORT).show(); viewModel.disconnect() }
+                    { Toast.makeText(context, context.getString(R.string.ja_ext_g03_devices_disconnecting), Toast.LENGTH_SHORT).show(); viewModel.disconnect() }
                 } else null,
                 // Restart is offered only for a live-connected WHOOP that is NOT a 4.0: the strap-log
                 // analysis on #275 showed no safe frame reboots a 4.0 (empty bodies are ignored; any
@@ -361,7 +362,7 @@ fun DevicesScreen(
         strapCompare?.let { c -> item { CompareCard(c) } }
 
         if (removedDevices.isNotEmpty()) {
-            item { Overline("Removed", modifier = Modifier.padding(top = 4.dp)) }
+            item { Overline(stringResource(R.string.ja_ext_g03_devices_removed), modifier = Modifier.padding(top = 4.dp)) }
             items(removedDevices) { device ->
                 DeviceCard(
                     device = device,
@@ -395,10 +396,9 @@ fun DevicesScreen(
     // --- Switch confirm ---
     switchTarget?.let { device ->
         ConfirmDialog(
-            title = uiString(R.string.l10n_devices_screen_make_this_your_active_strap_fea6bebd),
-            message = "Make ${displayName(device)} your active strap? From now on it provides your live data. " +
-                "$currentActiveName's history stays exactly as it is. Only new days come from ${displayName(device)}.",
-            confirmLabel = "Make active",
+            title = stringResource(R.string.l10n_devices_screen_make_this_your_active_strap_fea6bebd),
+            message = stringResource(R.string.ja_ext_g03_devices_switch_message, displayName(device), currentActiveName),
+            confirmLabel = stringResource(R.string.l10n_devices_screen_make_active_75690bb8),
             onConfirm = {
                 scope.launch { viewModel.setActiveDevice(device.id); reload() }
                 switchTarget = null
@@ -422,10 +422,9 @@ fun DevicesScreen(
     // --- Remove confirm ---
     removeTarget?.let { device ->
         ConfirmDialog(
-            title = uiString(R.string.l10n_devices_screen_remove_this_device_dd9dbda9),
-            message = "Remove ${displayName(device)}? NOOP will stop connecting to it. Its recorded data is " +
-                "kept and you can re-add it any time.",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.l10n_devices_screen_remove_this_device_dd9dbda9),
+            message = stringResource(R.string.ja_ext_g03_devices_remove_message, displayName(device)),
+            confirmLabel = stringResource(R.string.l10n_devices_screen_remove_e963907d),
             destructive = true,
             onConfirm = {
                 val wasActive = device.status == DeviceStatus.active.name
@@ -447,10 +446,9 @@ fun DevicesScreen(
     // --- Restart strap confirm (#166) ---
     rebootTarget?.let { device ->
         ConfirmDialog(
-            title = uiString(R.string.l10n_devices_screen_restart_this_strap_50fc481b),
-            message = "Restart ${displayName(device)}? It disconnects for about 30 seconds while it " +
-                "reboots, then reconnects on its own. Your recorded data is kept.",
-            confirmLabel = "Restart",
+            title = stringResource(R.string.l10n_devices_screen_restart_this_strap_50fc481b),
+            message = stringResource(R.string.ja_ext_g03_devices_restart_message, displayName(device)),
+            confirmLabel = stringResource(R.string.ja_ext_g03_devices_restart_confirm),
             destructive = false,
             onConfirm = { viewModel.rebootStrap(); rebootTarget = null },
             onDismiss = { rebootTarget = null },
@@ -540,9 +538,9 @@ fun DevicesScreen(
     // --- Second, strongly-worded delete-data confirm (from the Removed card's secondary control) ---
     deleteDataTarget?.let { device ->
         ConfirmDialog(
-            title = uiString(R.string.l10n_devices_screen_delete_all_of_this_device_s_754cde90),
-            message = "This permanently deletes all data recorded from ${displayName(device)}. This can't be undone.",
-            confirmLabel = "Delete data",
+            title = stringResource(R.string.l10n_devices_screen_delete_all_of_this_device_s_754cde90),
+            message = stringResource(R.string.ja_ext_g03_devices_delete_data_message, displayName(device)),
+            confirmLabel = stringResource(R.string.ja_ext_g03_devices_delete_data_confirm),
             destructive = true,
             onConfirm = {
                 scope.launch { viewModel.deletePairedDeviceData(device.id); reload() }
@@ -640,50 +638,53 @@ private fun strapMetricValues(d: DailyMetric): Map<MetricArbitrationPolicy.Metri
     return out
 }
 
-/** Short metric label. Non-@Composable (hardcoded, audit-blindspot) to match the rhythm-screen copy pattern. */
-private fun strapMetricLabel(m: MetricArbitrationPolicy.MetricKind): String = when (m) {
-    MetricArbitrationPolicy.MetricKind.RESTING_HR -> "Resting HR"
-    MetricArbitrationPolicy.MetricKind.HEART_RATE -> "Heart rate"
-    MetricArbitrationPolicy.MetricKind.HRV -> "HRV"
-    MetricArbitrationPolicy.MetricKind.SPO2 -> "SpO₂"
-    MetricArbitrationPolicy.MetricKind.SKIN_TEMP -> "Skin temp"
-    MetricArbitrationPolicy.MetricKind.STEPS -> "Steps"
-    MetricArbitrationPolicy.MetricKind.SLEEP -> "Sleep"
-    MetricArbitrationPolicy.MetricKind.CALORIES -> "Calories"
-    MetricArbitrationPolicy.MetricKind.OTHER -> ""
+/** Short metric label resource for two-strap comparison rows. */
+@StringRes
+private fun strapMetricLabelRes(m: MetricArbitrationPolicy.MetricKind): Int? = when (m) {
+    MetricArbitrationPolicy.MetricKind.RESTING_HR -> R.string.today_card_resting_hr
+    MetricArbitrationPolicy.MetricKind.HEART_RATE -> R.string.l10n_breathe_screen_heart_rate_410aa15c
+    MetricArbitrationPolicy.MetricKind.HRV -> R.string.today_card_hrv
+    MetricArbitrationPolicy.MetricKind.SPO2 -> R.string.timeline_metric_spo2
+    MetricArbitrationPolicy.MetricKind.SKIN_TEMP -> R.string.today_card_skin_temp
+    MetricArbitrationPolicy.MetricKind.STEPS -> R.string.today_card_steps
+    MetricArbitrationPolicy.MetricKind.SLEEP -> R.string.nav_sleep
+    MetricArbitrationPolicy.MetricKind.CALORIES -> R.string.today_card_calories
+    MetricArbitrationPolicy.MetricKind.OTHER -> null
 }
 
-private fun strapAgreementLabel(a: AgreementState): Pair<String, StrandTone> = when (a) {
-    AgreementState.AGREE -> "match" to StrandTone.Positive
-    AgreementState.MINOR_DELTA -> "close" to StrandTone.Neutral
-    AgreementState.CONFLICT -> "differs" to StrandTone.Warning
-    AgreementState.SINGLE -> "one strap" to StrandTone.Neutral
+private fun strapAgreementLabel(a: AgreementState): Pair<Int, StrandTone> = when (a) {
+    AgreementState.AGREE -> R.string.ja_ext_g03_devices_agree_match to StrandTone.Positive
+    AgreementState.MINOR_DELTA -> R.string.ja_ext_g03_devices_agree_close to StrandTone.Neutral
+    AgreementState.CONFLICT -> R.string.ja_ext_g03_devices_agree_differs to StrandTone.Warning
+    AgreementState.SINGLE -> R.string.ja_ext_g03_devices_agree_one_strap to StrandTone.Neutral
 }
 
 private fun strapValue(v: Double?): String = v?.let { "%.0f".format(it) } ?: "—"
-
-private fun strapCompareFootnote(): String =
-    "A read-only look at your last shared day — not a combined score. Different devices read a little differently, so a difference isn't necessarily wrong."
 
 @Composable
 private fun CompareCard(c: StrapCompareData) {
     NoopCard(padding = 18.dp, tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("How your straps compare")
+            Overline(stringResource(R.string.ja_ext_g03_devices_compare_overline))
             Row {
                 Text(c.aName, style = NoopType.caption, color = Palette.textSecondary, modifier = Modifier.weight(1f))
                 Text(c.bName, style = NoopType.caption, color = Palette.textSecondary)
             }
             c.rows.forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(strapMetricLabel(row.metric), style = NoopType.subhead, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                    Text(
+                        strapMetricLabelRes(row.metric)?.let { stringResource(it) } ?: "",
+                        style = NoopType.subhead,
+                        color = Palette.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
                     Text(strapValue(row.a), style = NoopType.captionNumber, color = Palette.textPrimary)
                     Text(strapValue(row.b), style = NoopType.captionNumber, color = Palette.textPrimary)
-                    val (label, tone) = strapAgreementLabel(row.agreement)
-                    StatePill(label, tone = tone)
+                    val (labelRes, tone) = strapAgreementLabel(row.agreement)
+                    StatePill(stringResource(labelRes), tone = tone)
                 }
             }
-            Text(strapCompareFootnote(), style = NoopType.footnote, color = Palette.textTertiary)
+            Text(stringResource(R.string.ja_ext_g03_devices_compare_footnote), style = NoopType.footnote, color = Palette.textTertiary)
         }
     }
 }
@@ -785,13 +786,17 @@ private fun DeviceCard(
     // whole card settles inward on press (the iOS LiquidPressStyle feel). Applied on the OUTER card so the
     // frosted surface + content scale/dim as one, matching the liquid Today cards.
     val interaction = remember { MutableInteractionSource() }
+    val cardClickLabel = stringResource(
+        R.string.l10n_devices_screen_device_actions_for_displayname_device_160eb3de,
+        displayName(device),
+    )
     val cardModifier = Modifier
         .alpha(if (dimmed) 0.6f else 1f)
         .liquidPress(interaction)
         .clickable(
             interactionSource = interaction,
             indication = null,
-            onClickLabel = "Device actions for ${displayName(device)}",
+            onClickLabel = cardClickLabel,
         ) { menuOpen = true }
 
     // The ACTIVE device is the hero: the liquid translucent-black frosted card (rgba(13,14,20,.80), radius
@@ -818,7 +823,7 @@ private fun DeviceCard(
                 }
                 // Locally-adopted Oura is Beta: a non-dot Beta chip sits beside the usual state pill.
                 if (device.sourceKind == SourceKind.oura.name) {
-                    StatePill("Beta", tone = StrandTone.Warning, showsDot = false)
+                    StatePill(stringResource(R.string.ja_ext_g03_common_beta), tone = StrandTone.Warning, showsDot = false)
                     Spacer(Modifier.width(6.dp))
                 }
                 StatePill(device, isActive, isLiveConnected, bondRefused, isReconnecting)
@@ -859,24 +864,18 @@ private fun DeviceCard(
                 BatteryTube(pct = liveBatteryPct)
             }
 
-            // #592: strap pack voltage (mV → volts, 2dp) beside the percent, when the battery event has
-            // reported it. Localized unit resource; purely additive, the percent tube is unchanged.
-            val voltsSuffix = if (liveBatteryMv != null)
-                " · " + stringResource(R.string.l10n_devices_screen_pack_voltage_9af3c3ff, liveBatteryMv / 1000.0)
-            else ""
-            // Battery-pack charge (5/MG). Present only while a pack is actually attached, because the
-            // strap only sends the pack event then — so an empty suffix is the whole "hide it when not
-            // charging" rule, with no extra conditional.
-            val packSuffix = if (livePackSocPct != null)
-                " · " + stringResource(R.string.l10n_devices_screen_pack_charge_0e9589da, livePackSocPct)
-            else ""
+            // #592: strap pack voltage (mV → volts, 2dp) and 5/MG battery-pack charge (present only while a
+            // pack is attached), alongside firmware and historical layout version.
+            val metaParts = buildList {
+                add(lastSeenLine(device, isLiveConnected, bondRefused))
+                liveFirmware?.let { add(stringResource(R.string.ja_ext_g03_devices_fw_version, it)) }
+                liveBatteryMv?.let { add(stringResource(R.string.l10n_devices_screen_pack_voltage_9af3c3ff, it / 1000.0)) }
+                livePackSocPct?.let { add(stringResource(R.string.l10n_devices_screen_pack_charge_0e9589da, it)) }
+                liveHistoryLayout?.let { add(stringResource(R.string.ja_ext_g03_devices_history_layout, it)) }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    lastSeenLine(device, isLiveConnected, bondRefused) +
-                        (liveFirmware?.let { " · FW $it" } ?: "") +
-                        voltsSuffix +
-                        packSuffix +
-                        (historyLayoutLine(liveHistoryLayout)?.let { " · $it" } ?: ""),
+                    metaParts.joinToString(" · "),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                     modifier = Modifier.weight(1f),
@@ -962,6 +961,7 @@ private fun BatteryTube(pct: Int) {
  */
 internal data class DevicePillState(
     val label: String,
+    @StringRes val labelRes: Int,
     val tone: StrandTone,
     val pulsing: Boolean = false,
     val showsDot: Boolean = true,
@@ -974,16 +974,16 @@ internal fun devicePillState(
     bondRefused: Boolean,
     isLiveConnected: Boolean,
 ): DevicePillState = when {
-    isArchived -> DevicePillState("Removed", StrandTone.Neutral, showsDot = false)
-    !isActive -> DevicePillState("Paired", StrandTone.Neutral)
+    isArchived -> DevicePillState("Removed", R.string.ja_ext_g03_devices_removed, StrandTone.Neutral, showsDot = false)
+    !isActive -> DevicePillState("Paired", R.string.ja_ext_g03_devices_paired, StrandTone.Neutral)
     // Reboot window (#166): the user's Restart dropped the link and NOOP is auto-reconnecting. Show it
     // as intentional rather than a silent drop to "Active"; clears to "Active · Live" once the link is back.
-    isReconnecting -> DevicePillState("Reconnecting…", StrandTone.Warning, pulsing = true)
+    isReconnecting -> DevicePillState("Reconnecting…", R.string.ja_ext_g03_devices_reconnecting, StrandTone.Warning, pulsing = true)
     // #221: BLE-connected but the encrypted bond was refused — no data flows, so this must not read
     // as "Active · Live".
-    bondRefused -> DevicePillState("Connected · not paired", StrandTone.Warning)
-    isLiveConnected -> DevicePillState("Active · Live", StrandTone.Positive, pulsing = true)
-    else -> DevicePillState("Active", StrandTone.Positive)
+    bondRefused -> DevicePillState("Connected · not paired", R.string.ja_ext_g03_devices_connected_not_paired, StrandTone.Warning)
+    isLiveConnected -> DevicePillState("Active · Live", R.string.ja_ext_g03_devices_active_live, StrandTone.Positive, pulsing = true)
+    else -> DevicePillState("Active", R.string.ja_ext_g03_devices_active, StrandTone.Positive)
 }
 
 @Composable
@@ -1001,7 +1001,7 @@ private fun StatePill(
         bondRefused = bondRefused,
         isLiveConnected = isLiveConnected,
     )
-    StatePill(state.label, tone = state.tone, showsDot = state.showsDot, pulsing = state.pulsing)
+    StatePill(stringResource(state.labelRes), tone = state.tone, showsDot = state.showsDot, pulsing = state.pulsing)
 }
 
 @Composable
@@ -1182,7 +1182,7 @@ private fun ConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String,
-    cancelLabel: String = "Cancel",
+    cancelLabel: String = stringResource(R.string.l10n_devices_screen_cancel_77dfd213),
     destructive: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -1755,27 +1755,25 @@ private data class DeviceCapabilityProfile(
     val footnote: String,      // one short honest caveat line ("*" estimates + the SpO₂/steps notes)
 )
 
+@Composable
 private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
     // FTMS gym machine: a live machine + (when reported) HR session, recorded via the existing
     // live-workout path. Effort-scored only when the machine actually reports heart rate.
     if (device.sourceKind == SourceKind.ftms.name) {
         return DeviceCapabilityProfile(
-            displayModel = "Gym equipment (FTMS)",
-            captures = "Speed · Cadence · Power · Distance · Energy · Heart rate (if the machine sends it)",
-            powers = "Records a live machine workout, Effort-scored from HR when the machine reports it",
-            footnote = "Live machine data over Bluetooth FTMS. No sleep, recovery, skin temp or SpO₂. " +
-                "Effort needs the machine's heart rate; without it the session logs the machine metrics only.",
+            displayModel = stringResource(R.string.ja_ext_g03_devices_profile_ftms_model),
+            captures = stringResource(R.string.ja_ext_g03_devices_profile_ftms_captures),
+            powers = stringResource(R.string.ja_ext_g03_devices_profile_ftms_powers),
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_ftms_footnote),
         )
     }
     // EXPERIMENTAL Huami device (Amazfit / Zepp / Mi Band): best-effort live HR only, honest about it.
     if (device.sourceKind == SourceKind.huami.name) {
         return DeviceCapabilityProfile(
-            displayModel = "${device.brand} (experimental)",
-            captures = "Heart rate (live, best-effort)",
-            powers = "Powers the live console + Effort. No Charge, Rest or Sleep",
-            footnote = "Experimental: live heart rate where the band exposes it. Some bands need a pairing " +
-                "we can't do yet. NOOP will say so honestly and never show a made-up number. No sleep, " +
-                "recovery, skin temp, SpO₂ or steps.",
+            displayModel = stringResource(R.string.ja_ext_g03_devices_profile_huami_model, device.brand),
+            captures = stringResource(R.string.ja_ext_g03_devices_profile_huami_captures),
+            powers = stringResource(R.string.ja_ext_g03_devices_profile_live_effort_powers),
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_huami_footnote),
         )
     }
     // EXPERIMENTAL locally-adopted Oura ring (gen 3/4/5). The gen is carried on `model` ("Oura Ring
@@ -1789,61 +1787,55 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
         // gen3/4 are verified-shape; gen5 ("newer") carries the least-proven caveat.
         val newer = gen == com.noop.oura.OuraRingGen.GEN5
         val captures = if (newer)
-            "Heart rate* · HRV* · Sleep* · Resting HR* · Skin temp* · Battery*"
+            stringResource(R.string.ja_ext_g03_devices_profile_oura_captures_newer)
         else
-            "Heart rate · HRV* · Sleep · Resting HR · Skin temp* · Battery"
+            stringResource(R.string.ja_ext_g03_devices_profile_oura_captures)
         val powers = if (newer)
-            "Powers Effort now; Charge and Rest once enough nights and decode are confirmed"
+            stringResource(R.string.ja_ext_g03_devices_profile_oura_powers_newer)
         else
-            "Powers Charge, Effort, Rest and Sleep"
+            stringResource(R.string.ja_ext_g03_devices_profile_oura_powers)
         return DeviceCapabilityProfile(
-            displayModel = "${gen.displayName} (Beta)",
+            displayModel = stringResource(R.string.ja_ext_g03_devices_profile_oura_model, gen.displayName),
             captures = captures,
             powers = powers,
-            footnote = "Beta. * is an on-device estimate. Skin temp is a trend versus your own baseline, " +
-                "and HRV needs you to be still. No Oura Readiness or SpO₂ " +
-                "percentage comes off the ring (import an Oura file for those).",
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_oura_footnote),
         )
     }
     // Generic heart-rate strap: live HR + R-R only; drives the live console + Effort, nothing nightly.
     if (!SourceCoordinator.isWhoop(device)) {
         return DeviceCapabilityProfile(
-            displayModel = "Heart-rate strap",
-            captures = "Heart rate · HRV (live)* · Strain",
-            powers = "Powers the live console + Effort. No Charge, Rest or Sleep",
-            footnote = "Live HR + R-R only · no sleep, recovery, skin temp, SpO₂, steps or battery " +
-                "(those are WHOOP-only).",
+            displayModel = stringResource(R.string.ja_ext_g03_common_hr_strap),
+            captures = stringResource(R.string.ja_ext_g03_devices_profile_hrstrap_captures),
+            powers = stringResource(R.string.ja_ext_g03_devices_profile_live_effort_powers),
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_hrstrap_footnote),
         )
     }
-    val whoopPowers = "Powers Charge, Effort, Rest, Sleep + Health Monitor"
+    val whoopPowers = stringResource(R.string.ja_ext_g03_devices_profile_whoop_powers)
     val model = device.model.lowercase()
     // WHOOP 5.0 / MG — adds a (raw) step count the 4.0 can't read over BLE.
     if (model.contains("5") || model.contains("mg")) {
         return DeviceCapabilityProfile(
             displayModel = "WHOOP 5.0 / MG",
-            captures = "Heart rate · HRV · Skin temp* · Resp rate* · Steps* · Sleep · Strain · Battery",
+            captures = stringResource(R.string.ja_ext_g03_devices_profile_whoop5_captures),
             powers = whoopPowers,
-            footnote = "* on-device estimate: skin temp is a nightly ±°C deviation, steps are a raw " +
-                "motion count (#78). No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_whoop5_footnote),
         )
     }
     // WHOOP 4.0 — NOOP's primary band; no steps over BLE.
     if (model.contains("4")) {
         return DeviceCapabilityProfile(
             displayModel = "WHOOP 4.0",
-            captures = "Heart rate · HRV · Skin temp* · Resp rate* · Sleep · Strain · Battery",
+            captures = stringResource(R.string.ja_ext_g03_devices_profile_whoop4_captures),
             powers = whoopPowers,
-            footnote = "* on-device estimate: skin temp is a nightly ±°C deviation (firmware-dependent); " +
-                "no steps over BLE on a 4.0. No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            footnote = stringResource(R.string.ja_ext_g03_devices_profile_whoop4_footnote),
         )
     }
     // Legacy / unknown WHOOP (the seeded device, model just "WHOOP") — show only the common-to-all set.
     return DeviceCapabilityProfile(
         displayModel = "WHOOP",
-        captures = "Heart rate · HRV · Skin temp* · Resp rate* · Sleep · Strain · Battery",
+        captures = stringResource(R.string.ja_ext_g03_devices_profile_whoop4_captures),
         powers = whoopPowers,
-        footnote = "Exact model unknown. Shows what every WHOOP can do. * on-device estimate · " +
-            "no SpO₂ % off the strap (import a WHOOP CSV for that).",
+        footnote = stringResource(R.string.ja_ext_g03_devices_profile_whoop_unknown_footnote),
     )
 }
 
@@ -1879,13 +1871,14 @@ private fun OuraLocalStateNote() {
     }
 }
 
+@Composable
 private fun lastSeenLine(device: PairedDeviceRow, isLiveConnected: Boolean, bondRefused: Boolean = false): String = when {
-    device.status == DeviceStatus.archived.name -> "Removed · data kept"
+    device.status == DeviceStatus.archived.name -> stringResource(R.string.ja_ext_g03_devices_last_seen_removed)
     // No "tap ⋯" pointer here (#221 review) — the full how-to-fix guidance is already inline on the card
     // just below, so pointing at the menu would send the user looking for help that's already on screen.
-    bondRefused -> "Connected, but not paired"
-    isLiveConnected -> "Connected now"
-    else -> "Last seen ${relativeAgo(device.lastSeenAt)}"
+    bondRefused -> stringResource(R.string.ja_ext_g03_devices_last_seen_not_paired)
+    isLiveConnected -> stringResource(R.string.ja_ext_g03_devices_last_seen_now)
+    else -> stringResource(R.string.ja_ext_g03_devices_last_seen_ago, relativeAgo(device.lastSeenAt))
 }
 
 internal fun historyLayoutLine(version: Int?): String? =

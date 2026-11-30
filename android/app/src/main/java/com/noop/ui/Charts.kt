@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
+import com.noop.R
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -68,14 +70,19 @@ import kotlin.math.roundToInt
 // These are pure helpers; they change NO drawing.
 
 /** One-line spoken summary of a numeric series: count + latest + low/high. Empty → "No data". */
+@Composable
 private fun seriesSummary(values: List<Double>, noun: String): String {
     val clean = values.filter { it.isFinite() }
-    if (clean.isEmpty()) return "$noun, no data"
+    if (clean.isEmpty()) return stringResource(R.string.ja_ext_g05_chart_series_no_data, noun)
     val last = clean.last()
     val lo = clean.min()
     val hi = clean.max()
-    return "$noun, ${clean.size} points, latest ${formatLineValue(last)}, " +
-        "low ${formatLineValue(lo)}, high ${formatLineValue(hi)}"
+    val res = if (clean.size == 1) {
+        R.string.ja_ext_g05_chart_series_summary_one
+    } else {
+        R.string.ja_ext_g05_chart_series_summary_other
+    }
+    return stringResource(res, noun, clean.size, formatLineValue(last), formatLineValue(lo), formatLineValue(hi))
 }
 
 /**
@@ -123,6 +130,45 @@ internal fun hypnogramSummary(stages: List<Pair<String, Float>>): String {
         }
     }
     return if (parts.isEmpty()) "Sleep stages, no data" else "Sleep stages, " + parts.joinToString(", ")
+}
+
+/** Localized twin of [hypnogramSummary] for Compose UI TalkBack descriptions. */
+@Composable
+private fun hypnogramSummaryLocalized(stages: List<Pair<String, Float>>): String {
+    if (stages.isEmpty()) return stringResource(R.string.ja_ext_g05_chart_sleep_stages_no_data)
+    val total = stages.map { if (it.second.isFinite() && it.second > 0f) it.second else 0f }.sum()
+    if (total <= 0f) return stringResource(R.string.ja_ext_g05_chart_sleep_stages_no_data)
+    val spoken = listOf("awake", "rem", "light", "deep")
+    val apportion = listOf("awake", "light", "deep", "rem")
+    val byStage = LinkedHashMap<String, Float>()
+    for (key in apportion) byStage[key] = 0f
+    stages.forEach { (name, w) ->
+        val v = if (w.isFinite() && w > 0f) w else 0f
+        val key = when (name.trim().lowercase()) {
+            "deep" -> "deep"; "rem" -> "rem"; "light" -> "light"; "awake", "wake" -> "awake"; else -> "light"
+        }
+        byStage[key] = (byStage[key] ?: 0f) + v
+    }
+    val shares = StagePercentages.wholePercentages(apportion.map { (byStage[it] ?: 0f).toDouble() })
+    val parts = spoken.mapNotNull { key ->
+        val v = byStage[key] ?: 0f
+        if (v <= 0f || shares == null) null else {
+            val labelRes = when (key) {
+                "awake" -> R.string.ja_ext_g05_sleep_stage_awake
+                "rem" -> R.string.ja_ext_g05_sleep_stage_rem
+                "deep" -> R.string.ja_ext_g05_sleep_stage_deep
+                else -> R.string.ja_ext_g05_sleep_stage_light
+            }
+            val label = stringResource(labelRes)
+            stringResource(R.string.ja_ext_g05_chart_stage_percent, shares[apportion.indexOf(key)], label)
+        }
+    }
+    return if (parts.isEmpty()) {
+        stringResource(R.string.ja_ext_g05_chart_sleep_stages_no_data)
+    } else {
+        val sep = if (Locale.getDefault().language == "ja") "、" else ", "
+        stringResource(R.string.ja_ext_g05_chart_sleep_stages_summary, parts.joinToString(sep))
+    }
 }
 
 // MARK: - Shared geometry helpers
@@ -270,7 +316,7 @@ fun Sparkline(
     // ONE collapsed semantics node (see "Accessibility summaries"): the delegate reads a single trend
     // summary instead of walking the canvas. clearAndSetSemantics drops any child nodes (there are none
     // here) and contributes exactly this contentDescription. Changes no drawing.
-    val axSummary = seriesSummary(values, "Trend")
+    val axSummary = seriesSummary(values, stringResource(R.string.trends_trend))
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -478,7 +524,7 @@ fun LineChart(
     // ONE collapsed semantics node for the whole chart (line + fill + selection marker subtree) so the
     // accessibility delegate reads a single trend summary rather than descending into the canvas. The
     // summary uses the same finite-filtered values the line draws. Changes no drawing or interaction.
-    val axSummary = seriesSummary(cleanValues, "Trend")
+    val axSummary = seriesSummary(cleanValues, stringResource(R.string.trends_trend))
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -685,8 +731,13 @@ fun MultiLineChart(
     // the a11y delegate reads a single line rather than walking the canvas. Changes no drawing.
     val axSummary = run {
         val all = cleanSeries.flatMap { it.values }
-        if (all.isEmpty()) "Trends, no data"
-        else "Trends, ${cleanSeries.size} series, low ${formatLineValue(all.min())}, high ${formatLineValue(all.max())}"
+        if (all.isEmpty()) stringResource(R.string.ja_ext_g05_chart_trends_no_data)
+        else stringResource(
+            R.string.ja_ext_g05_chart_multiline_summary,
+            cleanSeries.size,
+            formatLineValue(all.min()),
+            formatLineValue(all.max()),
+        )
     }
 
     Canvas(modifier = modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = axSummary }) {
@@ -865,7 +916,7 @@ fun BarChart(
 
     // ONE collapsed semantics node so the a11y delegate reads a single bar-series summary instead of
     // walking every bar. Summarises the (zeroed-non-finite) source values the bars are scaled from.
-    val axSummary = seriesSummary(cleanValues, "Bars")
+    val axSummary = seriesSummary(cleanValues, stringResource(R.string.settings_trend_bars))
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1060,7 +1111,7 @@ fun Hypnogram(
     // well + the empty/zero-weight state are preserved exactly.
     // ONE collapsed semantics node (per-stage share) so the a11y delegate reads a single sleep-stage
     // summary instead of walking each band — the Android twin of the iOS Hypnogram's single node.
-    val axSummary = hypnogramSummary(stages)
+    val axSummary = hypnogramSummaryLocalized(stages)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1118,7 +1169,11 @@ fun SegmentBar(
     // drawWithCache (keyed on segments + the implicit size); the draw lambda replays the segment list.
     // ONE collapsed semantics node so the a11y delegate doesn't walk each segment. The segments are a
     // caller-supplied colour breakdown with no inherent label, so the summary is just the segment count.
-    val axSummary = if (segments.isEmpty()) "Breakdown, no data" else "Breakdown, ${segments.size} segments"
+    val axSummary = when {
+        segments.isEmpty() -> stringResource(R.string.ja_ext_g05_chart_breakdown_no_data)
+        segments.size == 1 -> stringResource(R.string.ja_ext_g05_chart_breakdown_segments_one, segments.size)
+        else -> stringResource(R.string.ja_ext_g05_chart_breakdown_segments_other, segments.size)
+    }
     Box(modifier = modifier.fillMaxWidth().height(height).clearAndSetSemantics { contentDescription = axSummary }.drawWithCache {
         val w = size.width
         val h = size.height
@@ -1353,7 +1408,7 @@ fun TimelineChart(
 
     // ONE collapsed semantics node (summary of the VISIBLE window) so the a11y delegate reads a single
     // line instead of walking the canvas; recomputes as the zoom/pan window changes. Changes no drawing.
-    val axSummary = seriesSummary(vis.map { it.value }, "Timeline")
+    val axSummary = seriesSummary(vis.map { it.value }, stringResource(R.string.ja_ext_g05_chart_timeline))
     Box(
         modifier = modifier
             .fillMaxWidth()

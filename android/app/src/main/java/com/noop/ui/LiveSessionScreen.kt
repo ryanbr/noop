@@ -196,7 +196,7 @@ private fun LiveSessionBody(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(uiString(R.string.l10n_live_session_screen_live_session_73c925a5), style = NoopType.title1, color = Palette.textPrimary)
-            StatePill("BETA", tone = StrandTone.Accent, showsDot = false)
+            StatePill(stringResource(R.string.today_beta), tone = StrandTone.Accent, showsDot = false)
         }
 
         Spacer(Modifier.weight(1f))
@@ -215,8 +215,8 @@ private fun LiveSessionBody(
         // The one line of copy. STALE says so honestly (coaching paused, nothing accrues); otherwise the
         // guarding promise — the whole design is that this screen has nothing to watch.
         Text(
-            if (stale) "Signal lost — coaching paused."
-            else "Guarding your session. Silence means you're on track.",
+            if (stale) stringResource(R.string.ja_ext_g07_live_session_signal_lost)
+            else stringResource(R.string.ja_ext_g07_live_session_guarding),
             style = NoopType.subhead,
             color = if (stale) Palette.textTertiary else Palette.textSecondary,
             textAlign = TextAlign.Center,
@@ -287,10 +287,10 @@ private fun GuardianRing(
     val breathing = !stale && settled && position == LiveSessionEngine.Position.IN_BAND && !renderStill
 
     val stateLabel = when {
-        stale -> "Signal lost, coaching paused"
-        position == LiveSessionEngine.Position.ABOVE -> "Above today's band"
-        position == LiveSessionEngine.Position.BELOW -> "Below today's band"
-        else -> "In today's band"
+        stale -> stringResource(R.string.ja_ext_g07_live_session_state_stale)
+        position == LiveSessionEngine.Position.ABOVE -> stringResource(R.string.ja_ext_g07_live_session_state_above)
+        position == LiveSessionEngine.Position.BELOW -> stringResource(R.string.ja_ext_g07_live_session_state_below)
+        else -> stringResource(R.string.ja_ext_g07_live_session_state_in_band)
     }
     Box(
         modifier = Modifier
@@ -414,10 +414,10 @@ private fun LiveSessionSummary(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Live Session", color = teal)
+                Overline(stringResource(R.string.l10n_live_session_screen_live_session_73c925a5), color = teal)
                 Text(uiString(R.string.l10n_live_session_screen_session_summary_f9418e16), style = NoopType.title1, color = Palette.textPrimary)
             }
-            StatePill("BETA", tone = StrandTone.Accent, showsDot = false)
+            StatePill(stringResource(R.string.today_beta), tone = StrandTone.Accent, showsDot = false)
         }
 
         // The stale auto-end declares itself — an unexplained early end would read as a bug.
@@ -431,7 +431,7 @@ private fun LiveSessionSummary(
 
         // The one plain-English verdict (pure helper, honest tiers — see LiveSessionRunner.kt).
         Text(
-            liveSessionVerdict(inBandSec, snap.belowSec, snap.aboveSec),
+            stringResource(liveSessionVerdictRes(inBandSec, snap.belowSec, snap.aboveSec)),
             style = NoopType.title2,
             color = Palette.textPrimary,
         )
@@ -466,9 +466,17 @@ private fun LiveSessionSummary(
 
         // The streak line — only once the rows have loaded (no placeholder number, ever).
         guardedCount?.let { n ->
-            val sessions = "$n session${if (n == 1) "" else "s"} guarded"
-            val run = if (streakDays >= 2) " · $streakDays days in a row" else ""
-            Text(sessions + run, style = NoopType.subhead, color = teal)
+            val streakText = when {
+                streakDays >= 2 && n == 1 ->
+                    stringResource(R.string.ja_ext_g07_live_session_guarded_one_streak, n, streakDays)
+                streakDays >= 2 ->
+                    stringResource(R.string.ja_ext_g07_live_session_guarded_many_streak, n, streakDays)
+                n == 1 ->
+                    stringResource(R.string.ja_ext_g07_live_session_guarded_one, n)
+                else ->
+                    stringResource(R.string.ja_ext_g07_live_session_guarded_many, n)
+            }
+            Text(streakText, style = NoopType.subhead, color = teal)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -491,20 +499,30 @@ private fun LiveSessionSummary(
  * session's opening Charge (the same value that gated the band). Null Charge says so honestly — the
  * engine coaches to its middle-of-the-road default band, and we never invent a percentage.
  */
+@Composable
 internal fun liveSessionChargeSentence(charge: Double?): String {
-    if (charge == null) return "No Charge yet today — guarding a middle-of-the-road band."
+    if (charge == null) return stringResource(R.string.ja_ext_g07_live_session_charge_none)
     val pct = charge.roundToInt()
     return when {
-        pct < 34 -> "Today's ceiling is lower — Charge is $pct%."
-        pct < 67 -> "A middling day — Charge is $pct%, so the band sits mid-range."
-        else -> "Plenty in the tank — Charge is $pct%, so today's ceiling is higher."
+        pct < 34 -> stringResource(R.string.ja_ext_g07_live_session_charge_low, pct)
+        pct < 67 -> stringResource(R.string.ja_ext_g07_live_session_charge_mid, pct)
+        else -> stringResource(R.string.ja_ext_g07_live_session_charge_high, pct)
     }
 }
 
 /** The summary's cue-count line. Zero cues is the headline case (silence IS the coaching). */
+@Composable
 internal fun liveSessionCueLine(pushCount: Int, easeCount: Int): String {
-    if (pushCount == 0 && easeCount == 0) return "No buzzes sent."
-    val push = "$pushCount push nudge${if (pushCount == 1) "" else "s"}"
-    val ease = "$easeCount ease-off${if (easeCount == 1) "" else "s"}"
-    return "$push · $ease"
+    if (pushCount == 0 && easeCount == 0) return stringResource(R.string.ja_ext_g07_live_session_no_buzzes)
+    val push = stringResource(
+        if (pushCount == 1) R.string.ja_ext_g07_live_session_cue_push_one
+        else R.string.ja_ext_g07_live_session_cue_push_many,
+        pushCount,
+    )
+    val ease = stringResource(
+        if (easeCount == 1) R.string.ja_ext_g07_live_session_cue_ease_one
+        else R.string.ja_ext_g07_live_session_cue_ease_many,
+        easeCount,
+    )
+    return stringResource(R.string.today_source_count_joiner, push, ease)
 }

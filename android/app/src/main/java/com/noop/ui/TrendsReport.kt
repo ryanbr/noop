@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,12 +57,16 @@ import kotlin.math.roundToInt
 // MARK: - Range options (mirror Swift ReportRange)
 
 /** The export window choices: trailing N days, or all history. */
-enum class ReportRange(val days: Int?, val label: String, val longName: String) {
-    Days30(30, "30d", "Last 30 days"),
-    Days90(90, "90d", "Last 90 days"),
-    Days180(180, "6M", "Last 6 months"),
-    Days365(365, "1Y", "Last year"),
-    All(null, "All", "All history"),
+enum class ReportRange(
+    val days: Int?,
+    @StringRes val labelRes: Int,
+    @StringRes val longNameRes: Int,
+) {
+    Days30(30, R.string.ja_ext_g05_report_range_30d, R.string.ja_ext_g05_report_range_last_30_days),
+    Days90(90, R.string.ja_ext_g05_report_range_90d, R.string.ja_ext_g05_report_range_last_90_days),
+    Days180(180, R.string.ja_ext_g05_range_short_6m, R.string.ja_ext_g05_report_range_last_6_months),
+    Days365(365, R.string.ja_ext_g05_range_short_1y, R.string.ja_ext_g05_report_range_last_year),
+    All(null, R.string.ja_ext_g05_report_range_all, R.string.trends_all_history),
 }
 
 // MARK: - Data builder (pure glue over the engine)
@@ -168,6 +174,19 @@ private fun ReportMetric.accentArgb(): Int = when (this) {
     ReportMetric.SKIN_TEMP_DEV -> 0xFFE0662F.toInt()  // temperature — warm (shares RHR's hue)
 }
 
+@StringRes
+private fun ReportMetric.labelRes(): Int = when (this) {
+    ReportMetric.WORKOUTS -> R.string.nav_workouts
+    ReportMetric.STRESS -> R.string.nav_stress
+    ReportMetric.RECOVERY -> R.string.l10n_today_screen_recovery_ea924f72
+    ReportMetric.SLEEP_HOURS -> R.string.nav_sleep
+    ReportMetric.HRV -> R.string.today_metric_hrv
+    ReportMetric.RESTING_HR -> R.string.today_metric_resting_hr
+    ReportMetric.STRAIN -> R.string.l10n_today_screen_strain_79fe380e
+    ReportMetric.RESP_RATE -> R.string.today_driver_respiratory
+    ReportMetric.SKIN_TEMP_DEV -> R.string.today_card_skin_temp
+}
+
 // MARK: - Formatting (mirror the Swift page)
 
 /**
@@ -273,16 +292,16 @@ object TrendsReportRenderer {
         canvas.drawColor(SURFACE_BASE)
 
         var y = MARGIN
-        y = drawHeader(canvas, report, range, y)
+        y = drawHeader(context, canvas, report, range, y)
         y += 18f
         if (report.isEmpty) {
-            drawEmptyState(canvas, range, y)
+            drawEmptyState(context, canvas, range, y)
         } else {
-            y = drawHeadlines(canvas, report, y)
+            y = drawHeadlines(context, canvas, report, y)
             y += 18f
-            drawMetrics(canvas, report, series, y, units)
+            drawMetrics(context, canvas, report, series, y, units)
         }
-        drawFooter(canvas, generatedOn)
+        drawFooter(context, canvas, generatedOn)
 
         doc.finishPage(page)
 
@@ -295,7 +314,7 @@ object TrendsReportRenderer {
 
     // --- Header ---
 
-    private fun drawHeader(canvas: Canvas, report: RangeReport, range: ReportRange, top: Float): Float {
+    private fun drawHeader(context: Context, canvas: Canvas, report: RangeReport, range: ReportRange, top: Float): Float {
         val cardTop = top
         val cardH = 92f
         drawCard(canvas, MARGIN, cardTop, PAGE_W - MARGIN, cardTop + cardH, ACCENT)
@@ -303,15 +322,23 @@ object TrendsReportRenderer {
         val left = MARGIN + 16f
         var ty = cardTop + 26f
         text(canvas, "NOOP", left, ty, 11f, sansBold, ACCENT, letterSpacing = 0.12f)
-        textRight(canvas, range.longName.uppercase(), PAGE_W - MARGIN - 16f, ty, 10f, sansBold, TEXT_TERTIARY)
+        textRight(
+            canvas,
+            context.getString(range.longNameRes).uppercase(Locale.getDefault()),
+            PAGE_W - MARGIN - 16f,
+            ty,
+            10f,
+            sansBold,
+            TEXT_TERTIARY,
+        )
         ty += 30f
-        text(canvas, "Trends report", left, ty, 26f, sansBold, TEXT_PRIMARY)
+        text(canvas, context.getString(R.string.ja_ext_g05_report_pdf_title), left, ty, 26f, sansBold, TEXT_PRIMARY)
         ty += 22f
         val span = report.totalDays
-        val dayWord = if (span == 1) "day" else "days"
+        val dayCountText = context.resources.getQuantityString(R.plurals.trends_n_days, span, span)
         text(
             canvas,
-            "${prettyDate(report.start)}-${prettyDate(report.end)}   ·   $span $dayWord",
+            context.getString(R.string.ja_ext_g05_report_date_span, prettyDate(report.start), prettyDate(report.end), dayCountText),
             left, ty, 12f, sans, TEXT_SECONDARY,
         )
         return cardTop + cardH
@@ -319,7 +346,7 @@ object TrendsReportRenderer {
 
     // --- Headlines ---
 
-    private fun drawHeadlines(canvas: Canvas, report: RangeReport, top: Float): Float {
+    private fun drawHeadlines(context: Context, canvas: Canvas, report: RangeReport, top: Float): Float {
         val lineH = 18f
         val pad = 16f
         val headlineCount = report.headlines.size
@@ -328,9 +355,13 @@ object TrendsReportRenderer {
 
         val left = MARGIN + 16f
         var ty = top + 22f
-        text(canvas, "SUMMARY", left, ty, 10f, sansBold, ACCENT, letterSpacing = 0.1f)
+        text(
+            canvas,
+            context.getString(R.string.explore_summary).uppercase(Locale.getDefault()),
+            left, ty, 10f, sansBold, ACCENT, letterSpacing = 0.1f,
+        )
         ty += 8f
-        text(canvas, "What changed", left, ty + 10f, 16f, sansBold, TEXT_PRIMARY)
+        text(canvas, context.getString(R.string.ja_ext_g05_report_what_changed), left, ty + 10f, 16f, sansBold, TEXT_PRIMARY)
         ty += 28f
         for (line in report.headlines) {
             text(canvas, "•  $line", left, ty, 12f, sans, TEXT_PRIMARY, maxWidth = PAGE_W - MARGIN - left - 16f)
@@ -342,6 +373,7 @@ object TrendsReportRenderer {
     // --- Metric cards ---
 
     private fun drawMetrics(
+        context: Context,
         canvas: Canvas,
         report: RangeReport,
         series: Map<ReportMetric, List<Double>>,
@@ -349,19 +381,20 @@ object TrendsReportRenderer {
         units: ReportDisplayUnits,
     ): Float {
         var y = top
-        text(canvas, "BY THE NUMBERS", MARGIN, y + 4f, 10f, sansBold, TEXT_TERTIARY, letterSpacing = 0.1f)
+        text(canvas, context.getString(R.string.ja_ext_g05_report_by_the_numbers), MARGIN, y + 4f, 10f, sansBold, TEXT_TERTIARY, letterSpacing = 0.1f)
         y += 10f
-        text(canvas, "Metrics", MARGIN, y + 14f, 16f, sansBold, TEXT_PRIMARY)
+        text(canvas, context.getString(R.string.ja_ext_g05_metrics), MARGIN, y + 14f, 16f, sansBold, TEXT_PRIMARY)
         y += 26f
 
         for (stat in report.metrics) {
-            y = drawMetricCard(canvas, stat, series[stat.metric] ?: emptyList(), y, units)
+            y = drawMetricCard(context, canvas, stat, series[stat.metric] ?: emptyList(), y, units)
             y += 10f
         }
         return y
     }
 
     private fun drawMetricCard(
+        context: Context,
         canvas: Canvas,
         stat: MetricRangeStat,
         spark: List<Double>,
@@ -377,7 +410,11 @@ object TrendsReportRenderer {
         var ty = top + 24f
 
         // Title + mean + trend chip.
-        text(canvas, stat.metric.label.uppercase(), left, ty, 11f, sansBold, accent, letterSpacing = 0.08f)
+        text(
+            canvas,
+            context.getString(stat.metric.labelRes()).uppercase(Locale.getDefault()),
+            left, ty, 11f, sansBold, accent, letterSpacing = 0.08f,
+        )
         val meanStr = TrendsReportFormat.meanText(stat, units)
         textRight(canvas, meanStr, right, ty, 14f, sansMedium, TEXT_PRIMARY)
 
@@ -387,7 +424,7 @@ object TrendsReportRenderer {
         if (spark.size >= 2) {
             drawSparkline(canvas, spark, left, sparkTop, right - 8f, sparkBottom, accent)
         } else {
-            text(canvas, "Single reading in range", left, sparkTop + 16f, 11f, sans, TEXT_TERTIARY)
+            text(canvas, context.getString(R.string.ja_ext_g05_report_single_reading), left, sparkTop + 16f, 11f, sans, TEXT_TERTIARY)
         }
 
         // Divider.
@@ -395,10 +432,10 @@ object TrendsReportRenderer {
 
         // Footer stats: Avg / Min(day) / Max(day) / Days, evenly spaced.
         val cols = listOf(
-            "AVG" to TrendsReportFormat.valueText(stat.mean, stat.metric, units),
-            "MIN" to "${TrendsReportFormat.valueText(stat.min.value, stat.metric, units)} · ${prettyDate(stat.min.day)}",
-            "MAX" to "${TrendsReportFormat.valueText(stat.max.value, stat.metric, units)} · ${prettyDate(stat.max.day)}",
-            "DAYS" to "${stat.n}",
+            context.getString(R.string.timeline_avg) to TrendsReportFormat.valueText(stat.mean, stat.metric, units),
+            context.getString(R.string.timeline_min) to "${TrendsReportFormat.valueText(stat.min.value, stat.metric, units)} · ${prettyDate(stat.min.day)}",
+            context.getString(R.string.timeline_max) to "${TrendsReportFormat.valueText(stat.max.value, stat.metric, units)} · ${prettyDate(stat.max.day)}",
+            context.getString(R.string.trends_days).uppercase(Locale.getDefault()) to "${stat.n}",
         )
         val colW = (right - left) / cols.size
         cols.forEachIndexed { i, (label, value) ->
@@ -408,7 +445,7 @@ object TrendsReportRenderer {
         }
 
         // Trend chip drawn last so it sits above the divider, right-aligned under the mean.
-        drawTrendChip(canvas, stat, right, top + 58f, units)
+        drawTrendChip(context, canvas, stat, right, top + 58f, units)
 
         return top + cardH
     }
@@ -425,6 +462,7 @@ object TrendsReportRenderer {
      * trend verdict itself — a cosmetic toggle must not turn a "steady" chip into a moving one.
      */
     private fun drawTrendChip(
+        context: Context,
         canvas: Canvas,
         stat: MetricRangeStat,
         right: Float,
@@ -433,7 +471,7 @@ object TrendsReportRenderer {
     ) {
         val d = stat.halfDelta
         val (label, color) = if (stat.trend == ReportTrend.FLAT || abs(d) < 0.05) {
-            "steady" to TEXT_TERTIARY
+            context.getString(R.string.ja_ext_g05_report_steady) to TEXT_TERTIARY
         } else {
             val up = d > 0
             val sign = if (up) "+" else "−"
@@ -465,38 +503,38 @@ object TrendsReportRenderer {
 
     // --- Empty state ---
 
-    private fun drawEmptyState(canvas: Canvas, range: ReportRange, top: Float) {
+    private fun drawEmptyState(context: Context, canvas: Canvas, range: ReportRange, top: Float) {
         val cardH = 110f
         drawCard(canvas, MARGIN, top, PAGE_W - MARGIN, top + cardH, null)
         val left = MARGIN + 16f
-        text(canvas, "Not enough data in this range yet", left, top + 30f, 16f, sansBold, TEXT_PRIMARY)
-        val body = "No workout, stress, recovery, sleep, HRV, resting-HR, strain, respiratory-rate or " +
-            "skin-temp readings fell inside ${range.longName.lowercase()}. Wear your strap a few more days, " +
-            "or pick a wider range, then export again."
+        text(canvas, context.getString(R.string.ja_ext_g05_report_empty_title), left, top + 30f, 16f, sansBold, TEXT_PRIMARY)
+        val body = context.getString(
+            R.string.ja_ext_g05_report_empty_body,
+            context.getString(range.longNameRes).lowercase(Locale.getDefault()),
+        )
         drawWrapped(canvas, body, left, top + 52f, PAGE_W - MARGIN - left - 16f, 16f, 12f, sans, TEXT_SECONDARY)
     }
 
     // --- Footer ---
 
-    private fun drawFooter(canvas: Canvas, generatedOn: String) {
+    private fun drawFooter(context: Context, canvas: Canvas, generatedOn: String) {
         val y = PAGE_H - MARGIN - 12f
         // Provenance legend (#457): make clear which numbers are measured vs. NOOP's own derived scores,
         // so a clinician reading the PDF isn't misled into treating Recovery/Strain as clinical measures.
         // Sits above the hairline; wraps to the page width (~4 lines at this size).
-        val legend = "How to read this: HRV, Resting HR, Sleep duration, Respiratory rate and Skin " +
-            "temperature are measured from the strap (skin temp is shown as the deviation from your own " +
-            "baseline). Workouts is the count of activities you logged or that were detected. Recovery, " +
-            "Strain and Stress are NOOP's own on-device scores, not clinical measures - Recovery is a daily " +
-            "readiness composite (HRV, resting HR, sleep and skin-temp trend), Strain is cardiovascular load " +
-            "derived from heart rate, and Stress is a 0-3 autonomic-load index from resting HR and HRV."
+        val legend = context.getString(R.string.ja_ext_g05_report_legend)
         drawWrapped(canvas, legend, MARGIN, y - 52f, PAGE_W - 2 * MARGIN, 11f, 9f, sans, TEXT_TERTIARY)
         line(canvas, MARGIN, y - 14f, PAGE_W - MARGIN, y - 14f, HAIRLINE)
         text(
             canvas,
-            "Generated by NOOP on $generatedOn · all on-device, no account, no cloud.",
+            context.getString(R.string.ja_ext_g05_report_generated_on, generatedOn),
             MARGIN, y, 10f, sans, TEXT_TERTIARY,
         )
-        text(canvas, "Informational only - not medical advice.", MARGIN, y + 12f, 10f, sans, TEXT_TERTIARY)
+        text(
+            canvas,
+            context.getString(R.string.l10n_weekly_digest_card_informational_only_not_medical_advice_593feb77),
+            MARGIN, y + 12f, 10f, sans, TEXT_TERTIARY,
+        )
     }
 
     // --- Primitives ---
@@ -579,27 +617,24 @@ object TrendsReportRenderer {
         canvas.drawText(s, right, y, paint)
     }
 
-    /** Word-wrap [s] into lines, drawing up to the card's height. */
+    /** Word/character-wrap [s] into lines using Android StaticLayout so both space-delimited and CJK text wrap cleanly. */
     private fun drawWrapped(
         canvas: Canvas, s: String, x: Float, y: Float, maxWidth: Float, lineH: Float,
         size: Float, tf: Typeface, color: Int,
     ) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = size; this.color = color }
-        var ty = y
-        val current = StringBuilder()
-        for (word in s.split(" ")) {
-            val trial = if (current.isEmpty()) word else "$current $word"
-            if (paint.measureText(trial) > maxWidth && current.isNotEmpty()) {
-                canvas.drawText(current.toString(), x, ty, paint)
-                ty += lineH
-                current.clear()
-                current.append(word)
-            } else {
-                if (current.isNotEmpty()) current.append(" ")
-                current.append(word)
-            }
+        val paint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = tf; textSize = size; this.color = color
         }
-        if (current.isNotEmpty()) canvas.drawText(current.toString(), x, ty, paint)
+        val layout = android.text.StaticLayout.Builder
+            .obtain(s, 0, s.length, paint, maxWidth.roundToInt().coerceAtLeast(1))
+            .setIncludePad(false)
+            .build()
+        var ty = y
+        for (i in 0 until layout.lineCount) {
+            val line = s.substring(layout.getLineStart(i), layout.getLineEnd(i)).trimEnd()
+            canvas.drawText(line, x, ty, paint)
+            ty += lineH
+        }
     }
 
     private fun ellipsize(paint: Paint, s: String, maxWidth: Float): String {
@@ -616,12 +651,16 @@ object TrendsReportRenderer {
 
     // --- Formatting: see TrendsReportFormat (kept out of this object so it is unit-testable) ---
 
-    /** "Jun 15" from "2026-06-15" via the engine's pure parse (no Calendar/locale). */
+    /** Localized compact month+day from "2026-06-15", via the engine's pure parse. */
     private fun prettyDate(ymd: String): String {
         val p = RangeReportEngine.parseYMD(ymd) ?: return ymd
-        val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-        val name = if (p.second in 1..12) months[p.second - 1] else "${p.second}"
-        return "$name ${p.third}"
+        return runCatching {
+            val locale = Locale.getDefault()
+            val pattern = runCatching {
+                android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+            }.getOrNull() ?: "MMM d"
+            LocalDate.of(p.first, p.second, p.third).format(DateTimeFormatter.ofPattern(pattern, locale))
+        }.getOrDefault(ymd)
     }
 }
 
@@ -656,22 +695,30 @@ object TrendsReportShare {
             val series = ReportMetric.allCases.associateWith {
                 TrendsReportData.series(it, days, report.start, report.end, stressByDay)
             }
-            val generatedOn = LocalDate.now().format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
+            val locale = Locale.getDefault()
+            val generatedPattern = runCatching {
+                android.text.format.DateFormat.getBestDateTimePattern(locale, "yMMMd")
+            }.getOrNull() ?: "MMM d, yyyy"
+            val generatedOn = LocalDate.now().format(DateTimeFormatter.ofPattern(generatedPattern, locale))
             val file = TrendsReportRenderer.renderPdf(context, report, range, series, generatedOn, units)
                 ?: run {
-                    Toast.makeText(context, "Couldn't build the report.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.ja_ext_g05_report_error_build), Toast.LENGTH_LONG).show()
                     return
                 }
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "NOOP trends report")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ja_ext_g05_report_share_subject))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Share trends report"))
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.ja_ext_g05_report_share_chooser)))
         }.onFailure {
-            Toast.makeText(context, "Couldn't share the report: ${it.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.ja_ext_g05_report_error_share, it.message.orEmpty()),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 }
@@ -701,27 +748,28 @@ fun TrendsReportExportSection(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     NoopCard(modifier = modifier, tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline("Export")
-            Text(uiString(R.string.l10n_trends_report_trends_report_pdf_481e8a5f), style = NoopType.title2, color = Palette.textPrimary)
+            Overline(stringResource(R.string.l10n_test_centre_screen_export_f3e4fadb))
+            Text(stringResource(R.string.l10n_trends_report_trends_report_pdf_481e8a5f), style = NoopType.title2, color = Palette.textPrimary)
             Text(
-                uiString(R.string.l10n_trends_report_a_clean_shareable_one_page_pdf_a3c4f889),
+                stringResource(R.string.l10n_trends_report_a_clean_shareable_one_page_pdf_a3c4f889),
                 style = NoopType.subhead,
                 color = Palette.textSecondary,
             )
 
-            Overline("Range", color = Palette.textTertiary)
+            Overline(stringResource(R.string.ja_ext_g05_report_range_label), color = Palette.textTertiary)
+            val rangeLabels = ReportRange.entries.associateWith { stringResource(it.labelRes) }
             SegmentedPillControl(
                 items = ReportRange.entries.toList(),
                 selection = range,
-                label = { it.label },
+                label = { rangeLabels.getValue(it) },
                 onSelect = { range = it },
             )
-            Text(range.longName, style = NoopType.footnote, color = Palette.textTertiary)
+            Text(stringResource(range.longNameRes), style = NoopType.footnote, color = Palette.textTertiary)
 
             // Routed through the unified NoopButton (crisp filled accent, no gold) — the same button
             // system every other CTA uses, mirroring the iOS exportReportRow.
             NoopButton(
-                text = uiString(R.string.l10n_trends_report_export_pdf_3dd7d56a),
+                text = stringResource(R.string.l10n_trends_report_export_pdf_3dd7d56a),
                 leadingIcon = Icons.Filled.IosShare,
                 kind = NoopButtonKind.Primary,
                 fullWidth = true,
@@ -729,7 +777,7 @@ fun TrendsReportExportSection(vm: AppViewModel, modifier: Modifier = Modifier) {
             )
 
             Text(
-                uiString(R.string.l10n_trends_report_the_share_sheet_can_save_the_ecddbca7),
+                stringResource(R.string.l10n_trends_report_the_share_sheet_can_save_the_ecddbca7),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )

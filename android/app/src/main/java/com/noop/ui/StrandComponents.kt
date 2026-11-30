@@ -51,11 +51,11 @@ internal fun ThreeDaySelectorBar(
             val day = base.minusDays(offset.toLong())
             val selected = selectedOffset == offset
             val label = when (offset) {
-                0 -> "Today"
-                1 -> "Yesterday"
-                else -> "2 days ago"
+                0 -> stringResource(R.string.nav_today)
+                1 -> stringResource(R.string.today_day_yesterday)
+                else -> stringResource(R.string.ja_ext_g05_two_days_ago)
             }
-            val date = day.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+            val date = localizedStrandDate(day, skeleton = "MMMd", fallbackPattern = "d MMM")
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -142,11 +142,11 @@ internal fun DayNavBar(
 
     val canGoNewer = selectedOffset > 0
     val label = when (selectedOffset) {
-        0 -> "Today"
-        1 -> "Yesterday"
-        else -> selectedDay.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+        0 -> stringResource(R.string.nav_today)
+        1 -> stringResource(R.string.today_day_yesterday)
+        else -> localizedStrandDate(selectedDay, skeleton = "MMMEd", fallbackPattern = "EEE d MMM")
     }
-    val date = selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US))
+    val date = localizedStrandDate(selectedDay, skeleton = "yMMMd", fallbackPattern = "d MMM yyyy")
     val blockShape = RoundedCornerShape(Metrics.cornerSm)
 
     Row(
@@ -155,7 +155,7 @@ internal fun DayNavBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { onSelect(selectedOffset + 1) }) {
-            Icon(Icons.Filled.ChevronLeft, contentDescription = uiString(R.string.l10n_strand_components_previous_day_e2b6b0a1), tint = Palette.accent)
+            Icon(Icons.Filled.ChevronLeft, contentDescription = stringResource(R.string.l10n_strand_components_previous_day_e2b6b0a1), tint = Palette.accent)
         }
         Column(
             modifier = Modifier
@@ -165,7 +165,7 @@ internal fun DayNavBar(
                 // dark-yellow block); the gold pop lives only on the date text itself.
                 .background(Palette.surfaceInset)
                 .border(Metrics.divider, Palette.hairline, blockShape)
-                .clickable(onClickLabel = "Pick a date") { showPicker = true }
+                .clickable(onClickLabel = stringResource(R.string.ja_ext_g05_pick_a_date)) { showPicker = true }
                 .padding(vertical = Metrics.selectorPadding, horizontal = Metrics.selectorPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -181,9 +181,17 @@ internal fun DayNavBar(
             )
         }
         IconButton(onClick = { if (canGoNewer) onSelect(selectedOffset - 1) }, enabled = canGoNewer) {
-            Icon(Icons.Filled.ChevronRight, contentDescription = uiString(R.string.l10n_strand_components_next_day_38f859dd), tint = if (canGoNewer) Palette.accent else Palette.textTertiary)
+            Icon(Icons.Filled.ChevronRight, contentDescription = stringResource(R.string.l10n_strand_components_next_day_38f859dd), tint = if (canGoNewer) Palette.accent else Palette.textTertiary)
         }
     }
+}
+
+private fun localizedStrandDate(day: LocalDate, skeleton: String, fallbackPattern: String): String {
+    val locale = Locale.getDefault()
+    val pattern = runCatching {
+        android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+    }.getOrNull() ?: fallbackPattern
+    return day.format(DateTimeFormatter.ofPattern(pattern, locale))
 }
 
 @Composable

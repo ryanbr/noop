@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -206,7 +207,7 @@ fun CoupledScreen(
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(skyCtx) }
     val skyBehindCards = remember { NoopPrefs.skyBehindCards(skyCtx) }
     ScreenScaffold(
-        title = uiString(R.string.l10n_coupled_screen_day_987b9ced),
+        title = stringResource(R.string.l10n_coupled_screen_day_987b9ced),
         subtitle = subtitleToday(),
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the reusable time-of-day liquid sky
         // sits behind the top region, full-bleed up behind the status bar via the scaffold's topBackground
@@ -245,7 +246,7 @@ fun CoupledScreen(
             // The brief quotes the footer with the brand word, but the hard legal / anonymity rule wins over
             // the illustrative copy: this keeps the exact intent without the branding word. Byte-identical to
             // the Swift footer caption.
-            "A classic one-glance read of NOOP's own scores. Same data, different lens.",
+            stringResource(R.string.ja_ext_g05_coupled_footer_note),
             style = NoopType.footnote,
             color = Palette.textTertiary,
             modifier = Modifier.padding(top = 4.dp),
@@ -304,11 +305,15 @@ private fun HeroCard(
     onTap: () -> Unit,
 ) {
     val a11y = when {
-        recovery != null -> "Recovery ${recovery.roundToInt()} percent. See what shaped your Charge"
-        calibrationNights != null ->
-            "Recovery calibrating, $calibrationNights of ${Baselines.minNightsSeed} nights"
-        else -> "Recovery, no data yet"
+        recovery != null -> stringResource(R.string.ja_ext_g05_coupled_a11y_recovery, recovery.roundToInt())
+        calibrationNights != null -> stringResource(
+            R.string.ja_ext_g05_coupled_a11y_calibrating,
+            calibrationNights,
+            Baselines.minNightsSeed,
+        )
+        else -> stringResource(R.string.ja_ext_g05_coupled_a11y_no_data)
     }
+    val clickChargeLabel = stringResource(R.string.ja_ext_g05_coupled_click_charge_detail)
     // The vessel runs LIVE (per-frame slosh + tilt) once there's a real value to show; an empty/calibrating
     // hero poses it static so a brand-new user's launch churn isn't fighting a live canvas (the Today
     // `dataLoaded` gate on HeroScoreVessel). A carried Charge counts as data (its dimmed vessel should slosh).
@@ -329,7 +334,7 @@ private fun HeroCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClickLabel = "See what shaped your Charge",
+                onClickLabel = clickChargeLabel,
                 onClick = onTap,
             )
             .semantics { contentDescription = a11y },
@@ -364,7 +369,7 @@ private fun HeroCard(
                     val caption = carriedCaption(carriedDay.day, today = todayKey)
                     Text(
                         when (caption) {
-                            is DisplayText.Resource -> uiString(caption.id, *caption.args.toTypedArray())
+                            is DisplayText.Resource -> stringResource(caption.id, *caption.args.toTypedArray())
                             is DisplayText.Dynamic -> caption.value
                         },
                         style = NoopType.footnote,
@@ -372,7 +377,7 @@ private fun HeroCard(
                     )
                 } else if (recovery == null && calibrationNights != null) {
                     Text(
-                        uiString(R.string.l10n_coupled_screen_calibrating_calibrationnights_of_baselines_minnightsseed_nights_1a7e8f8e, calibrationNights, Baselines.minNightsSeed),
+                        stringResource(R.string.l10n_coupled_screen_calibrating_calibrationnights_of_baselines_minnightsseed_nights_1a7e8f8e, calibrationNights, Baselines.minNightsSeed),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
@@ -404,11 +409,11 @@ private fun HeroCentre(recovery: Double?, readinessLevel: ReadinessEngine.Level)
         } else {
             // The honest empty read at the ring-label size (never the 56sp numeral, "No Data" would
             // overflow the ring interior), matching the Today hero rings' RingNoData idiom.
-            Text(COUPLED_NO_DATA, style = NoopType.headline, color = Palette.textSecondary)
+            Text(stringResource(R.string.today_no_data), style = NoopType.headline, color = Palette.textSecondary)
         }
-        Text(uiString(R.string.l10n_coupled_screen_recovery_b668d988), style = NoopType.overline, color = sampled)
+        Text(stringResource(R.string.l10n_coupled_screen_recovery_b668d988), style = NoopType.overline, color = sampled)
         val wordRes = readinessWord(readinessLevel)
-        if (wordRes != null) ReadinessPill(word = uiString(wordRes), level = readinessLevel)
+        if (wordRes != null) ReadinessPill(word = stringResource(wordRes), level = readinessLevel)
     }
 }
 
@@ -416,7 +421,7 @@ private fun HeroCentre(recovery: Double?, readinessLevel: ReadinessEngine.Level)
 private fun ReadinessPill(word: String, level: ReadinessEngine.Level) {
     val tint = readinessTint(level)
     Text(
-        word.uppercase(),
+        word.uppercase(Locale.getDefault()),
         style = NoopType.overline,
         color = tint,
         modifier = Modifier
@@ -456,7 +461,7 @@ private fun StrainCard(dayStrain21: Double?, recovery: Double?, calories: Double
             ) {
                 if (dayStrain21 != null) {
                     val strainFrac = (dayStrain21 / COUPLED_STRAIN_OUT_OF).coerceIn(0.0, 1.0)
-                    Text(strainBandWord(dayStrain21 / COUPLED_STRAIN_OUT_OF), style = NoopType.overline, color = Palette.effortColor)
+                    Text(stringResource(strainBandWordRes(dayStrain21 / COUPLED_STRAIN_OUT_OF)), style = NoopType.overline, color = Palette.effortColor)
                     Spacer(Modifier.size(4.dp))
                     Box(modifier = Modifier.size(148.dp), contentAlignment = Alignment.Center) {
                         LiquidVessel(
@@ -483,19 +488,28 @@ private fun StrainCard(dayStrain21: Double?, recovery: Double?, calories: Double
                         animated = false,
                         modifier = Modifier.size(148.dp),
                     )
-                    Text(uiString(R.string.l10n_coupled_screen_no_effort_yet_f622f99d), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.padding(top = 6.dp))
+                    Text(stringResource(R.string.l10n_coupled_screen_no_effort_yet_f622f99d), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.padding(top = 6.dp))
                 }
             }
 
             // Right: the coupled stat stack.
+            val noDataText = stringResource(R.string.today_no_data)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                HeroStat("Day Strain", dayStrain21?.let { String.format(Locale.US, "%.1f", it) } ?: COUPLED_NO_DATA, Palette.effortColor)
-                OptimalStat("Optimal", recovery)
-                HeroStat("Calories", calories?.let { "${it.roundToInt()} kcal" } ?: COUPLED_NO_DATA, Palette.metricAmber)
-                HeroStat("Workouts", workouts.toString(), Palette.textPrimary)
+                HeroStat(
+                    stringResource(R.string.ja_ext_g05_coupled_day_strain),
+                    dayStrain21?.let { String.format(Locale.US, "%.1f", it) } ?: noDataText,
+                    Palette.effortColor,
+                )
+                OptimalStat(stringResource(R.string.ja_ext_g05_coupled_optimal), recovery)
+                HeroStat(
+                    stringResource(R.string.today_card_calories),
+                    calories?.let { "${it.roundToInt()} kcal" } ?: noDataText,
+                    Palette.metricAmber,
+                )
+                HeroStat(stringResource(R.string.nav_workouts), workouts.toString(), Palette.textPrimary)
             }
         }
     }
@@ -518,19 +532,15 @@ private fun OptimalStat(title: String, recovery: Double?) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Takes the title as a parameter and uppercases it here, exactly as [HeroStat] does, rather than
-        // inlining "OPTIMAL". Not cosmetic: the four stat titles on this screen are unlocalized literals
-        // that the i18n gate cannot see as HeroStat arguments, and inlining one into a Text() makes that
-        // ONE of the four visible and fails the gate. Localising a single stat title while its three
-        // siblings stay hardcoded would be the wrong fix for a parity PR; the four of them are one
-        // pre-existing gap and belong to one change.
-        Text(title.uppercase(), style = NoopType.overline, color = Palette.textSecondary)
-        // Deliberately the same bare Text as [HeroStat]'s value, with no maxLines. Swift shrinks this
-        // (lineLimit(1).minimumScaleFactor(0.6)) but so does its heroStat, and Android's HeroStat does
-        // neither - so that divergence belongs to all four coupled stats, not to this one. Adding a
-        // maxLines here alone would truncate where the siblings wrap and where Swift shrinks: different
-        // from both.
-        Text(optimalStrainRangeText(recovery), style = NoopType.number(20f), color = Palette.chargeColor)
+        // Takes the title as a parameter and uppercases it here, exactly as [HeroStat] does.
+        Text(title.uppercase(Locale.getDefault()), style = NoopType.overline, color = Palette.textSecondary)
+        val band = optimalStrainRange(recovery)
+        val bandText = if (band != null) {
+            stringResource(R.string.ja_ext_g05_coupled_optimal_range, band.low, band.high)
+        } else {
+            stringResource(R.string.today_no_data)
+        }
+        Text(bandText, style = NoopType.number(20f), color = Palette.chargeColor)
         // animated = false matches the Swift call: the stat stack is a read-out, not an instrument, and a
         // posed tube costs nothing per frame.
         LiquidTube(
@@ -549,7 +559,7 @@ private fun HeroStat(title: String, value: String, tint: Color) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(title.uppercase(), style = NoopType.overline, color = Palette.textSecondary)
+        Text(title.uppercase(Locale.getDefault()), style = NoopType.overline, color = Palette.textSecondary)
         Text(value, style = NoopType.number(20f), color = tint)
     }
 }
@@ -567,6 +577,7 @@ private fun SleepCard(
     // liquidPress on the whole tappable card (the SAME interactionSource drives the clickable + the press),
     // so it settles inward on press, mirroring the Today liquid cards.
     val interaction = remember { MutableInteractionSource() }
+    val openSleepLabel = stringResource(R.string.ja_ext_g05_coupled_open_sleep)
     NoopCard(
         padding = 20.dp,
         tint = Palette.restColor,
@@ -574,7 +585,7 @@ private fun SleepCard(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClickLabel = "Open Sleep",
+                onClickLabel = openSleepLabel,
                 onClick = onOpenSleep,
             )
             .liquidPress(interaction),
@@ -610,12 +621,12 @@ private fun SleepCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(uiString(R.string.l10n_coupled_screen_sleep_performance_4611539f), style = NoopType.overline, color = Palette.textSecondary)
+                Text(stringResource(R.string.l10n_coupled_screen_sleep_performance_4611539f), style = NoopType.overline, color = Palette.textSecondary)
                 if (asleepMin != null && asleepMin > 0) {
-                    Text(uiString(R.string.l10n_coupled_screen_hoursminutes_asleepmin_slept_732a5b21, hoursMinutes(asleepMin)), style = NoopType.headline, color = Palette.textPrimary)
-                    Text(uiString(R.string.l10n_coupled_screen_hoursminutes_needmin_needed_7fc1eb15, hoursMinutes(needMin)), style = NoopType.subhead, color = Palette.textSecondary)
+                    Text(stringResource(R.string.l10n_coupled_screen_hoursminutes_asleepmin_slept_732a5b21, localizedHoursMinutes(asleepMin)), style = NoopType.headline, color = Palette.textPrimary)
+                    Text(stringResource(R.string.l10n_coupled_screen_hoursminutes_needmin_needed_7fc1eb15, localizedHoursMinutes(needMin)), style = NoopType.subhead, color = Palette.textSecondary)
                 } else {
-                    Text(uiString(R.string.l10n_coupled_screen_no_sleep_tracked_last_night_cd0dd79e), style = NoopType.subhead, color = Palette.textSecondary)
+                    Text(stringResource(R.string.l10n_coupled_screen_no_sleep_tracked_last_night_cd0dd79e), style = NoopType.subhead, color = Palette.textSecondary)
                 }
                 if (bedWakeSpan != null) {
                     Text(bedWakeSpan, style = NoopType.footnote, color = Palette.textTertiary)
@@ -634,14 +645,38 @@ private fun SleepCard(
 
 // MARK: - Pure helpers (byte-identical formatting to the Swift CoupledView)
 
-/** The header subtitle "Today, d MMM". */
-private fun subtitleToday(): String =
-    "Today, " + SimpleDateFormat("d MMM", Locale.getDefault()).format(Date())
+/** The localized header subtitle "Today, <compact date>". */
+@Composable
+private fun subtitleToday(): String {
+    val locale = Locale.getDefault()
+    val pattern = runCatching {
+        android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+    }.getOrNull() ?: "d MMM"
+    val dateText = SimpleDateFormat(pattern, locale).format(Date())
+    return stringResource(R.string.ja_ext_g05_coupled_subtitle_today, dateText)
+}
+
+/** "6h 42m" / "6時間42分" from a minutes count for UI display. */
+@Composable
+private fun localizedHoursMinutes(minutes: Double): String {
+    val total = minutes.roundToInt().coerceAtLeast(0)
+    return stringResource(R.string.ja_ext_g05_hours_minutes, total / 60, total % 60)
+}
 
 /** "6h 42m" from a minutes count, for the slept-vs-needed read. Mirrors CoupledView.hoursMinutes EXACTLY. */
 internal fun hoursMinutes(minutes: Double): String {
     val total = minutes.roundToInt().coerceAtLeast(0)
     return "${total / 60}h ${total % 60}m"
+}
+
+/** Localized strain band label resource matching [strainBandWord]. */
+@StringRes
+private fun strainBandWordRes(fraction: Double): Int = when {
+    fraction < 6.0 / 21 -> R.string.ja_ext_g05_strain_band_light
+    fraction < 10.0 / 21 -> R.string.ja_ext_g05_strain_band_moderate
+    fraction < 14.0 / 21 -> R.string.ja_ext_g05_strain_band_strenuous
+    fraction < 18.0 / 21 -> R.string.ja_ext_g05_strain_band_high
+    else -> R.string.ja_ext_g05_strain_band_all_out
 }
 
 /**

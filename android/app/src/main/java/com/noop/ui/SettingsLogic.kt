@@ -1,6 +1,8 @@
 package com.noop.ui
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import com.noop.R
 import kotlin.math.roundToInt
 
 // MARK: - Waist stepper (optional VO₂max input)
@@ -52,6 +54,15 @@ internal fun strapStatusTitle(encryptedBond: Boolean, bonded: Boolean, connected
     else -> "Disconnected"
 }
 
+@StringRes
+internal fun strapStatusTitleRes(encryptedBond: Boolean, bonded: Boolean, connected: Boolean): Int = when {
+    encryptedBond && connected -> R.string.onboarding_state_bonded_streaming
+    encryptedBond -> R.string.ja_ext_g02_strap_status_bonded_idle
+    bonded && connected -> R.string.ja_ext_g02_strap_status_live_hr_unpaired
+    connected -> R.string.recording_chip_title_connected
+    else -> R.string.ja_ext_g02_strap_status_disconnected
+}
+
 /** Positive ONLY for a real encrypted bond on a live link — see [strapStatusTitle]. A live-HR-only link
  *  is a warning, not a success: it works, but the pairing-gated features do not. */
 internal fun strapTone(encryptedBond: Boolean, bonded: Boolean, connected: Boolean): StrandTone = when {
@@ -75,6 +86,21 @@ internal fun strapStatusDetail(
     else -> "No strap connected. Put your WHOOP nearby and tap Re-scan to pair."
 }
 
+@StringRes
+internal fun strapStatusDetailRes(
+    encryptedBond: Boolean,
+    bonded: Boolean,
+    connected: Boolean,
+    scanning: Boolean,
+): Int = when {
+    scanning -> R.string.ja_ext_g02_strap_detail_scanning
+    encryptedBond && connected -> R.string.ja_ext_g02_strap_detail_paired_connected
+    bonded && connected -> R.string.ja_ext_g02_strap_detail_live_hr_only
+    connected -> R.string.ja_ext_g02_strap_detail_connecting
+    bonded -> R.string.ja_ext_g02_strap_detail_previously_paired
+    else -> R.string.ja_ext_g02_strap_detail_disconnected
+}
+
 internal fun batteryTone(pct: Double): StrandTone = when {
     pct <= 15 -> StrandTone.Critical
     pct <= 30 -> StrandTone.Warning
@@ -83,12 +109,12 @@ internal fun batteryTone(pct: Double): StrandTone = when {
 
 // MARK: - Sex options
 
-internal data class SexOption(val tag: String, val label: String)
+internal data class SexOption(val tag: String, val label: String, @StringRes val labelRes: Int)
 
 internal val SEX_OPTIONS = listOf(
-    SexOption("male", "Male"),
-    SexOption("female", "Female"),
-    SexOption("nonbinary", "Non-binary"),
+    SexOption("male", "Male", R.string.onboarding_male),
+    SexOption("female", "Female", R.string.onboarding_female),
+    SexOption("nonbinary", "Non-binary", R.string.ja_ext_g02_sex_nonbinary),
 )
 
 // MARK: - Advanced disclosure persistence (S3)

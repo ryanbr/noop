@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import com.noop.R
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,8 @@ import com.noop.analytics.RecoveryForecast
 import com.noop.analytics.RecoveryForecaster
 import com.noop.data.DailyMetric
 import java.time.LocalDate
-import java.util.Calendar
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -101,9 +103,11 @@ fun IntelligenceScreen(vm: AppViewModel) {
         ordered.filter { it.day >= cutoff }
     }
 
+    val rangeLabels = IntelRange.entries.associateWith { stringResource(it.labelRes) }
+
     LazyScreenScaffold(
-        title = uiString(R.string.l10n_intelligence_screen_intelligence_c698f940),
-        subtitle = "Charge, effort and rest - scored with the model, explained in plain terms.",
+        title = stringResource(R.string.l10n_intelligence_screen_intelligence_c698f940),
+        subtitle = stringResource(R.string.ja_ext_g06_intel_subtitle),
     ) {
         item { forecast?.let { ForecastCard(it) } }
         item { ExplainerCard(effortScale) }
@@ -125,13 +129,13 @@ fun IntelligenceScreen(vm: AppViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(Metrics.gap),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline("Recent")
-                        Text(uiString(R.string.l10n_intelligence_screen_by_day_2e5d14ca), style = NoopType.title2, color = Palette.textPrimary)
+                        Overline(stringResource(R.string.ja_ext_g06_intel_recent))
+                        Text(stringResource(R.string.l10n_intelligence_screen_by_day_2e5d14ca), style = NoopType.title2, color = Palette.textPrimary)
                     }
                     SegmentedPillControl(
                         items = IntelRange.entries.toList(),
                         selection = range,
-                        label = { it.label },
+                        label = { rangeLabels.getValue(it) },
                         onSelect = { range = it },
                     )
                 }
@@ -179,7 +183,11 @@ private fun ForecastCard(f: RecoveryForecast) {
     val charge = f.charge.roundToInt()
     val band = f.band.roundToInt()
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader("Tomorrow's Charge", overline = "Evening forecast", trailing = "Estimate")
+        SectionHeader(
+            stringResource(R.string.ja_ext_g06_intel_forecast_title),
+            overline = stringResource(R.string.ja_ext_g06_intel_forecast_overline),
+            trailing = stringResource(R.string.ja_ext_g06_intel_forecast_trailing),
+        )
         NoopCard(padding = 20.dp) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -195,13 +203,13 @@ private fun ForecastCard(f: RecoveryForecast) {
                         lineWidth = 168.dp * 0.10f,
                     )
                     Text(
-                        uiString(R.string.l10n_intelligence_screen_band_ec8a8993, band),
+                        stringResource(R.string.l10n_intelligence_screen_band_ec8a8993, band),
                         style = NoopType.captionNumber,
                         color = Palette.textTertiary,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Text(
-                        Palette.recoveryState(f.charge),
+                        localizedRecoveryState(f.charge),
                         style = NoopType.overline,
                         color = Palette.recoveryColor(f.charge),
                         modifier = Modifier.padding(top = 2.dp),
@@ -212,12 +220,12 @@ private fun ForecastCard(f: RecoveryForecast) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        uiString(R.string.l10n_intelligence_screen_you_ll_likely_wake_around_charge_ed3abe2e, charge, band, sleepHoursLabel(f.plannedSleepHours)),
+                        stringResource(R.string.l10n_intelligence_screen_you_ll_likely_wake_around_charge_ed3abe2e, charge, band, sleepHoursLabel(f.plannedSleepHours)),
                         style = NoopType.subhead,
                         color = Palette.textSecondary,
                     )
                     Text(
-                        uiString(R.string.l10n_intelligence_screen_estimate_from_today_s_effort_your_667d7560, f.nights),
+                        stringResource(R.string.l10n_intelligence_screen_estimate_from_today_s_effort_your_667d7560, f.nights),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
@@ -227,12 +235,26 @@ private fun ForecastCard(f: RecoveryForecast) {
     }
 }
 
+@Composable
+private fun localizedRecoveryState(score: Double): String = when {
+    score < 25 -> stringResource(R.string.ja_ext_g06_recovery_state_depleted)
+    score < 50 -> stringResource(R.string.ja_ext_g06_recovery_state_low)
+    score < 70 -> stringResource(R.string.ja_ext_g06_recovery_state_moderate)
+    score < 88 -> stringResource(R.string.ja_ext_g06_recovery_state_primed)
+    else -> stringResource(R.string.ja_ext_g06_recovery_state_peak)
+}
+
 /** "~7h" / "~7h 30m" for the planned-sleep assumption (rounded to the nearest 30 min). */
+@Composable
 private fun sleepHoursLabel(hours: Double): String {
     val half = (hours * 2).roundToInt() / 2.0
     val h = half.toInt()
     val m = ((half - h) * 60).roundToInt()
-    return if (m == 0) "${h}h" else "${h}h ${m}m"
+    return if (m == 0) {
+        stringResource(R.string.ja_ext_g06_duration_hours, h)
+    } else {
+        stringResource(R.string.ja_ext_g06_duration_hours_minutes, h, m)
+    }
 }
 
 // MARK: - Explainer (ported from IntelligenceView.explainerCard)
@@ -296,25 +318,25 @@ private fun EmptyNote() {
 private fun ModelBreakdownCard(effortScale: EffortScale) {
     NoopCard(padding = 20.dp, tint = Palette.chargeColor) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Overline("Charge model")
-            WeightRow("Heart-rate variability", "~55%", 0.55f, Palette.metricPurple)
-            WeightRow("Resting heart rate", "~20%", 0.20f, Palette.metricRose)
-            WeightRow("Rest quality", "~15%", 0.15f, Palette.metricCyan)
-            WeightRow("Respiration", "~5%", 0.05f, Palette.accent)
-            WeightRow("Skin-temperature deviation", "~5%", 0.05f, Palette.metricAmber)
+            Overline(stringResource(R.string.ja_ext_g06_intel_charge_model))
+            WeightRow(stringResource(R.string.today_card_hrv_subtitle), stringResource(R.string.ja_ext_g06_approx_percent, 55), 0.55f, Palette.metricPurple)
+            WeightRow(stringResource(R.string.trends_resting_hr_full), stringResource(R.string.ja_ext_g06_approx_percent, 20), 0.20f, Palette.metricRose)
+            WeightRow(stringResource(R.string.ja_ext_g06_intel_weight_rest_quality), stringResource(R.string.ja_ext_g06_approx_percent, 15), 0.15f, Palette.metricCyan)
+            WeightRow(stringResource(R.string.ja_ext_g06_intel_weight_respiration), stringResource(R.string.ja_ext_g06_approx_percent, 5), 0.05f, Palette.accent)
+            WeightRow(stringResource(R.string.ja_ext_g06_intel_weight_skin_temp), stringResource(R.string.ja_ext_g06_approx_percent, 5), 0.05f, Palette.metricAmber)
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    uiString(R.string.l10n_intelligence_screen_effort_8c974bc6),
+                    stringResource(R.string.l10n_intelligence_screen_effort_8c974bc6),
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    uiString(R.string.l10n_intelligence_screen_0_unitformatter_effortscalemax_effortscale_scale_b5c43f56, UnitFormatter.effortScaleMax(effortScale)),
+                    stringResource(R.string.l10n_intelligence_screen_0_unitformatter_effortscalemax_effortscale_scale_b5c43f56, UnitFormatter.effortScaleMax(effortScale)),
                     style = NoopType.captionNumber,
                     color = Palette.effortColor,
                 )
@@ -383,36 +405,36 @@ private fun DayCard(d: DailyMetric, effortScale: EffortScale) {
                 // import covers reads "Whoop" / "Apple Health". Computed rows keep the charge tint; imports
                 // use the accent tint to stand out. Mirrors macOS IntelligenceEngine.DaySource. (Sleep §2.6.)
                 val src = daySourceBadge(d.deviceId)
-                SourceBadge(src.first, tint = src.second)
+                SourceBadge(localizedDaySourceLabel(src.first), tint = src.second)
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 DayStat(
-                    "Charge",
+                    stringResource(R.string.trends_charge),
                     d.recovery?.let { "${it.roundToInt()}%" } ?: "—",
                     d.recovery?.let { Palette.recoveryColor(it) } ?: Palette.textSecondary,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "Effort",
+                    stringResource(R.string.trends_effort),
                     d.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: "—",
                     d.strain?.let { Palette.strainColor(it) } ?: Palette.textSecondary,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "Rest",
+                    stringResource(R.string.trends_rest),
                     sleepValue(d.totalSleepMin),
                     Palette.restColor,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "HRV",
+                    stringResource(R.string.today_card_hrv),
                     d.avgHrv?.let { "${it.roundToInt()}" } ?: "—",
                     Palette.metricPurple,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "RHR",
+                    stringResource(R.string.l10n_insights_screen_rhr_04edf9b3),
                     d.restingHr?.toString() ?: "—",
                     Palette.metricRose,
                     Modifier.weight(1f),
@@ -477,29 +499,35 @@ internal fun daySourceBadge(deviceId: String): Pair<String, Color> = when {
     else -> "Whoop" to Palette.accent
 }
 
-/** Recent-window options for the By Day list. `days == null` means show everything. */
-private enum class IntelRange(val days: Int?, val label: String) {
-    Week(7, "W"), Month(30, "M"), Quarter(90, "3M"),
-    Half(180, "6M"), Year(365, "1Y"), All(null, "ALL"),
+@Composable
+private fun localizedDaySourceLabel(raw: String): String = when (raw) {
+    "On-device" -> stringResource(R.string.today_source_on_device)
+    "Apple Health" -> stringResource(R.string.today_source_apple_health)
+    "Oura" -> stringResource(R.string.today_source_oura)
+    "Whoop" -> stringResource(R.string.today_source_whoop)
+    else -> raw
 }
 
-/** "YYYY-MM-DD" → "Mon 5 Jun"; falls back to the raw key if it doesn't parse. */
+/** Recent-window options for the By Day list. `days == null` means show everything. */
+private enum class IntelRange(val days: Int?, @StringRes val labelRes: Int) {
+    Week(7, R.string.ja_ext_g06_range_week),
+    Month(30, R.string.ja_ext_g06_range_month),
+    Quarter(90, R.string.ja_ext_g06_range_3m),
+    Half(180, R.string.ja_ext_g06_range_6m),
+    Year(365, R.string.ja_ext_g06_range_1y),
+    All(null, R.string.ja_ext_g06_range_all),
+}
+
+/** "YYYY-MM-DD" → localized "Mon 5 Jun"; falls back to the raw key if it doesn't parse. */
+@Composable
 private fun prettyDay(day: String): String {
-    return try {
-        val parts = day.split("-")
-        val y = parts[0].toInt()
-        val mo = parts[1].toInt()
-        val da = parts[2].toInt()
-        val cal = Calendar.getInstance().apply { set(y, mo - 1, da) }
-        val dow = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[
-            cal.get(Calendar.DAY_OF_WEEK) - 1,
-        ]
-        val month = arrayOf(
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        )[mo - 1]
-        "$dow $da $month"
-    } catch (_: Exception) {
-        day
+    val locale = Locale.getDefault()
+    val pattern = remember(locale) {
+        runCatching {
+            android.text.format.DateFormat.getBestDateTimePattern(locale, "EMMMd")
+        }.getOrNull() ?: "EEE d MMM"
     }
+    return runCatching {
+        LocalDate.parse(day).format(DateTimeFormatter.ofPattern(pattern, locale))
+    }.getOrDefault(day)
 }

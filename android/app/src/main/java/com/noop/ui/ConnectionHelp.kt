@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,17 +85,22 @@ fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
             HelpStep(
                 done = !whoopInstalled,
                 title = uiString(R.string.l10n_connection_help_close_the_official_whoop_app_768d7d17),
-                body = "Your strap only pairs with ONE app at a time. If the WHOOP app is connected, " +
-                    "NOOP can't reach the strap. Force stop it (swiping it out of recents isn't enough).",
-                actionLabel = if (whoopInstalled) "Open WHOOP app, then Force stop" else "WHOOP app isn't installed",
+                body = stringResource(R.string.ja_ext_g02_conn_help_close_whoop_body),
+                actionLabel = stringResource(
+                    if (whoopInstalled) R.string.ja_ext_g02_conn_help_open_whoop_action
+                    else R.string.ja_ext_g02_conn_help_whoop_not_installed,
+                ),
                 enabled = whoopInstalled,
                 onAction = { openAppInfo(context, WHOOP_PACKAGE) },
             )
             HelpStep(
                 done = btOn,
                 title = uiString(R.string.l10n_connection_help_turn_bluetooth_on_75868e97),
-                body = if (btOn) "Bluetooth is on." else "Bluetooth is currently off.",
-                actionLabel = if (!btOn) "Turn on Bluetooth" else null,
+                body = stringResource(
+                    if (btOn) R.string.ja_ext_g02_conn_help_bt_on
+                    else R.string.ja_ext_g02_conn_help_bt_off,
+                ),
+                actionLabel = if (!btOn) stringResource(R.string.ja_ext_g02_conn_help_bt_action) else null,
                 enabled = !btOn,
                 onAction = {
                     runCatching { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
@@ -103,17 +109,18 @@ fun ConnectionHelp(viewModel: AppViewModel, modifier: Modifier = Modifier) {
             HelpStep(
                 done = permGranted,
                 title = uiString(R.string.l10n_connection_help_allow_nearby_devices_f7c74880),
-                body = if (permGranted) "Permission granted."
-                else "On Android 12+, \"Nearby devices\" is the Bluetooth permission. NOOP needs it to find your strap.",
-                actionLabel = if (!permGranted) "Grant permission" else null,
+                body = stringResource(
+                    if (permGranted) R.string.ja_ext_g02_conn_help_perm_granted
+                    else R.string.ja_ext_g02_conn_help_perm_missing,
+                ),
+                actionLabel = if (!permGranted) stringResource(R.string.ja_ext_g02_conn_help_perm_action) else null,
                 enabled = !permGranted,
                 onAction = { permLauncher.launch(perms) },
             )
             HelpStep(
                 done = false,
                 title = uiString(R.string.l10n_connection_help_charge_it_and_put_it_on_31b04814),
-                body = "A flat or off-wrist strap won't advertise, so nothing shows up. A real phone is " +
-                    "required too: an emulator has no Bluetooth.",
+                body = stringResource(R.string.ja_ext_g02_conn_help_charge_body),
                 actionLabel = null,
                 enabled = false,
                 onAction = {},
