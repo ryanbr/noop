@@ -228,22 +228,15 @@ def normalize_decode_record(raw, src_frame, device_id):
 
 
 def find_whoop_decode():
-    """Locate the whoop-decode binary (env override, in-repo build dir, then PATH)."""
+    """Locate the whoop-decode binary (env override, then PATH)."""
     env = os.environ.get("WHOOP_DECODE")
     if env and os.path.exists(env):
         return env
-    here = os.path.dirname(os.path.abspath(__file__))
-    for rel in ("../../Packages/WhoopProtocol/.build/x86_64-unknown-linux-gnu/debug/whoop-decode",
-                "../../Packages/WhoopProtocol/.build/debug/whoop-decode"):
-        cand = os.path.abspath(os.path.join(here, rel))
-        if os.path.exists(cand):
-            return cand
     found = shutil.which("whoop-decode")
     if found:
         return found
     raise FileNotFoundError(
-        "whoop-decode not found. Build it: cd noop/Packages/WhoopProtocol && "
-        "swift build --product whoop-decode  (or set WHOOP_DECODE).")
+        "whoop-decode not found. Add a compatible decoder to PATH or set WHOOP_DECODE.")
 
 
 def run_whoop_decode(frames_json, binary=None):

@@ -5,7 +5,7 @@ Scans for a WHOOP strap you own, connects, triggers just-works bonding, subscrib
 custom notify channels (and the standard Heart Rate profile for a ground-truth cross-check), and
 records every complete frame to a JSON file. That file is the bridge to the rest of the workflow:
 
-    whoop_capture.py  →  capture.json  →  whoop-decode (Swift)  /  WhoopProtocol parity tests
+    whoop_capture.py  →  capture.json  →  external decoder or Android capture import
 
 The capture format matches the macOS app's frame-export hook exactly: a JSON array of
     {"hex": <frame hex>, "char": <source uuid>, "ts_ms": <unix millis>, "hr": <live bpm or null>}

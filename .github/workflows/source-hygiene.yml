@@ -1,16 +1,4 @@
-# Catches doc comments that bind to nothing, BEFORE merge. Kotlin and Swift attach a doc block to
-# the declaration that FOLLOWS it and keep only the LAST of several stacked ones, so an inserted
-# block or an inserted declaration silently orphans the text above it. Nothing looks wrong: the
-# comment is still there, still above the right function, still correct prose — it just no longer
-# reaches Dokka or IDE hover. That is why review does not catch it.
-#
-# It recurs because it is a side effect of editing by INSERTION rather than in place. #846 fixed
-# three sites in one day, one of which #842 had introduced that same morning, and the block that
-# came adrift was "Byte-parity twin of Swift classifyCoverage" — a parity-contract statement, and
-# parity is the #1 rule in CLAUDE.md. Losing that note is not a cosmetic problem.
-#
-# Pure Python + git, no Xcode/Gradle: runs in seconds on ubuntu-latest, independent of the
-# disabled-by-default app-build.yml / android.yml compile jobs. Same shape as i18n-coverage.yml.
+# Validates Kotlin doc comments and protocol documentation.
 name: Source Hygiene
 
 on:
@@ -48,7 +36,7 @@ jobs:
 
       # docs/PROTOCOL_IMPLEMENTATION.md names client code as file plus symbol, without line numbers.
       # Those references rot silently when code moves or is renamed: nobody re-reads the documentation
-      # during a Swift rename. The stdlib-only existence check covers both file and symbol in under a
+      # during a Kotlin rename. The stdlib-only existence check covers both file and symbol in under a
       # second, so it runs beside the validator on every PR rather than behind a docs/** filter.
       - name: Protocol doc source references (existence check)
         run: python3 docs/protocol-examples/check_source_references.py

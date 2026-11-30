@@ -1,7 +1,7 @@
 # NOOP - Oura Ring BLE Protocol Specification (Clean-Room)
 
 **Status:** Internal decoder foundation, v0.1 (2026-06-29)
-**Scope:** Oura Ring Gen 3 (Horizon), Gen 4, Gen 5. Foundation for NOOP's own Swift (`StrandiOSShared` / `Strand`) and Kotlin decoders.
+**Scope:** Oura Ring Gen 3 (Horizon), Gen 4, Gen 5. Reference for the [Android Oura decoder](../android/app/src/main/java/com/noop/oura/).
 **Authorship:** This is NOOP's own original specification. Every protocol *fact* (UUID, opcode, byte layout, tag value) is cited to a reverse-engineering reference read for facts only. No source code was copied from any RE repo. NOOP decodes raw signals plus the ring's own HRV/sleep tags and runs NOOP's own scoring; NOOP never touches Oura's encrypted PyTorch scores.
 
 **Citation keys used below:**
@@ -54,7 +54,7 @@
 
 ### 1.3 MTU negotiation
 - Notifications stream up to the negotiated MTU (max payload = MTU − 3 ATT bytes). Default BlueZ MTU is 23 unless negotiated. [open_ring]
-- **NOOP rule:** immediately after subscribing to `…0003`, request ATT MTU = **247** (Gen 4/5) or **203** (Gen 3). On iOS/CoreBluetooth the MTU is auto-negotiated; read `maximumWriteValueLength` and `CBPeripheral.maximumWriteValueLength(for: .withoutResponse)` and clamp writes. On Android, call `requestMtu(247)` before the first command.
+- **NOOP rule:** immediately after subscribing to `…0003`, request ATT MTU = **247** (Gen 4/5) or **203** (Gen 3). On Android, call `requestMtu(247)` before the first command.
 
 ---
 
@@ -136,7 +136,7 @@ Used once after a factory reset to provision NOOP's own 16-byte AES key into the
 phone → ring:  24 10 <16-byte key>          (SetAuthKey; 0x10 = 16-byte len)
 ring  → phone: 25 01 00                       (status 0x00 = OK)
 ```
-NOOP stores its 16-byte key locally (Keychain on iOS, EncryptedSharedPreferences/Keystore on Android). This key is required for every subsequent session's challenge.
+NOOP stores its 16-byte key locally (Android Keystore-backed preferences). This key is required for every subsequent session's challenge.
 
 ### 3.3 Get auth nonce (sub-op `0x01` → response `0x2C`)
 ```
@@ -186,9 +186,9 @@ Before app-auth, the ring answers a small set unauthenticated: firmware (`0x08`)
 5. `auth_key` comes back **Base64-encoded**; decode it to get the raw 16-byte AES key.
 6. In NOOP's Oura pairing wizard, choose **"Advanced: I already have my ring's key"** (`AddDeviceWizard.swift`) instead of the normal factory-reset flow, and paste in the decoded key.
 
-Treat this key like a password: it authenticates as the real Oura app against your account's ring. NOOP stores it locally the same way it stores its own provisioned key (Keychain on iOS / EncryptedSharedPreferences-Keystore on Android, §3.2) — nothing is transmitted anywhere. This recipe extracts a fact from **your own** device backup and a public schema doc; it does not touch, decompile, or redistribute any Oura app code.
+Treat this key like a password: it authenticates as the real Oura app against your account's ring. NOOP stores it locally the same way it stores its own provisioned key (Android Keystore-backed preferences, §3.2) — nothing is transmitted anywhere. This recipe extracts a fact from **your own** device backup and a public schema doc; it does not touch, decompile, or redistribute any Oura app code.
 
-### 3.8 macOS pairing needs a factory-reset ring (observed 2026-07-29, corrected 2026-09-12)
+### 3.8 Historical macOS pairing needs a factory-reset ring (observed 2026-07-29, corrected 2026-09-12)
 
 Pairing an Oura ring that is still Bluetooth-bonded to a phone (i.e. its only prior bond is with the
 official Oura app) reproducibly fails on macOS. `CBCentralManager.connect()` is issued cleanly

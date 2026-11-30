@@ -46,12 +46,12 @@ class SourceReferenceTests(unittest.TestCase):
         return code, output.getvalue().splitlines()
 
     def test_valid_symbol_description_and_backtick_references(self) -> None:
-        self.write("Sources/Client.swift", "func decode(value: Int) {}\n")
+        self.write("Sources/Client.kt", "fun decode(value: Int) {}\n")
         self.write("Sources/support.py", "HELP_TEXT = 'protocol support'\n")
         self.write("Sources/config.json", "{}\n")
         doc = self.write(
             "docs/PROTOCOL.md",
-            """[Client.decode(value:)](../Sources/Client.swift)
+            """[Client.decode(value:)](../Sources/Client.kt)
 [implementation source](../Sources/support.py)
 `../Sources/config.json`
 """,
@@ -63,10 +63,10 @@ class SourceReferenceTests(unittest.TestCase):
         self.assertEqual(["checked 3 references, 3 files, 0 failures"], lines)
 
     def test_missing_symbol_reports_line_and_failure(self) -> None:
-        self.write("Sources/Client.swift", "func available() {}\n")
+        self.write("Sources/Client.kt", "fun available() {}\n")
         doc = self.write(
             "docs/PROTOCOL.md",
-            "Intro\n[Client.missing()](../Sources/Client.swift)\n",
+            "Intro\n[Client.missing()](../Sources/Client.kt)\n",
         )
 
         code, lines = self.run_doc(doc)
@@ -74,7 +74,7 @@ class SourceReferenceTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertEqual(2, len(lines))
         self.assertEqual(
-            f"FAIL {doc}:2 ../Sources/Client.swift [missing] symbol not found",
+            f"FAIL {doc.resolve().as_posix()}:2 ../Sources/Client.kt [missing] symbol not found",
             lines[0],
         )
         self.assertEqual("checked 1 references, 1 files, 1 failures", lines[1])
@@ -82,14 +82,14 @@ class SourceReferenceTests(unittest.TestCase):
     def test_missing_link_target_reports_file_failure(self) -> None:
         doc = self.write(
             "docs/PROTOCOL.md",
-            "[missing implementation](../Sources/Missing.swift)\n",
+            "[missing implementation](../Sources/Missing.kt)\n",
         )
 
         code, lines = self.run_doc(doc)
 
         self.assertEqual(1, code)
         self.assertEqual(
-            f"FAIL {doc}:1 ../Sources/Missing.swift file does not exist",
+            f"FAIL {doc.resolve().as_posix()}:1 ../Sources/Missing.kt file does not exist",
             lines[0],
         )
         self.assertEqual("checked 1 references, 1 files, 1 failures", lines[1])
@@ -101,7 +101,7 @@ class SourceReferenceTests(unittest.TestCase):
 
         self.assertEqual(1, code)
         self.assertEqual(
-            f"FAIL {doc}:1 ../Sources/missing.py file does not exist",
+            f"FAIL {doc.resolve().as_posix()}:1 ../Sources/missing.py file does not exist",
             lines[0],
         )
         self.assertEqual("checked 1 references, 1 files, 1 failures", lines[1])
@@ -111,17 +111,17 @@ class SourceReferenceTests(unittest.TestCase):
             "method",
             check_source_references.symbol_from_text("A.B.method(x:y:)"),
         )
-        self.write("Sources/Client.swift", "func decodeAll() {}\n")
+        self.write("Sources/Client.kt", "fun decodeAll() {}\n")
         doc = self.write(
             "docs/PROTOCOL.md",
-            "[A.B.decode(x:y:)](../Sources/Client.swift)\n",
+            "[A.B.decode(x:y:)](../Sources/Client.kt)\n",
         )
 
         code, lines = self.run_doc(doc)
 
         self.assertEqual(1, code)
         self.assertEqual(
-            f"FAIL {doc}:1 ../Sources/Client.swift [decode] symbol not found",
+            f"FAIL {doc.resolve().as_posix()}:1 ../Sources/Client.kt [decode] symbol not found",
             lines[0],
         )
         self.assertEqual("checked 1 references, 1 files, 1 failures", lines[1])

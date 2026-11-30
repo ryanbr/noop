@@ -12,14 +12,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * R20 (layout-v20, 2,140-byte) optical decoder — the Kotlin half of a shared Swift<->Kotlin drift guard.
- *
- * `src/test/resources/r20_optical_oracle.json` is byte-identical to
- * `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/r20_optical_oracle.json`, and Swift's
- * `Whoop5RawOpticalTests` runs the same assertions through its own decoder. Both `hex` strings are REAL
- * captured records; the expected values came from an independent third implementation of the published
- * byte layout (issue #423), so neither platform can drift without failing. Same idiom as
- * [DecoderOracleTest].
+ * Checks WHOOP 5 raw optical decoding against the committed R20 fixture and malformed records.
  */
 class Whoop5RawOpticalTest {
 
@@ -331,21 +324,6 @@ class Whoop5RawOpticalTest {
         assertNull(Whoop5RawOptical.decode(sealedSyntheticFrame() + byteArrayOf(0)))
         assertNull(Whoop5RawOptical.decode(reseal(sealedSyntheticFrame().also { it[8] = 0x2E })))
         assertNull(Whoop5RawOptical.decode(reseal(sealedSyntheticFrame().also { it[9] = 21 })))
-    }
-
-    /**
-     * The Swift and Android copies of the oracle MUST be byte-identical, so neither platform can edit
-     * its fixture without the other. Skips when the Swift tree is not present in this checkout.
-     */
-    @Test
-    fun oracleCopiesAreIdentical() {
-        val android = File("src/test/resources/r20_optical_oracle.json")
-        val swift = File("../Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/r20_optical_oracle.json")
-        if (!android.exists() || !swift.exists()) return
-        assertTrue(
-            "r20_optical_oracle.json copies differ — keep Swift and Android in lockstep",
-            android.readBytes().contentEquals(swift.readBytes()),
-        )
     }
 
     // MARK: - Synthetic frame helpers

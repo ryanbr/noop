@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check source references in protocol implementation documentation.
 
-Format: use ``[Symbol](../relative/source.swift)`` for code symbols.
+Format: use ``[Symbol](../relative/source.kt)`` for code symbols.
 Format: the link text may use ``Type.member(args:)``; the final name is checked.
 Format: use backticks for file-only paths; those are checked for existence only.
 Run: ``python3 docs/protocol-examples/check_source_references.py [docs ...]``.
@@ -17,9 +17,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DOC = REPO_ROOT / "docs" / "PROTOCOL_IMPLEMENTATION.md"
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
-SOURCE_LINK_SUFFIXES = {".swift", ".kt", ".json", ".py", ".yml"}
+SOURCE_LINK_SUFFIXES = {".kt", ".json", ".py", ".yml"}
 BACKTICK_PATH_RE = re.compile(
-    r"`([^`\n]*?/[^`\n]+\.(?:swift|kt|json|py))`", re.IGNORECASE
+    r"`([^`\n]*?/[^`\n]+\.(?:kt|json|py))`", re.IGNORECASE
 )
 SYMBOL_TEXT_RE = re.compile(
     r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"

@@ -25,31 +25,9 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * GOLDEN DECODER ORACLE (lane-4 A8) , the Kotlin half of a shared Swift<->Kotlin drift guard.
- *
- * `src/test/resources/decoder_oracle.json` is a fixture of REAL captured WHOOP type-47 HISTORICAL_DATA
- * frames plus their expected decode. The IDENTICAL file is committed at
- * `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/decoder_oracle.json`, and the Swift
- * `DecoderOracleTests` runs the same assertions through `parseFrame`. Because the two decoders are
- * independent reimplementations of the same byte layout, decoding the same fixture and asserting the
- * same output is what catches a one-sided edit (a moved offset / changed scaling on one platform only).
- *
- * The fixture was seeded from existing in-repo test vectors (Whoop4HistoricalV25Test,
- * Whoop5HistoricalDecodeTest and their Swift twins), so every expected value is already independently
- * grounded , this test only proves the two decoders agree on it.
- *
- * The oracle pins THREE layers, each with a twin test in `DecoderOracleTests.swift` (#647, #775):
- *  1. `frames`         , decoded VALUES. A per-platform fixture-hex test cannot catch a 32-vs-64-bit or
- *                        signedness divergence: the wire bytes are identical on both platforms and each
- *                        suite asserts its own answer. Comparing the decoded NUMBERS against one shared
- *                        expectation is what catches it (PR #848: a u32 with bit 31 set read
- *                        -1062772323 here and 3232194973 in Swift).
- *  2. `stream_batches` , the ASSEMBLED shape. Frame decode agreeing does not imply assembly agrees ,
- *                        PR #848 also shipped a [StreamBatch.isEmpty] that omitted a stream Swift's
- *                        `Streams.isEmpty` included, and `insert` early-returns on empty, so that batch
- *                        banked nothing on Android alone.
- *  3. `coverage`       , the self-defence manifest, so the oracle cannot silently stop covering
- *                        something. Deleting an `expect` key, a frame or a batch fails a test.
+ * Checks captured WHOOP frames, historical stream extraction, and assembled storage rows
+ * against the bundled decoder oracle. Its coverage manifest also pins the expected cases
+ * and streams so dropping a decoder path cannot silently reduce coverage.
  */
 class DecoderOracleTest {
 
@@ -371,33 +349,4 @@ class DecoderOracleTest {
     private fun snakeCased(s: String): String =
         s.map { if (it.isUpperCase()) "_${it.lowercaseChar()}" else "$it" }.joinToString("")
 
-    /**
-     * The Android and Swift copies of the oracle MUST be byte-identical, so neither platform can edit
-     * its fixture without the other. We can read the Android copy off the test classpath; the Swift
-     * copy lives in the source tree, located relative to the module dir via the `user.dir` the JVM
-     * test runner is launched from. Skips gracefully (passes) if the Swift tree isn't present.
-     */
-    @Test
-    fun oracleCopiesAreIdentical() {
-        val androidBytes = javaClass.classLoader!!
-            .getResourceAsStream("decoder_oracle.json")!!
-            .use { it.readBytes() }
-
-        // Gradle runs unit tests with the module dir (android/app) or repo root as user.dir; try both.
-        val userDir = java.io.File(System.getProperty("user.dir") ?: ".")
-        val candidates = listOf(
-            java.io.File(userDir, "Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/decoder_oracle.json"),
-            java.io.File(userDir, "../../Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/decoder_oracle.json"),
-        )
-        val swiftFile = candidates.firstOrNull { it.exists() }
-        org.junit.Assume.assumeTrue(
-            "swift oracle copy not found from user.dir=$userDir , skipping cross-copy identity check",
-            swiftFile != null,
-        )
-        val swiftBytes = swiftFile!!.readBytes()
-        assertTrue(
-            "decoder_oracle.json copies differ , keep the Android and Swift copies in lockstep",
-            androidBytes.contentEquals(swiftBytes),
-        )
-    }
 }

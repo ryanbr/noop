@@ -22,39 +22,23 @@ Every score also carries a small **confidence tier — Solid / Building / Calibr
 
 > **Not affiliated with WHOOP.** NOOP interoperates with hardware and data you already own. The scores and metrics below are **independent approximations** of common exercise-physiology and HRV methods, derived from published literature — they are **not** reproductions of any proprietary scoring model, and they are **not a medical device**. Nothing here is medical advice.
 
-All analytics live in the cross-platform `StrandAnalytics` Swift package. Every entry point is a **pure, deterministic, DB-free** function over its inputs — no I/O, no global state, no network. Persistence and BLE are wired in elsewhere (`WhoopStore`, the app target). This makes the whole package straightforward to unit-test against fixed vectors.
-
-- Package: `Packages/StrandAnalytics/Sources/StrandAnalytics/`
-- Top-level index: `StrandAnalytics.swift` (`StrandAnalytics.version == "0.1.0"`)
-- App reference implementation: `Strand/` (SwiftUI, macOS + iOS). The same `StrandAnalytics` code backs both Swift app targets, and Android (Room/Kotlin) runs equivalent analytics — the number-crunching is shared, so results match across platforms.
-
----
+The Android analytics layer implements the calculations described here. Core calculations take
+local measurements or derived inputs, while the app orchestrates storage and scoring.
 
 ## What is actually wired into the app
 
-The package contains more analytics than the app currently surfaces. This section is the honest map of **library-only** vs **live**, verified against the app sources. The status below is shared across the Swift targets (macOS + iOS); Android runs the equivalent code through its own Kotlin/Room layer.
+| Area | Android entry point |
+|---|---|
+| Daily computation and persistence | [IntelligenceEngine](../android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt) |
+| Recovery and readiness | [RecoveryScorer](../android/app/src/main/java/com/noop/analytics/RecoveryScorer.kt) and [ReadinessEngine](../android/app/src/main/java/com/noop/analytics/ReadinessEngine.kt) |
+| Effort and activity load | [StrainScorer](../android/app/src/main/java/com/noop/analytics/StrainScorer.kt) and [ActivityCostEngine](../android/app/src/main/java/com/noop/analytics/ActivityCostEngine.kt) |
+| Sleep | [SleepStager](../android/app/src/main/java/com/noop/analytics/SleepStager.kt) and [SleepStagerV2](../android/app/src/main/java/com/noop/analytics/SleepStagerV2.kt) |
+| Interactive analytics | [analytics](../android/app/src/main/java/com/noop/analytics/) and the Compose surfaces under [ui](../android/app/src/main/java/com/noop/ui/) |
 
-| Engine | File | Status in the app |
-|---|---|---|
-| `HRVAnalyzer` | `HRVAnalyzer.swift` | **Library-only** as a type. Live stress check-ins use the dedicated `StressOnsetDetector`. |
-| `RecoveryScorer` | `RecoveryScorer.swift` | **Live.** Computes the **Charge** score. Runs inside `AnalyticsEngine.analyzeDay` via `Strand/Data/IntelligenceEngine.swift`; computed values are persisted under the `"<deviceId>-noop"` source and merged **under** any imported `recovery_score_pct` (imports always win). APPROXIMATE. |
-| `StrainScorer` | `StrainScorer.swift` | **Live.** Computes the **Effort** score (0–100). Day load is computed on-device for nights the strap offloaded; the imported `day_strain` column still wins for imported days. APPROXIMATE. |
-| `SleepStager` | `SleepStager.swift` | **Live.** Stages each offloaded night inside `analyzeDay`; the per-night stages feed the **Rest** composite. Computed sessions are persisted under the `"-noop"` source, with imported sleeps taking precedence. APPROXIMATE. |
-| `Baselines` | `Baselines.swift` | **Live.** Seeds the recovery baseline in `IntelligenceEngine.analyzeRecent` (two-pass cold-start). The illness early-warning in `AppModel` still uses its own trailing-window baseline math inline (see below). |
-| `WorkoutDetector` / `Calories` | `WorkoutDetector.swift` | **Live analytics helper.** Runs inside `AnalyticsEngine.analyzeDay`; its bouts contribute diagnostics and may fill missing metrics on an overlapping manual/imported workout. It no longer creates or reconciles generic `sport="detected"` rows. All intensity/calorie fields are APPROXIMATE. |
-| `AnalyticsEngine` | `AnalyticsEngine.swift` | **Live orchestrator.** `analyzeDay(...)` is called by `Strand/Data/IntelligenceEngine.swift` — every 15 minutes while connected, and from the Intelligence screen. `DailyMetric` and sleep-session results are persisted under the `"-noop"` source; workout output is limited to non-destructive enrichment of already logged sessions. |
-| `HRZones` | `HRZones.swift` | **Library-only** (display zone model). The app's live zone coaching computes `%HRmax` inline in `AppModel.coachZone(_:)`. |
-| `CorrelationEngine` | `CorrelationEngine.swift` | **Live.** Used by `InsightsView`, `CompareView`, `MetricExplorerView`. |
-| `BehaviorInsights` | `BehaviorInsights.swift` | **Live.** Used by `InsightsView` (`rank` + `sentence`). |
-| `ComparisonEngine` | `ComparisonEngine.swift` | **Live.** Used by `MetricExplorerView`. |
+## Live analytics
 
-**In short:** the *interactive data-interrogation* engines (correlation, behavior effects, period comparison) are wired into screens, and the *recompute-from-raw-streams* engines that produce the three daily scores — Charge (recovery), Effort (strain), and Rest (sleep) — run live too. `IntelligenceEngine` calls `analyzeDay` for every night the strap offloaded and persists those APPROXIMATE results under the `"-noop"` source, merged under any imported rows — a WHOOP export still wins wherever it covers a day. Its workout detector remains an analytics/enrichment helper; only the opt-in confirmation flow can create a new workout, after the user saves it. The live BLE app additionally runs four small inline analytics in `AppModel`: HR smoothing, RMSSD, HR-zone coaching, an illness/strain early-warning, and a resting-stress nudge.
-
----
-
-## Live analytics in `AppModel`
-
-Source: `Strand/App/AppModel.swift`. These run against the live BLE stream and the daily history, on the main actor.
+The following calculation notes describe methods and historical validation. Use the Android
+source and its tests for the current caller, input windows and persistence behavior.
 
 ### 1. Heart-rate smoothing (`ingestHR`)
 
@@ -278,7 +262,7 @@ and some performance effects can remain after extended recovery sleep:
 
 The estimate therefore answers the narrow product question “how much should I
 add to tonight's base sleep target?”, not “have all physiological and cognitive
-effects of prior sleep restriction disappeared?”. Swift and Kotlin implement the
+effects of prior sleep restriction disappeared?”. Android implements the
 same constants, recurrence, deadband, nap credit, and 14-usable-night bound.
 
 ## `SleepStager` — sleep/wake detection + approximate 4-class staging (feeds **Rest**)
@@ -358,7 +342,7 @@ Source: `SleepStager.swift` (`confirmSleepWithHR`, `adaptiveOvernightHRBaseline`
 
 The Sleep screen headline ("Asleep at …") reports the onset of the **whole bridged night**, not the main session's start. A night stored as a short first-sleep fragment + a brief walk + the main session bridges into one group when the gap is under `gapBridgeMaxMin` (60 min). The display onset walk (`SleepView.nightOnsetTs` → `isPreOnsetAwakeStub`) previously mis-classified such a fragment as a spurious pre-onset lead through two stacked defects: (1) the #259 relative "minor lead" test compared the fragment's asleep minutes against 15% of the main block, so on a long main sleep a genuine short first sleep was skipped and the headline jumped forward to the main session's start; (2) the stub test read asleep minutes via the dict-only `decodeStages`, which returns nil for the segment-array `stagesJSON` an on-device **computed** night stores — so every fragment counted as 0 asleep minutes and tripped the "essentially sleepless stub" branch, bypassing defect (1)'s floor entirely.
 
-Fix: an **absolute floor** `preOnsetStubMinorAsleepFloorMin = 20` (min) under the #259 relative test — a leading fragment carrying **≥ 20 asleep minutes** is never treated as a spurious lead, whatever the main block's size — plus a format-agnostic `decodedAsleepMinutes` (dict-of-minutes decode with a segment-array fallback) used at both onset call sites, so the floor's input is populated on computed nights too. The relaxation is strict (it can only un-skip a real first sleep, never newly skip one), so the displayed onset now equals the bridged night's first sleep and agrees with the Apple Health write-back span (bridged night groups, #294/#364). The #736 sleepless-stub skip and the #259 tiny-stray-lead (≤ 10 min) behavior are unchanged. The constant and decode seam live in `Strand/Screens/SleepView.swift`, with the byte-identical Kotlin twin (the floor constant, the onset-walk rule, and the both-format decode + onset clamp) in `com.noop.ui.SleepScreen`.
+Fix: an **absolute floor** `preOnsetStubMinorAsleepFloorMin = 20` (min) under the #259 relative test — a leading fragment carrying **≥ 20 asleep minutes** is never treated as a spurious lead, whatever the main block's size — plus a format-agnostic `decodedAsleepMinutes` (dict-of-minutes decode with a segment-array fallback) used at both onset call sites, so the floor's input is populated on computed nights too. The relaxation is strict (it can only un-skip a real first sleep, never newly skip one), so the displayed onset now equals the bridged night's first sleep using the bridged night group (#294/#364). The #736 sleepless-stub skip and the #259 tiny-stray-lead (≤ 10 min) behavior are unchanged. The display logic lives in `com.noop.ui.SleepScreen`.
 
 ---
 
@@ -492,7 +476,7 @@ Source: `ComparisonEngine.swift`. Period-over-period comparison of one daily met
 
 ## The library orchestrator: `AnalyticsEngine`
 
-Source: `AnalyticsEngine.swift`. A pure function that ties the recompute engines together for one day, producing the three daily scores — **Charge** (recovery), **Effort** (strain), **Rest** (sleep). **Live:** `analyzeDay` is wired in via `Strand/Data/IntelligenceEngine.swift` — it runs every ~15 minutes while connected and on demand from the Intelligence screen, persisting the computed Charge/Effort/Rest/workouts under the `"<deviceId>-noop"` source and **merged under** imports. Where a WHOOP export covers a day, its own per-day numbers still win; the recompute fills in the days the strap offloaded but no export covers.
+Daily recomputation produces Charge (recovery), Effort (strain) and Rest (sleep). See [IntelligenceEngine](../android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt) for the current orchestration and source attribution.
 
 `analyzeDay(day:hr:rr:resp:gravity:profile:baselines:maxHROverride:)` runs, in order:
 

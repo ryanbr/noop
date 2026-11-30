@@ -23,7 +23,7 @@ body:
 
         NOOP runs **entirely on your device** — there are no servers or accounts for us to check, so a bug is almost always diagnosed from your **strap log**. A report without one (and without an obvious repro) usually can't be investigated and may be closed asking for the log.
 
-        **Please don't strip out the fields below.** "Live HR works but no data" alone has half a dozen different causes — the version, platform, strap model and log are how we tell which one you've actually hit. A few seconds filling this in saves a day of back-and-forth. 🙏
+        **Please don't strip out the fields below.** "Live HR works but no data" alone has half a dozen different causes — the app version, Android version, strap model and log are how we tell which one you've actually hit. A few seconds filling this in saves a day of back-and-forth. 🙏
   - type: input
     id: version
     attributes:
@@ -32,21 +32,12 @@ body:
       placeholder: "2.0"
     validations:
       required: true
-  - type: dropdown
-    id: platform
-    attributes:
-      label: Platform
-      options:
-        - macOS
-        - Android
-        - iOS
-    validations:
-      required: true
+
   - type: input
     id: os_version
     attributes:
       label: OS version
-      description: e.g. macOS 14.5 · Android 15 · iOS 18.5
+      description: e.g. Android 15 on Pixel 8
     validations:
       required: true
   - type: dropdown

@@ -1,23 +1,15 @@
 package com.noop.data
 
+import android.content.Context
 import androidx.room.Room
-import androidx.room.testing.MigrationTestHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.room.migration.bundle.SchemaBundle
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
-import org.robolectric.util.ReflectionHelpers.ClassParameter
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+import java.io.File
 
 /**
  * Opens the last released Room schema through the production migration chain (#1803).
@@ -37,33 +29,19 @@ class WhoopDatabaseUpgradeTest {
 
     private val databaseName = "noop-room-upgrade-${WhoopDatabase.SCHEMA_VERSION}.db"
     private val previousVersion = WhoopDatabase.SCHEMA_VERSION - 1
-    private val schemaArchive = createSchemaArchive()
-
-    private val instrumentation = InstrumentationRegistry.getInstrumentation().also { instrumentation ->
-        listOf(instrumentation.context.assets, instrumentation.targetContext.assets).forEach { assets ->
-            val cookie = ReflectionHelpers.callInstanceMethod<Int>(
-                assets,
-                "addAssetPath",
-                ClassParameter.from(String::class.java, schemaArchive.toString()),
-            )
-            check(cookie != 0) { "Robolectric could not mount the Room schema test assets" }
-        }
-    }
-
-    @get:Rule
-    val helper = MigrationTestHelper(
-        instrumentation,
-        WhoopDatabase::class.java,
-        emptyList(),
-        FrameworkSQLiteOpenHelperFactory(),
-    )
 
     @Test
     fun previousReleasedSchemaOpensThroughTheProductionMigrationChain() {
-        helper.createDatabase(databaseName, previousVersion).close()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val schema = committedSchema(previousVersion).use { SchemaBundle.deserialize(it).database }
+        assertEquals(previousVersion, schema.version)
+        context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null).use { previous ->
+            schema.buildCreateQueries().forEach { previous.execSQL(it) }
+            previous.version = schema.version
+        }
 
         val migrated = Room.databaseBuilder(
-            instrumentation.targetContext,
+            context,
             WhoopDatabase::class.java,
             databaseName,
         )
@@ -86,46 +64,25 @@ class WhoopDatabaseUpgradeTest {
     /** A version bump is not complete until its exact Room export is preserved for the next upgrade. */
     @Test
     fun currentGeneratedSchemaIsCommitted() {
-        val asset = "${WhoopDatabase::class.java.canonicalName}/${WhoopDatabase.SCHEMA_VERSION}.json"
-        val committed = checkNotNull(javaClass.classLoader?.getResourceAsStream("roomSchemas/$asset")) {
-            "committed Room schema missing: roomSchemas/$asset"
-        }.use { it.readBytes() }
+        val version = WhoopDatabase.SCHEMA_VERSION
+        val committed = committedSchema(version).bufferedReader().use { it.readText() }
         val generatedRoot = checkNotNull(System.getProperty("room.schemaLocation")) {
             "room.schemaLocation is not configured by app/build.gradle.kts"
         }
-        val generated = Files.readAllBytes(Path.of(generatedRoot).resolve(asset))
+        val generated = File(generatedRoot, schemaPath(version)).readText()
 
-        assertArrayEquals(
-            "The committed v${WhoopDatabase.SCHEMA_VERSION} schema must exactly match Room's export",
-            generated,
-            committed,
+        // Git can translate the committed fixture's line endings on checkout.
+        assertEquals(
+            "The committed v$version schema must match Room's export",
+            generated.replace("\r\n", "\n"),
+            committed.replace("\r\n", "\n"),
         )
     }
 
-    @After
-    fun removeSchemaArchive() {
-        Files.deleteIfExists(schemaArchive)
-    }
+    private fun schemaPath(version: Int) = "${WhoopDatabase::class.java.canonicalName}/$version.json"
 
-    /** Robolectric's AssetManager mounts archives, while Gradle keeps these fixtures as JVM resources. */
-    private fun createSchemaArchive(): Path =
-        Files.createTempFile("noop-room-schemas-", ".zip").also { archive ->
-            archive.toFile().deleteOnExit()
-            ZipOutputStream(Files.newOutputStream(archive)).use { zip ->
-                for (version in previousVersion..WhoopDatabase.SCHEMA_VERSION) {
-                    val asset = "${WhoopDatabase::class.java.canonicalName}/$version.json"
-                    val resource = "roomSchemas/$asset"
-                    val input = checkNotNull(javaClass.classLoader?.getResourceAsStream(resource)) {
-                        "committed Room schema missing: $resource"
-                    }
-                    input.use {
-                        // addAssetPath treats the archive like an APK, whose visible asset root is
-                        // the `assets/` directory rather than the archive root.
-                        zip.putNextEntry(ZipEntry("assets/$asset"))
-                        it.copyTo(zip)
-                        zip.closeEntry()
-                    }
-                }
-            }
+    private fun committedSchema(version: Int) =
+        checkNotNull(javaClass.getResourceAsStream("/roomSchemas/${schemaPath(version)}")) {
+            "committed Room schema missing: roomSchemas/${schemaPath(version)}"
         }
 }

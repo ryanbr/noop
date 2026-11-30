@@ -48,9 +48,7 @@ offload can still be appended to the session. Duplicate timestamps are discarded
 On Android, an active 100 Hz capture temporarily requests the high-throughput GATT connection
 priority. A later historical offload does the same while it repairs an incomplete capture, then returns
 the link to the balanced priority. This bounded lease is independent of the global experimental
-history-speed preference. Apple's CoreBluetooth chooses connection parameters itself and exposes no
-equivalent app-side priority request, so iOS keeps the same capture and repair lifecycle without a
-non-functional transport toggle.
+history-speed preference.
 
 Consequences for consumers:
 
@@ -120,11 +118,11 @@ suggested archive name is `noop-5mg-raw-<session-id>.zip`.
 
 ## Implementation map
 
-| Concern | Apple | Android |
-|---|---|---|
-| Collector UI | `Strand/Screens/RawDataCollectorView.swift` | `com.noop.ui.GroundTruthCollectorScreen` |
-| Session metadata | `RawDataSessionStore` | `GroundTruthCollector` |
-| Live command path | `BLEManager.startGroundTruthRawCapture` | `WhoopBleClient.startGroundTruthImuCapture` |
-| Append/recovery window | `ImuSessionFileStore` | `ImuSessionFileStore` |
-| Canonical segmented storage/export | `ImuSessionFileStore` | `ImuSessionFileStore` |
-| Raw decoder | `Whoop5RawImu` in `WhoopProtocol` | `Whoop5RawImu` in `com.noop.protocol` |
+| Concern | Android |
+|---|---|
+| Collector UI | `com.noop.ui.GroundTruthCollectorScreen` |
+| Session metadata | `GroundTruthCollector` |
+| Live command path | `WhoopBleClient.startGroundTruthImuCapture` |
+| Append/recovery window | `ImuSessionFileStore` |
+| Canonical segmented storage/export | `ImuSessionFileStore` |
+| Raw decoder | `Whoop5RawImu` in `com.noop.protocol` |

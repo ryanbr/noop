@@ -1,37 +1,8 @@
 #!/usr/bin/env python3
-"""Catch doc comments that are silently attached to nothing.
+"""Report Kotlin doc comments detached from a declaration.
 
-Kotlin and Swift both bind a doc comment to the declaration that FOLLOWS it, and both
-take only the LAST one when several are stacked. So a doc block can end up documenting
-nothing at all while still reading correctly to a human scrolling past the file — the
-text is right there, above the right function, in the right order. That is exactly why
-this class of mistake survives review: nothing looks wrong.
-
-It is caused by editing by INSERTION rather than in place — adding a new block above an
-existing one, or dropping a new declaration into the gap between a comment and the thing
-it documents. Both happened repeatedly in one day (#846 fixed three sites, one of which
-had been introduced by #842 that same morning), which is why this exists.
-
-Two patterns, both of which detach the FIRST block:
-
-    /** Byte-parity twin of Swift `classifyCoverage`. */   <- becomes a dangling comment
-    /** Both platforms use the NEGATED `>` form ... */     <- this one is the KDoc
-    fun classifyCoverage(...)
-
-    /** Persisted preferences file. */
-
-    internal const val PREFS = "..."                       <- blank line detaches the doc
-
-The cost is not cosmetic when the detached text is load-bearing. In #846 the block that
-came adrift was a parity-contract statement, and the parity rule is the first thing in
-CLAUDE.md — precisely the note you want attached to the function it constrains.
-
-Pre-existing sites are grandfathered in Tools/doc_comment_lint_baseline.txt so the gate
-starts green and blocks only NEW ones. It ratchets DOWN: fixing a baselined site prints an
-IMPROVED line so the allowance can be lowered.
-
-Usage:  python3 Tools/doc_comment_lint.py
-Exit 0 when no file exceeds its allowance, 1 otherwise (with file:line for each).
+The per-file allowance in Tools/doc_comment_lint_baseline.txt pins existing sites.
+Run with python3 Tools/doc_comment_lint.py.
 """
 
 from __future__ import annotations
@@ -41,13 +12,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-GLOBS = ("android/**/*.kt", "Strand/**/*.swift", "Packages/**/*.swift", "NOOPWatch/**/*.swift")
+KOTLIN_GLOB = "android/**/*.kt"
 
 # A doc block sitting above these is a FILE header, not a declaration doc — the blank line
 # after it is conventional and correct, so it must not be reported.
 FILE_LEVEL_PREFIXES = ("package ", "import ", "@file:")
 
-SKIP_PARTS = ("/build/", "/.build/", "/DerivedData/")
+SKIP_PARTS = ("/build/",)
 
 
 def _is_doc_open(line: str) -> bool:
@@ -123,19 +94,18 @@ def main() -> int:
     baseline = read_baseline()
     by_file: dict[str, list[str]] = {}
     scanned = 0
-    for glob in GLOBS:
-        for path in sorted(ROOT.glob(glob)):
-            if any(p in str(path) for p in SKIP_PARTS):
-                continue
-            scanned += 1
-            found = findings(path)
-            if found:
-                # as_posix(), not str(): the baseline is written with forward slashes, so on Windows
-                # str() yields "android\app\..." and every baseline lookup misses. That made the gate fail
-                # on a clean tree there (every grandfathered site read as a regression, and every
-                # baselined file as IMPROVED -> 0), so a Windows contributor could not run it locally.
-                rel = path.relative_to(ROOT).as_posix()
-                by_file[rel] = [f"{rel}:{ln}  {why}" for ln, why in found]
+    for path in sorted(ROOT.glob(KOTLIN_GLOB)):
+        if any(p in path.as_posix() for p in SKIP_PARTS):
+            continue
+        scanned += 1
+        found = findings(path)
+        if found:
+            # as_posix(), not str(): the baseline is written with forward slashes, so on Windows
+            # str() yields "android\app\..." and every baseline lookup misses. That made the gate fail
+            # on a clean tree there (every grandfathered site read as a regression, and every
+            # baselined file as IMPROVED -> 0), so a Windows contributor could not run it locally.
+            rel = path.relative_to(ROOT).as_posix()
+            by_file[rel] = [f"{rel}:{ln}  {why}" for ln, why in found]
 
     regressions = [h for f, hs in sorted(by_file.items())
                    for h in hs if len(hs) > baseline.get(f, 0)]

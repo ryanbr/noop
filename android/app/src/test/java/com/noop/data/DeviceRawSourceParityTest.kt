@@ -2,16 +2,13 @@ package com.noop.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Android half of the cross-platform raw-source contract. The same JSON oracle is consumed by
- * `DeviceRawSourceParityTests.swift`; adding a strap-resolution rule on one platform without its twin
- * therefore breaks one of the two native suites instead of silently changing Stress semantics.
+ * Checks device resolution, RR deduplication, and source-aware Android callers.
  */
 class DeviceRawSourceParityTest {
     private fun repositoryRoot(): File {
@@ -26,18 +23,12 @@ class DeviceRawSourceParityTest {
     }.readText()
 
     private fun fixture(): JSONObject {
-        val cwd = File(System.getProperty("user.dir") ?: ".")
-        val file = listOf(
-            File(cwd, "../Tools/parity_cases/device_raw_sources.json"),
-            File(cwd, "Tools/parity_cases/device_raw_sources.json"),
-            File(cwd, "../../Tools/parity_cases/device_raw_sources.json"),
-        ).firstOrNull(File::isFile)
-        assertNotNull("device_raw_sources.json not found from $cwd; parity must fail closed", file)
-        return JSONObject(file!!.readText())
+        val stream = requireNotNull(javaClass.getResourceAsStream("/device_raw_sources.json"))
+        return stream.bufferedReader().use { JSONObject(it.readText()) }
     }
 
     @Test
-    fun sourceResolutionMatchesSharedOracle() {
+    fun sourceResolutionMatchesOracle() {
         val cases = fixture().getJSONArray("sourceCases")
         repeat(cases.length()) { index ->
             val case = cases.getJSONObject(index)
@@ -58,7 +49,7 @@ class DeviceRawSourceParityTest {
     }
 
     @Test
-    fun rrIdentityMergeMatchesSharedOracle() {
+    fun rrIdentityMergeMatchesOracle() {
         val cases = fixture().getJSONArray("rrCases")
         repeat(cases.length()) { index ->
             val case = cases.getJSONObject(index)

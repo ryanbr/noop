@@ -8,7 +8,7 @@
 # Path-filtered, and here that is correct: this job runs ONLY the tests under Tools/linux-capture, and
 # those read nothing outside their own package. That is what separates it from the Linux leg, which also
 # runs the core Tools/ suites, and those DO assert on app and package source (test_home_i18n.py reads
-# TodayScreen.kt, AppModel.swift, the xcstrings catalogues). A filter on the shared workflow silenced
+# TodayScreen.kt and Android string resources). A filter on the shared workflow silenced
 # both; this one is scoped to the job it was ever meant for.
 #
 # If a test that reads product source is ever added under Tools/linux-capture, this filter becomes wrong

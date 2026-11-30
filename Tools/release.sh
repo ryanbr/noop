@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # release.sh — cut a NOOP release on BOTH forges.
-# Run from your Mac at release time, after the anonymized binaries are built.
+# Run after building and signing the Android APKs.
 #
-#   Tools/release.sh <version> <asset> [<asset> ...] [-- "release notes"]
-#   e.g. Tools/release.sh 4.7.0 \
-#          dist/NOOP-v4.7.0-macos.zip dist/NOOP-v4.7.0.ipa dist/NOOP-v4.7.0.apk \
-#          -- "Bug fixes and the new Lab Book."
+#   Tools/release.sh <version> <apk> [<apk> ...] [-- "release notes"]
+#   e.g. Tools/release.sh 12.1.0 dist/NOOP-v12.1.0-android.apk -- "Release notes."
 #
 # GitHub is CANONICAL — the release is created there FIRST (ryanbr/noop, marked
 # --latest). The self-hosted Forgejo is published SECOND as a mirror by handing
@@ -28,7 +26,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # canonical GitHub mirror coordinates (override via env if ever needed)
 GH_REPO="${GH_REPO:-ryanbr/noop}"
 
-VER="${1:?usage: release.sh <version> <asset...> [-- notes]}"; shift
+VER="${1:?usage: release.sh <version> <apk...> [-- notes]}"; shift
 TAG="v$VER"
 NOTES="NOOP $TAG — see CHANGELOG.md."
 ASSETS=()
@@ -54,31 +52,16 @@ if [[ ! "$NOTES" =~ $NOTES_HANDLE_RE ]]; then
   echo "        re-run release.sh with -- \"<notes>\" to refresh them; publishing is idempotent"
 fi
 
-# ── iOS asset: ONE canonical name ────────────────────────────────────────────
-# The iOS .ipa ships under a SINGLE name: NOOP-v<V>-ios.ipa, which every doc
-# (README, docs/IOS.md, the wiki) and the AltStore source point at. We used to
-# upload BOTH NOOP-v<V>.ipa and a -ios alias for backward-compat with a v5.2.5
-# cached-source 404, but that transition is long done, and two byte-identical iOS
-# files only confused users about which to install. So: rename any plain
-# NOOP-v*.ipa to its -ios name and ship exactly one iOS file.
-NEW_ASSETS=()
-for f in ${ASSETS[@]+"${ASSETS[@]}"}; do
-  case "$f" in
-    *NOOP-v*.ipa)
-      if [ -f "$f" ] && [ "${f%-ios.ipa}" = "$f" ]; then   # a plain .ipa -> ship ONLY as -ios
-        ios_f="${f%.ipa}-ios.ipa"
-        cp -f "$f" "$ios_f" 2>/dev/null && NEW_ASSETS+=("$ios_f") \
-          && echo "  iOS asset: $(basename "$ios_f")"
-      else
-        NEW_ASSETS+=("$f")
-      fi ;;
-    *) NEW_ASSETS+=("$f") ;;
-  esac
+if [ "${#ASSETS[@]}" -eq 0 ]; then
+  echo "At least one Android APK is required." >&2
+  exit 1
+fi
+for apk in "${ASSETS[@]}"; do
+  if [[ "$apk" != *.apk || ! -f "$apk" ]]; then
+    echo "Expected an existing Android APK: $apk" >&2
+    exit 1
+  fi
 done
-ASSETS=("${NEW_ASSETS[@]}")
-# rebuild the forgejo arg list from the (now alias-expanded) assets + notes,
-# so the mirror uploads exactly the same set as GitHub.
-FORGE_ARGS=(${ASSETS[@]+"${ASSETS[@]}"} -- "$NOTES")
 
 # ── 1. GitHub (canonical) ────────────────────────────────────────────────────
 GH_TOKEN_FILE="$HOME/.config/noop/gh_token"
@@ -121,14 +104,6 @@ else:
   fi
 fi
 
-# collect the assets that actually exist on disk (warn, don't die, on a miss).
-# ${ARR[@]+"${ARR[@]}"} guards against the empty-array "unbound variable" trap
-# in macOS's stock bash 3.2 under `set -u`.
-GH_ASSETS=()
-for f in ${ASSETS[@]+"${ASSETS[@]}"}; do
-  if [ -f "$f" ]; then GH_ASSETS+=("$f"); else echo "  ⚠ missing asset: $f" >&2; fi
-done
-
 echo "→ release $TAG on GitHub $GH_REPO (canonical)"
 GH_OK=1
 if GH_TOKEN="$(cat "$GH_TOKEN_FILE")" \
@@ -139,14 +114,12 @@ if GH_TOKEN="$(cat "$GH_TOKEN_FILE")" \
     gh release edit "$TAG" --repo "$GH_REPO" \
       --title "NOOP $TAG" --notes "$NOTES" --latest >/dev/null \
     || { echo "  ⚠ gh release edit failed" >&2; GH_OK=0; }
-  if [ "${#GH_ASSETS[@]}" -gt 0 ]; then
-    GH_TOKEN="$(cat "$GH_TOKEN_FILE")" \
-      gh release upload "$TAG" "${GH_ASSETS[@]}" --repo "$GH_REPO" --clobber \
-      || { echo "  ⚠ gh release upload failed" >&2; GH_OK=0; }
-  fi
+  GH_TOKEN="$(cat "$GH_TOKEN_FILE")" \
+    gh release upload "$TAG" "${ASSETS[@]}" --repo "$GH_REPO" --clobber \
+    || { echo "  ⚠ gh release upload failed" >&2; GH_OK=0; }
 else
   GH_TOKEN="$(cat "$GH_TOKEN_FILE")" \
-    gh release create "$TAG" ${GH_ASSETS[@]+"${GH_ASSETS[@]}"} --repo "$GH_REPO" \
+    gh release create "$TAG" "${ASSETS[@]}" --repo "$GH_REPO" \
       --title "NOOP $TAG" --notes "$NOTES" --latest \
     || { echo "  ⚠ gh release create failed" >&2; GH_OK=0; }
 fi
@@ -157,42 +130,13 @@ fi
 # ── 2. Forgejo mirror (best-effort; never aborts) ────────────────────────────
 echo "→ mirroring $TAG to Forgejo"
 if [ -x "$HERE/forgejo-release.sh" ]; then
-  if "$HERE/forgejo-release.sh" "$VER" ${FORGE_ARGS[@]+"${FORGE_ARGS[@]}"}; then
+  if "$HERE/forgejo-release.sh" "$VER" "${ASSETS[@]}" -- "$NOTES"; then
     :  # forgejo-release.sh prints its own success line
   else
     echo "  ⚠ Forgejo mirror failed (non-fatal — GitHub is canonical)" >&2
   fi
 else
   echo "  ⚠ $HERE/forgejo-release.sh not found/executable — skipping mirror" >&2
-fi
-
-# ── 3. Distribution manifests (AltStore source + Homebrew cask) ───────────────
-# These were historically run BY HAND and got silently skipped for the whole
-# 6.0.x batch, stranding every iOS-sideload and `brew` user on 5.3.0 (#560/#562).
-# Wire them into the release so the manifests can never fall behind a release
-# again. Best-effort: a manifest miss warns but never fails the run (the GitHub
-# release already succeeded). Only fires when the matching asset is present and
-# the GitHub release was OK. The AltStore source file is committed/pushed by the
-# normal `git push` of altstore-source.json; the cask script self-pushes its tap.
-if [ "$GH_OK" = 1 ]; then
-  IPA_ASSET=""; ZIP_ASSET=""
-  for f in ${ASSETS[@]+"${ASSETS[@]}"}; do
-    case "$f" in
-      *NOOP-v*-ios.ipa|*NOOP-v*.ipa) [ -z "$IPA_ASSET" ] && [ -f "$f" ] && IPA_ASSET="$f" ;;
-      *NOOP-v*-macos.zip|*NOOP-v*macos*.zip) [ -f "$f" ] && ZIP_ASSET="$f" ;;
-    esac
-  done
-  if [ -n "$IPA_ASSET" ] && [ -x "$HERE/update-altstore-source.sh" ]; then
-    echo "→ refreshing AltStore source for $VER"
-    "$HERE/update-altstore-source.sh" "$VER" "$IPA_ASSET" \
-      || echo "  ⚠ AltStore source update failed — run Tools/update-altstore-source.sh by hand" >&2
-    echo "  ↳ remember to commit + push altstore-source.json"
-  fi
-  if [ -n "$ZIP_ASSET" ] && [ -x "$HERE/update-homebrew-cask.sh" ]; then
-    echo "→ refreshing Homebrew cask for $VER"
-    "$HERE/update-homebrew-cask.sh" "$VER" "$ZIP_ASSET" \
-      || echo "  ⚠ Homebrew cask update failed — run Tools/update-homebrew-cask.sh by hand" >&2
-  fi
 fi
 
 # exit reflects the canonical (GitHub) outcome only

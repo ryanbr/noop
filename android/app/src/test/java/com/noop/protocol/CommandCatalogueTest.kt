@@ -1,6 +1,5 @@
 package com.noop.protocol
 
-import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -9,16 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Holds [CommandNames] in lockstep with the shared schema
- * (`Packages/WhoopProtocol/Sources/WhoopProtocol/Resources/whoop_protocol.json`), which iOS reads directly
- * at runtime — the [EventCatalogueTest] treatment of `EventNumber` (#791), applied to the command table it
- * did not cover.
- *
- * Android named only 34 of the schema's 80 commands, so 46 rendered as a bare `0x8B(139)` in an Android
- * strap log while iOS named them, and three more (77, 119, 120) printed a *different* name on each platform.
- * #891 is the case that made it matter: an MG owner's three ECG-toggle replies are the evidence the issue
- * turns on, and its ask is for other owners to run the same probes and post what they see. Half of them
- * would have posted hex.
+ * Checks command labels against the protocol catalogue in the JVM test resources.
  *
  * **Why a separate map rather than growing the enum.** [CommandNumber] is the *sender* enum — the 5/MG send
  * path and the 4.0 builders both take one, and it is curated precisely so destructive opcodes cannot be
@@ -26,26 +16,18 @@ import org.junit.Test
  * event. Completing `CommandNumber` the same way would have made `FORCE_TRIM` and the firmware-load family
  * constructible, which is the opposite of the safety property. So the reader gets its own dictionary and the
  * sender enum is left alone; [senderEnumStaysCuratedAfterTheLabelFix] pins that separation.
- *
- * The lockstep check `Assume`-skips when the Swift tree is absent, following [EventCatalogueTest] and
- * [DecoderOracleTest]. The targeted checks never skip.
  */
 class CommandCatalogueTest {
 
     private fun bytes(s: String): ByteArray =
         ByteArray(s.length / 2) { ((s[it * 2].digitToInt(16) shl 4) or s[it * 2 + 1].digitToInt(16)).toByte() }
 
-    /** Reads the schema rather than restating it: the bug is "the schema grew and Android did not follow". */
+    /** Reads the schema so additions and label changes are checked against one fixture. */
     @Test
-    fun everyCommandInTheSharedSchemaIsNamedOnAndroid() {
-        val rel = "Packages/WhoopProtocol/Sources/WhoopProtocol/Resources/whoop_protocol.json"
-        val userDir = File(System.getProperty("user.dir") ?: ".")
-        val schemaFile = listOf(File(userDir, rel), File(userDir, "../../$rel")).firstOrNull { it.exists() }
-        org.junit.Assume.assumeTrue(
-            "shared schema not found from user.dir=$userDir — skipping the catalogue lockstep check",
-            schemaFile != null,
-        )
-        val cmds = JSONObject(schemaFile!!.readText()).getJSONObject("enums").getJSONObject("CommandNumber")
+    fun everyCommandInTheProtocolCatalogueIsNamedOnAndroid() {
+        val stream = requireNotNull(javaClass.getResourceAsStream("/whoop_protocol.json"))
+        val catalogue = stream.bufferedReader().use { JSONObject(it.readText()) }
+        val cmds = catalogue.getJSONObject("enums").getJSONObject("CommandNumber")
         val schema = cmds.keys().asSequence().associate { it.toInt() to cmds.getString(it) }
         assertTrue("CommandNumber block parsed empty", schema.isNotEmpty())
 
@@ -68,8 +50,7 @@ class CommandCatalogueTest {
      * Labels used to come from the sender enum, so every sendable command was named by construction. They
      * now come from the schema, so a command added to the sender enum but not to the schema would render
      * as bare hex — reintroducing, for the commands NOOP actually sends, exactly the defect this fixes for
-     * the ones it does not. No opcode is in that state today; this keeps it that way without depending on
-     * the Swift tree being present, unlike the lockstep check above.
+     * the ones it does not. No opcode is in that state today; this keeps it that way as new commands are added.
      */
     @Test
     fun everySendableCommandIsStillNamed() {

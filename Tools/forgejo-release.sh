@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # forgejo-release.sh — cut a release on the self-hosted forge (replaces `gh release create`).
-# Run from your Mac at release time, after the anonymized binaries are built.
+# Run after building and signing the Android APKs.
 #
-#   release/forgejo-release.sh <version> <asset> [<asset> ...] [-- "release notes"]
-#   e.g. release/forgejo-release.sh 4.7.0 \
-#          dist/NOOP-v4.7.0-macos.zip dist/NOOP-v4.7.0-ios.ipa dist/NOOP-v4.7.0-android.apk
+#   Tools/forgejo-release.sh <version> <apk> [<apk> ...] [-- "release notes"]
 #
 # Creates tag v<version> (server-side, from the current default branch) + the release,
 # then uploads every asset. Token from ~/.config/noop/forge_token. Idempotent on assets.
@@ -19,12 +17,23 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 DOMAIN="${FORGE_DOMAIN:-${NOOP_DOMAIN:-noop.fans}}"
 ORG="${FORGE_ORG:-NoopApp}"; REPO="${FORGE_REPO:-noop}"
 
-VER="${1:?usage: forgejo-release.sh <version> <asset...> [-- notes]}"; shift
+VER="${1:?usage: forgejo-release.sh <version> <apk...> [-- notes]}"; shift
 TAG="v$VER"; NOTES="NOOP $TAG — see CHANGELOG.md."
 ASSETS=()
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then shift; NOTES="${1:-$NOTES}"; break; fi
   ASSETS+=("$1"); shift
+done
+
+if [ "${#ASSETS[@]}" -eq 0 ]; then
+  echo "At least one Android APK is required." >&2
+  exit 1
+fi
+for apk in "${ASSETS[@]}"; do
+  if [[ "$apk" != *.apk || ! -f "$apk" ]]; then
+    echo "Expected an existing Android APK: $apk" >&2
+    exit 1
+  fi
 done
 
 TOKEN_FILE="$HOME/.config/noop/forge_token"
@@ -45,7 +54,6 @@ else
 fi
 
 for f in "${ASSETS[@]}"; do
-  [ -f "$f" ] || { echo "  ⚠ missing asset: $f" >&2; continue; }
   name="$(basename "$f")"
   existing="$(api "$API/repos/$ORG/$REPO/releases/$REL_ID/assets" | jq -r --arg n "$name" '.[]|select(.name==$n).id')"
   [ -n "$existing" ] && api -X DELETE "$API/repos/$ORG/$REPO/releases/$REL_ID/assets/$existing" >/dev/null

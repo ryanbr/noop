@@ -34,7 +34,7 @@ system Python, not just 3.11+.)
 python3 export_google_health.py --days 14 --out export.zip
 ```
 
-Then in NOOP (Strand, macOS): **File → Import → select `export.zip`**.
+In NOOP for Android, open Data Sources and select `export.zip` using the Apple Health importer.
 
 ### Credentials
 
@@ -63,10 +63,3 @@ production cold-start gate correctly withheld a score with fewer than four
 baseline nights, while a baseline-seeded run produced a plausible recovery
 (~71%, green). So the full recovery / strain / sleep pipeline runs on Google
 Health data unchanged — it just needs ~2 weeks of history to leave calibration.
-
-## Roadmap
-
-This is the bridge (phase 1). A native Swift `GoogleHealthImporter` in
-`StrandImport` — OAuth + REST directly against `health.googleapis.com`, mapping to
-the same normalized models — would remove the Python step and let the macOS/iOS
-app connect a Google account in-app.

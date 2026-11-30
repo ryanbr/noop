@@ -384,10 +384,9 @@ Capability discovery only selects an offered version and narrows the sender's co
 It is not general negotiation: the receiver cannot add schemas, change delivery modes, select an
 endpoint, request diagnostics, set cadence, or otherwise control NOOP.
 
-## Apple compatibility
+## Portability
 
-The contract is platform-neutral. NOOP on iOS/macOS uses GRDB/SQLite with the same natural keys and
-logical v1 streams, but every implementation uses explicit registry projections rather than reflection
-or `SELECT *`. A platform lacking a nullable exported column emits `null`; platform-only columns stay
-absent until a later negotiated registry version. Scheduling and credential storage are platform
-concerns and do not change NDJSON, acknowledgement, idempotency, or replacement semantics.
+The format uses explicit registry projections. A sender that lacks a nullable exported
+column emits null. A later registry version can add named fields. Scheduling and credential
+storage are local implementation choices. Receiver behavior follows the same NDJSON,
+acknowledgement, idempotency and replacement rules for every supported sender.

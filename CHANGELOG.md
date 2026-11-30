@@ -2017,7 +2017,7 @@ than it got) and @sudden-break's logs on #156:
   **unsigned `.ipa`** you install with **AltStore** or **SideStore**, which signs it on your own
   iPhone with your own **free Apple ID**. No App Store, no Apple Developer account, no identity
   attached to the project — NOOP stays anonymous, and you self-sign on-device. See
-  [`docs/IOS.md`](docs/IOS.md) for the 5-minute setup. Two honest notes: a free Apple ID re-signs
+  [`docs/IOS.md`](https://github.com/haitodo/noop/blob/1fc51cb9526e68b1e62a0e1d12fb7f074661c5b4/docs/IOS.md) for the 5-minute setup. Two honest notes: a free Apple ID re-signs
   the app **every 7 days** (AltStore automates this), and some Apple-only integrations (Apple Health,
   Live Activity widgets) can be limited under a free signing identity.
 - **Fixed (Mac, iOS and Android):** the "your strap's clock has lost sync" warning no longer appears

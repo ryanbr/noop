@@ -5,47 +5,8 @@
 Icon?
 Desktop.ini
 
-# ── Swift / Xcode ───────────────────────────────────────────────
-# Xcode project is generated from project.yml by XcodeGen — do not commit it.
-*.xcodeproj/
-*.xcworkspace/
-!*.xcworkspace/contents.xcworkspacedata
-# …EXCEPT the xcodeproj's SPM lockfile. The shipped app builds from this Package.resolved,
-# so it MUST be tracked — otherwise a clean checkout resolves a floating, uncommitted lockfile
-# that could drift to a newer (potentially compromised) upstream release. Supply-chain pin.
-# Git won't descend into an excluded directory, so re-include each ancestor on the path, then
-# re-exclude its contents with a wildcard so ONLY Package.resolved gets tracked (not the
-# generated project.pbxproj / contents.xcworkspacedata / xcuserdata cruft).
-!Strand.xcodeproj/
-Strand.xcodeproj/*
-!Strand.xcodeproj/project.xcworkspace/
-Strand.xcodeproj/project.xcworkspace/*
-!Strand.xcodeproj/project.xcworkspace/xcshareddata/
-Strand.xcodeproj/project.xcworkspace/xcshareddata/*
-!Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
-!Strand.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+# ── Android build outputs ────────────────────────────────────
 build/
-DerivedData/
-.build/
-Packages/*/.build/
-Tools/*/.build/
-*.swiftpm
-.swiftpm/
-xcuserdata/
-*.xcuserstate
-*.moved-aside
-*.hmap
-*.ipa
-*.dSYM.zip
-*.dSYM
-timeline.xctimeline
-playground.xcworkspace
-# SwiftPM resolved file is fine to commit; uncomment to ignore:
-# Package.resolved
-
-# ── App bundles / build output ──────────────────────────────────
-*.app/
 *.apk
 *.apk.idsig
 *.apks
@@ -84,8 +45,6 @@ client_secret_*.json
 *.pfx
 *.mobileprovision
 *.provisionprofile
-Strand/Oura/OuraSecrets.xcconfig
-Config/BundleIdSecrets.xcconfig
 
 # ── Personal data and diagnostics ──────────────────────────────
 Fixtures/
@@ -114,8 +73,6 @@ physiological_cycles.csv
 sleeps.csv
 workouts.csv
 journal_entries.csv
-# Import tests use the fixtures in this resource directory.
-!Packages/StrandImport/Tests/StrandImportTests/Resources/*.csv
 
 capture.json
 noop-*.zip

@@ -231,6 +231,9 @@ val syncRoomSchemaSnapshot = tasks.register<Sync>("syncRoomSchemaSnapshot") {
 }
 
 tasks.withType<Test>().configureEach {
+    // UI tests with English text expectations need the same default locale on every host.
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
     // How SchemaOracleTest finds the schema. Depending on the Sync task gives both ORDERING (the compile
     // chain alone only guarantees the app CLASSES exist, which a cache hit can satisfy without the
     // schema being materialised) and a stable, singly-owned directory to read.
@@ -299,7 +302,7 @@ dependencies {
     testImplementation("org.json:json:20240303") // real org.json for JVM unit tests (android.jar ships throwing stubs)
     testImplementation("net.sf.kxml:kxml2:2.3.0") // real XmlPullParser for JVM tests (android.util.Xml is a throwing stub)
     testImplementation("org.xerial:sqlite-jdbc:3.41.2.2") // execute DAO aggregate SQL in plain-JVM tests
-    testImplementation("androidx.room:room-testing:$roomVersion") // create a prior DB from exported schemas
+    testImplementation("androidx.room:room-migration:$roomVersion") // seed upgrade tests from exported schemas
     testImplementation("org.robolectric:robolectric:4.13") // run the real Room open/migration in Linux CI (#1803)
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")

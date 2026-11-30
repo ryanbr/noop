@@ -19,7 +19,7 @@ retains implementation history and measured observations rather than a second sc
 ## Credits
 
 The protocol understanding in this codebase builds directly on two community reverse-engineering
-projects, and the Swift code ports their findings:
+projects whose findings inform the decoder.
 
 | Project | Generation | What it contributed |
 |---|---|---|
@@ -31,28 +31,13 @@ projects, and the Swift code ports their findings:
 
 ## Where the code lives
 
-The reverse-engineering logic is split between a platform-pure Swift package and the app's Apple-platform
-(macOS + iOS) CoreBluetooth engine:
+NOOP's Android implementation separates protocol parsing from GATT transport.
+See the [protocol-to-code map](PROTOCOL_IMPLEMENTATION.md#protocol-contract-to-implementation-map)
+for the active decoders, handshake and test fixtures.
 
-| File | Role |
-|---|---|
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/Framing.swift` | CRC8 / CRC32 / CRC16-Modbus, `verifyFrame`, `Reassembler`. |
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/DeviceFamily.swift` | WHOOP 4 vs 5 UUIDs, header-CRC kind, `CLIENT_HELLO`, puffin type aliases. |
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/Interpreter.swift` | `parseFrame` — envelope → annotated fields + a flat `parsed` dict. |
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/PostHooks.swift` | Per-type decoders for irregular layouts (raw IMU/optical, type-47 DSP record, events, metadata). |
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/Streams.swift` / `HistoricalStreams.swift` | Parsed frames → durable rows (`HRSample`, `SpO2Sample`, …). |
-| `Packages/WhoopProtocol/Sources/WhoopProtocol/Resources/whoop_protocol.json` | The data-driven schema: packet types, enums, field offsets, sensor scales. |
-| `Strand/BLE/BLEManager.swift` | CoreBluetooth engine: scan → connect → **bond** → subscribe → reassemble → route. |
-
-| `Strand/BLE/FrameRouter.swift` | Pure decode → live UI state (HR, events, double-tap, wrist on/off). |
-
-The `WhoopProtocol` package never imports CoreBluetooth — it exposes UUIDs as plain strings so the
-protocol code runs unchanged in tests and CLI tools. Only `BLEManager` turns those strings into
-`CBUUID`s. The `Strand/` tree (including `Strand/BLE/`) compiles into **both** Apple targets — the
-macOS app and the `NOOPiOS` iOS target (`project.yml`) — so this CoreBluetooth layer is shared across
-macOS and iOS, not macOS-only.
-
----
+The observations below include captures from earlier NOOP versions and identify the
+firmware or source when known. Use [Linux capture](../Tools/linux-capture/README.md)
+or Android's Bluetooth HCI log when collecting new evidence.
 
 ## 1. The discovery approach
 
@@ -552,10 +537,7 @@ The decoder is **data-driven**: most of the protocol lives in
    Keep the [safety rule](#safety) below.
 
 Every change should be backed by a golden-frame fixture. The package ships captured frames and expected
-output in `Tests/WhoopProtocolTests/Resources/` (`frames.json`, `golden.json`,
-`historical_golden.json`, `biometric_streams_golden.json`, …); the parity tests assert the Swift
-decoder reproduces them byte-for-byte. Prefer real captures over invented offsets — unmapped regions
-are kept raw and labelled rather than guessed.
+output in `android/app/src/test/resources/`. Use the existing decoder and integrity oracles to pin decoded values, missing fields and parse verdicts.
 
 **Check where a fixture came from before citing it as evidence.** A generated vector and a real
 capture are interchangeable for testing a decoder and are *not* interchangeable as evidence about

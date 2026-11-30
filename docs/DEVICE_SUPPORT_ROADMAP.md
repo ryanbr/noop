@@ -11,7 +11,7 @@ source stands and the protocol facts we've verified, so the next build can pick 
 | **Fitness Age / Vitality / Body Age** | ✅ Shipped (v4.0.0) | On-device, from the data above |
 | **Xiaomi Smart Band 8 / 9 / 10** (Mi Band) | ✅ Shipped, **import lane** | Read the Mi Fitness iOS app's own SQLite, on-device (below) |
 | **Xiaomi Smart Band — live BLE sync** | 🔬 Protocol researched, decoder not built | Mi protobuf-v2 over BLE GATT + `encryptKey` handshake (below) — hardware-gated |
-| **Polar deep streams** (ECG / PPG / ACC / PPI) | 🔬 Pure PPI decoder built (`Packages/PolarProtocol` + `com.noop.polar`, tests green both platforms); live `PolarPMDSource` + ECG/PPG decode still to build | PMD service (below) — alpha, hardware-gated |
+| **Polar deep streams** (ECG / PPG / ACC / PPI) | 🔬 Pure PPI decoder built (`com.noop.polar`); live `PolarPMDSource` + ECG/PPG decode still to build | PMD service (below) — alpha, hardware-gated |
 | **Garmin** (sleep / HRV / Body Battery / SpO₂ / FIT) | 📋 Researched, not built | Local BLE re-derive (Gadgetbridge-informed, **never** GPLv3 copy) |
 | **Amazfit / Zepp** (incl. Helio deep) | 📋 Researched, not built | Encrypted Huami BLE — needs a one-time **user-pasted** vendor key (NOOP never logs into the vendor cloud) |
 | **Oura** (Gen 3/4/5) | 🔬 Cloud import shipped; local BLE ring **experimental** | Cloud API v2 (off-by-default OAuth backfill) **+** clean-room BLE ring — auth, live HR/IBI, history drain, sleep hypnogram, activity/HR research (below) |
@@ -48,7 +48,7 @@ Polar H10 / Verity Sense / OH1 the user owns, account-free, on top of the standa
   (no gyroscope); **Verity Sense** `Polar Sense …` = PPG + PPI + ACC + GYRO. R-R for HRV also arrives on the
   standard HR service for every model, so a no-PMD model is still a first-class HR/R-R source.
 
-**Decoder status.** Built and tested on both platforms (`Packages/PolarProtocol` / `com.noop.polar`):
+**Decoder status.** Kotlin decoder in `com.noop.polar`:
 - `PmdDecoder` — frame header (type `& 0x3F`, ns timestamp, frame-type/compressed bit) + PPI samples (HR +
   peak-to-peak interval + error estimate + flags). PPI is the one NOOP needs — HR + inter-beat interval for
   HRV, no ECG peak detection.
@@ -56,7 +56,7 @@ Polar H10 / Verity Sense / OH1 the user owns, account-free, on top of the standa
   blocks, the `(recording<<7)|type` start byte) + `0xF0` response parse. Pure byte work, no BLE.
 - `PolarModel` — advertised-name → model + per-model PMD stream capabilities (the catalog above).
 
-**Still to build:** the live `PolarPMDSource: LiveHRSource` (CoreBluetooth / android.bluetooth — a thin
+**Still to build:** the live `PolarPMDSource: LiveHRSource` (Android Bluetooth — a thin
 wrapper: discover the PMD service, write `PmdControl.start(model.hrvPmdStream)`, subscribe to the data
 char, feed `PmdDecoder`; hardware-gated, validate on an H10/Verity), plus ECG/PPG/ACC decode if ever needed.
 **Confirm on hardware:** (1) the PPI flags' bit1/bit2 skin-contact polarity — the decoder names them per the
@@ -76,9 +76,9 @@ and it's fully offline.
 
 - **What the user does:** on the iPhone, *Files → On My iPhone → Mi Fitness*, long-press
   the folder → *Compress*, then bring that `.zip` to NOOP (*Data Sources → Xiaomi Smart
-  Band*). The bare `<user_id>.db` or an unzipped folder (macOS) also work.
+  Band*). The Android importer can also open the bare database.
 - **Where the data is:** `DataBase/<user_id>/de/<user_id>.db` — one SQLite row per sample
-  with a JSON `value` column. NOOP opens it **read-only** (GRDB) and never writes to it.
+  with a JSON `value` column. NOOP opens it **read-only** (Android SQLite) and never writes to it.
 - **Tables read** (`deleted = 0` only):
   - Day rollups → `dailyMetric` + `metricSeries`: `steps_day` (steps, distance),
     `calories_day` (active kcal), `heart_rate_day` (`avg_rhr` resting, avg/min/max + HR
@@ -95,10 +95,7 @@ and it's fully offline.
 - **Partition:** all rows land under `deviceId = "xiaomi-band"`, so it appears as its own
   Data Source for the per-source pages and cross-source consensus/compare views.
 
-**Code:** parser `Packages/StrandImport/Sources/StrandImport/XiaomiBandImporter.swift`
-(pure, re-derived from the public `artyomxx/xiaomi-band-ios-export` tool — **not** copied
-from any GPL source); app glue `Strand/Data/XiaomiImporter.swift`; detection in
-`ImportCoordinator`. Verified end-to-end against a real **450-day / 545-sleep** export.
+**Code** is in [XiaomiBandImporter.kt](../android/app/src/main/java/com/noop/ingest/XiaomiBandImporter.kt).
 
 ## Xiaomi Smart Band — live BLE sync (researched, not built)
 
@@ -122,8 +119,7 @@ band in an iterative BLE test loop. Verified facts to pick up from:
   per-minute samples and sleep/stage records that the import lane reads from the DB, so the
   decode target (and the `xiaomi-band` store shape) is **already built and verified**. Live
   sync is "only" the transport + crypto + protobuf layer in front of it.
-- **iOS caveat:** background BLE sync under a free signing identity is limited; treat live
-  sync as a foreground "Sync now" action first.
+
 
 This earns its place only if it stays tractable and never threatens WHOOP stability — it
 will not ship blind.

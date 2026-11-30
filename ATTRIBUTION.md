@@ -1,5 +1,7 @@
 # Attribution
 
+Some credits refer to implementations in earlier NOOP releases. The Android app retains their provenance.
+
 NOOP is an independent, unofficial, local-first app for macOS, Android and iOS. It is not affiliated
 with, endorsed by, or connected to WHOOP, Inc. "WHOOP" is used nominatively only to
 identify the hardware the app interoperates with.

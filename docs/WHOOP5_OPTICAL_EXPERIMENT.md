@@ -77,7 +77,7 @@ are not attributed past the run, and it never appears as a phase in the report.
 
 ## Analyze the export
 
-From the repository:
+The [historical analysis tool](https://github.com/haitodo/noop/tree/1fc51cb9526e68b1e62a0e1d12fb7f074661c5b4/Packages/WhoopProtocol) reads this export. Run the command from that revision's checkout.
 
 ```bash
 cd Packages/WhoopProtocol

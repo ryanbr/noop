@@ -3,14 +3,10 @@
 An **offline WHOOP companion** for Android. NOOP connects directly to a WHOOP 4.0
 (and WHOOP 5.0) strap over Bluetooth Low Energy, reads heart rate, R-R intervals,
 battery, and sensor data, and stores everything **locally** on the device. There is
-no NOOP account, hosted server, or telemetry. Network access exists only for explicit,
-default-off features such as the AI Coach and Experimental one-way push to an endpoint
-the user owns.
+no NOOP account, hosted server, or telemetry. The release check and opt-in features are
+listed in the [network inventory](../docs/PRIVACY_SECURITY.md#11-network-paths-canonical-inventory).
 
-This is an independent Kotlin / Jetpack Compose reimplementation of the macOS/iOS
-reference app (`Strand/`, Swift). The protocol, framing, and BLE handshake are
-translated from that hardware-verified implementation, not invented here, and kept in
-byte-for-byte parity with it (see the repo root [`AGENTS.md`](../AGENTS.md)).
+The Kotlin app uses Jetpack Compose and Room. See the [architecture](../docs/ARCHITECTURE.md).
 
 ---
 
@@ -23,7 +19,7 @@ with real users against real **WHOOP 4.0 and 5.0/MG** straps.
 **BLE work still needs real hardware, though — a compile proves nothing about the radio.**
 The bond handshake (one confirmed write to the command characteristic), the realtime HR
 stream, the historical (type-47) offload, and the haptic buzz can't be exercised in an
-emulator. Any change on the CoreBluetooth/GATT, offload, or live-HR path must be validated
+emulator. Any change on the GATT, offload, or live-HR path must be validated
 on a phone with Bluetooth **and** an actual strap — say what you tested on hardware. See the
 **Verification checklist** at the bottom.
 
@@ -34,7 +30,7 @@ on a phone with Bluetooth **and** an actual strap — say what you tested on har
 | Requirement | Version | Notes |
 |---|---|---|
 | **JDK** | 17 | The build targets `jvmTarget = "17"`. JDK 17 ships inside recent Android Studio (Jellyfish / Koala) — use *Settings → Build Tools → Gradle → Gradle JDK → 17*, or install Temurin 17. |
-| **Android SDK** | API 34 (compileSdk/targetSdk) | Install "Android 14 (UpsideDownCake)" + Platform-Tools via the SDK Manager. `minSdk` is 26 (Android 8.0). |
+| **Android SDK** | API 35 (compileSdk), API 34 (targetSdk) | Install Platform 35, Build-Tools 34.0.0 and Platform-Tools via the SDK Manager. `minSdk` is 26 (Android 8.0). |
 | **Android Studio** | New enough for Gradle 8.7 (Ladybug 2024.2+ / recent Koala) | The project pins Gradle **8.7** + AGP **8.5.2** via the checked-in wrapper. |
 | **A physical device** | Android 8.0+ with BLE | An emulator has no Bluetooth radio — you cannot test the strap link on it. |
 | **A WHOOP strap** | WHOOP 4.0 or 5.0/MG (both shipped/verified) | Required to exercise the protocol end-to-end. |
@@ -60,7 +56,7 @@ These are fixed in the build files; keep them in lockstep if you upgrade:
 - **Compose Compiler** extension 1.5.14 (matched to Kotlin 1.9.24)
 - **Compose BOM** 2024.06.00 · **Material3** (from the BOM)
 - **Room** 2.6.1 · **coroutines** 1.8.1
-- **minSdk** 26 · **compile/targetSdk** 34 · **JDK target** 17
+- **minSdk** 26 · **compileSdk** 35 · **targetSdk** 34 · **JDK target** 17
 
 ### Updating dependencies safely
 
@@ -219,8 +215,7 @@ permissions at first launch** before scanning — handle this in the UI permissi
 
 ## BLE contract (must match the strap)
 
-These come from the hardware-verified reference (`Strand/BLE/BLEManager.swift`)
-and are the source of truth for the BLE layer:
+These service identifiers are implemented in the [protocol layer](app/src/main/java/com/noop/protocol/DeviceFamily.kt).
 
 | Item | Value |
 |---|---|
@@ -234,7 +229,7 @@ and are the source of truth for the BLE layer:
 | Battery service / char | `0x180F` / `0x2A19` (percent) |
 | **Bond** | exactly **one confirmed (`writeWithResponse`) write** to the command characteristic — the reference uses `GET_BATTERY_LEVEL`. Its completion callback = bonded. |
 
-The framing envelope (verified): `0xAA`, u16 LE length, CRC8(length bytes),
+The WHOOP 4.0 framing envelope: `0xAA`, u16 LE length, CRC8(length bytes),
 `[type=35][seq][cmd][payload]`, CRC32 LE. Fragments arriving on the notify
 characteristics are reassembled before routing.
 
@@ -268,17 +263,15 @@ phone **and** a WHOOP strap.
 
 **Privacy sanity check:**
 
-- [ ] With AI Coach and self-hosted push unconfigured, confirm no HTTP request is made during
+- [ ] With automatic update checks disabled and AI Coach and push unconfigured, confirm no HTTP request is made during
       launch, BLE collection, offload, analytics, or normal navigation.
 
 ---
 
 ## Notes for contributors (BLE)
 
-- The BLE layer is the highest-risk part. Android's `BluetoothGatt` is callback-based and
-  serializes GATT operations differently from CoreBluetooth — queue writes/reads and wait
-  for each callback before issuing the next, or operations will be silently dropped.
+- The BLE layer is the highest-risk part. Android's `BluetoothGatt` is callback-based. Queue GATT reads and writes, and wait
+  for the matching callback before issuing the next operation.
 - "Bond" here means the app-level confirmed-write handshake described above, **not**
-  necessarily Android OS pairing (`createBond()`); follow the reference's just-works flow.
-- Keep all timestamps and CRC math byte-exact against the Swift reference — protocol bugs
-  surface as "the strap won't serve data", not as crashes.
+  necessarily Android OS pairing (`createBond()`); use the connection flow for the selected strap family.
+- Check timestamp and checksum changes against the committed protocol fixtures.

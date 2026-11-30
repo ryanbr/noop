@@ -1,6 +1,7 @@
 package com.noop.ble
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,69 +29,49 @@ class OuraInterruptedDrainCursorTest {
             .filter { at ->
                 val lineStart = src.lastIndexOf('\n', at).let { if (it < 0) 0 else it + 1 }
                 val line = src.substring(lineStart, at).trim()
-                !line.startsWith("private fun") && !line.startsWith("private func") &&
-                    !line.startsWith("*") && !line.startsWith("//") && !line.startsWith("///")
+                !line.startsWith("private fun") &&
+                    !line.startsWith("*") && !line.startsWith("//")
             }.toList()
 
     private fun repoRoot(): File {
         val userDir = File(System.getProperty("user.dir") ?: ".")
         val candidates = listOf(userDir, File(userDir, ".."), File(userDir, "../.."))
-        return candidates.firstOrNull { File(it, "Strand/BLE/OuraLiveSource.swift").isFile }
+        return candidates.firstOrNull { File(it, "android/app/src/main/java/com/noop/ble/OuraLiveSource.kt").isFile }
             ?: error("could not locate the repo root from ${userDir.absolutePath}")
     }
 
     private fun source(path: String): String = File(repoRoot(), path).readText()
 
     private val kotlinSource by lazy { source("android/app/src/main/java/com/noop/ble/OuraLiveSource.kt") }
-    private val swiftSource by lazy { source("Strand/BLE/OuraLiveSource.swift") }
 
     @Test
-    fun `both platforms commit an interrupted drain's cursor at every teardown`() {
-        // Two teardowns each: the deliberate stop() and the involuntary disconnect. The report named
-        // only the disconnect; a stop() mid-drain loses the cursor by exactly the same route.
-        assertEquals2(
-            "Kotlin must bank an interrupted drain at BOTH teardowns",
-            2,
-            callSites(kotlinSource).size,
-        )
-        assertEquals2(
-            "Swift must bank an interrupted drain at BOTH teardowns",
-            2,
-            callSites(swiftSource).size,
-        )
+    fun `an interrupted drain's cursor is committed at both teardowns`() {
+        // A deliberate stop and an involuntary disconnect must both bank progress.
+        assertEquals("expected a commit in stop and disconnect", 2, callSites(kotlinSource).size)
     }
 
     @Test
     fun `the commit runs after the hypnogram flush, never before it`() {
-        for ((label, src) in listOf("Kotlin" to kotlinSource, "Swift" to swiftSource)) {
-            val drops = Regex("dropUnanchoredHypnogramBursts\\(\\)").findAll(src)
-                .map { it.range.first }.toList()
-            val commits = callSites(src)
-            for (commit in commits) {
-                val precedingDrop = drops.lastOrNull { it < commit }
-                assertTrue(
-                    "$label: a commit at $commit has no hypnogram flush before it; a burst still " +
-                        "assembling would bank against the wrong cursor",
-                    precedingDrop != null && commit - precedingDrop < 400,
-                )
-            }
+        val drops = Regex("(?m)^\\s*dropUnanchoredHypnogramBursts\\(\\)")
+            .findAll(kotlinSource).map { it.range.first }.toList()
+        for (commit in callSites(kotlinSource)) {
+            val precedingDrop = drops.lastOrNull { it < commit }
+            assertTrue(
+                "a commit at $commit must follow the hypnogram flush",
+                precedingDrop != null && commit - precedingDrop < 400,
+            )
         }
     }
 
     @Test
     fun `the commit runs before the driver is torn down`() {
-        // Swift tears the driver down at both teardowns; Kotlin only in stop(). Where the teardown
-        // exists, the commit must precede it, or there is no anchor left to resolve the candidate.
-        val swiftStops = Regex("driver\\?\\.stop\\(\\)").findAll(swiftSource).map { it.range.first }.toList()
-        val swiftCommits = callSites(swiftSource)
-        assertTrue("Swift: expected two wired commits, found ${swiftCommits.size}", swiftCommits.size == 2)
-        for (commit in swiftCommits) {
-            val nextStop = swiftStops.firstOrNull { it > commit }
-            assertTrue(
-                "Swift: the commit at $commit is not immediately before a driver teardown",
-                nextStop != null && nextStop - commit < 200,
-            )
-        }
+        val stop = kotlinSource.indexOf("override fun stop(")
+        val driverStop = kotlinSource.indexOf("\n        driver?.stop()", stop)
+        assertTrue("missing stop or driver teardown", stop >= 0 && driverStop > stop)
+        assertTrue(
+            "stop must bank the interrupted cursor before clearing the driver anchor",
+            callSites(kotlinSource).any { it in stop until driverStop },
+        )
     }
 
     @Test
@@ -120,27 +101,5 @@ class OuraInterruptedDrainCursorTest {
             kotlinHelper.contains("drain.sawPreResumeData"),
         )
 
-        val swiftHelper = swiftSource.substringAfter("private func commitInterruptedDrainCursor()")
-            .substringBefore("private func commitResumeCursor")
-        assertTrue(
-            "Swift: the helper must gate on the drain phase",
-            swiftHelper.contains("driver.phase == .fetchingHistory"),
-        )
-        assertTrue(
-            "Swift: the helper must gate on banked progress",
-            swiftHelper.contains("drain.maxStoredRingTime"),
-        )
-        assertTrue(
-            "Swift: the helper must reuse the existing stopped-early rules, not new cursor logic",
-            swiftHelper.contains("commitResumeCursor(drainCompleted: false)"),
-        )
-        assertTrue(
-            "Swift: an interrupted drain must defer the reboot judgement",
-            swiftHelper.contains("!drain.sawPreResumeData"),
-        )
-    }
-
-    private fun assertEquals2(message: String, expected: Int, actual: Int) {
-        assertTrue("$message (expected $expected, found $actual)", expected == actual)
     }
 }

@@ -49,7 +49,7 @@ not exact computation times. This reconstruction recovered the complete firmware
 `generated a valid SPO2 during sleep`; it contains no numeric oxygen result and does not validate
 the byte-82 candidate. Raw captures remain private; tests use synthetic wrap headers.
 
-**Platform scope:** this investigation is explicitly limited to macOS and the shared Swift core.
+**Historical scope:** the investigation used the earlier macOS prototype and shared decoder. The current app is Android and its decoded layouts are tracked in the [sensor reference](PROTOCOL_SENSORS.md).
 The Android console decoder and its parity vectors are therefore deferred; Android still exposes
 the incorrect u16 `record_index`. This is a deliberate scope limit, not a
 cross-platform parity claim. Update the Kotlin twin and matching wrap/header vectors before

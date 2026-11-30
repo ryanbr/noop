@@ -1,6 +1,6 @@
 # Scope & non-goals
 
-NOOP exists to give you **your own strap data, offline and on-device**. That mission sets hard limits
+NOOP for Android gives you **your own strap data, offline and on-device**. That mission sets hard limits
 on what belongs in the app. This page names the WHOOP-app features that stay **out of scope** — and the
 local equivalents that stay **in scope** — so a parity proposal has a standing answer before a PR is
 opened. It does not change the constraints stated in [AGENTS.md](../AGENTS.md), the

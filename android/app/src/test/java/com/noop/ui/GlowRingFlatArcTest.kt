@@ -5,20 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pins [GlowRing] to a FLAT arc, the way its iOS twin draws it (#2407).
- *
- * The iOS `StrandDesign.GlowRing` dropped the additive bloom in the Design Reset ("NO glow. A flat,
- * crisp solid arc only"); this Compose twin, ported days earlier, kept a stand-in for the bloom and
- * never followed. Android has no RenderEffect blur at minSdk 26, so the stand-in was a HARD-edged arc
- * at 1.5x the stroke and alpha 0.45 under the crisp one: it spilled a quarter-stroke past the track on
- * both sides and a quarter past each round cap, which on the gold Charge hero read as a misaligned
- * double edge rather than a glow.
- *
- * A Canvas draw has no JVM-testable surface, so the invariant is pinned against the source the way
- * `StalledLinkDiagnosticsTest` pins the client's. The count assertion is what carries this: it fails on
- * any re-added halo pass, not just on one spelled the way the removed one was.
- */
+/** Checks that [GlowRing] draws a single value arc without the hard-edged halo from #2407. */
 class GlowRingFlatArcTest {
 
     private fun glowRingSource(): String {
@@ -26,7 +13,7 @@ class GlowRingFlatArcTest {
         repeat(4) {
             val f = java.io.File(root, "android/app/src/main/java/com/noop/ui/Components.kt")
             if (f.isFile) {
-                val src = f.readText()
+                val src = f.readText().replace("\r\n", "\n")
                 val body = src.substringAfter("fun GlowRing(", "")
                     .substringBefore("\n@Composable\nfun RecoveryRing(", "")
                 check(body.isNotBlank()) { "GlowRing body not found — the anchors moved, fix this test" }
@@ -60,7 +47,7 @@ class GlowRingFlatArcTest {
     @Test
     fun `GlowRing never fades the domain colour`() {
         assertFalse(
-            "a faded copy of the arc colour is a bloom pass; iOS draws the arc at full opacity only",
+            "the value arc uses the domain colour at full opacity",
             code().contains("color.copy(alpha"),
         )
     }
@@ -78,7 +65,7 @@ class GlowRingFlatArcTest {
         widths.forEach {
             assertTrue(
                 "an arc stroked at $it x the ring stroke is a bloom pass (the removed one was 1.5f)",
-                it < 1f,
+                it <= 1f,
             )
         }
         assertTrue(

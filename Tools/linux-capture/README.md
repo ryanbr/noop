@@ -5,7 +5,7 @@ no GUI. This is the workbench for mapping the WHOOP 5.0 ("puffin") biometric lay
 4.0), using a strap **you own**.
 
 ```
-  whoop_capture.py ──► capture.json ──► whoop-decode (Swift)  ──► mapped fields
+  whoop_capture.py ──► capture.json ──► optional external decoder  ──► mapped fields
    (bleak / BlueZ)     (shared format)   (WhoopProtocol decoder)
 ```
 
@@ -32,15 +32,14 @@ protocol details these tools exercise.
 | Job | Tool | Why |
 |---|---|---|
 | BLE transport (scan / bond / subscribe) | **Python + bleak** | Best cross-platform BLE story on Linux/BlueZ; the upstream RE projects are Python too. |
-| Decode frames | **Swift `whoop-decode`** | Reuses the *exact* `WhoopProtocol` decoder the app ships — guaranteed parity, zero reimplementation. |
+| Offline feature decoding | **Optional external `whoop-decode`** | Reads captures and supplies fields to the Python analysis workbench. |
 
 ## Requirements
 
 - **Linux with BlueZ** and a BLE adapter (the capture side talks to BlueZ over D-Bus via bleak).
 - **Python 3.10+** and `bleak` (`pip install -r requirements.txt`). The framing module and its tests
   are stdlib-only — `bleak` is needed only to actually talk to a strap.
-- **A Swift toolchain** (5.9+, any 6.x works) to build `whoop-decode`. `WhoopProtocol` is
-  Foundation-only, so it builds on Linux unchanged — no Apple frameworks required.
+
 - A **WHOOP strap you own**, and (for WHOOP 5) the phone's Bluetooth off during capture.
 
 > Tested on **Pop!_OS 24.04** (Ubuntu 24.04 base). Any modern BlueZ-based distro should work; the
@@ -332,8 +331,7 @@ python3 whoop_sync.py decode --db captures/whoop.db --address AA:BB:..          
 python3 whoop_sync.py decode --db captures/whoop.db --address AA:BB:.. --full   # re-decode everything
 ```
 
-**It reuses the Swift `whoop-decode` as the one decoder of record — it does _not_ re-implement
-decoding in Python.** The bridge shells out to `whoop-decode --json`, maps the decoded fields into the
+Feature extraction uses a compatible `whoop-decode` executable on `PATH` or at `WHOOP_DECODE`. The bridge shells out to `whoop-decode --json`, maps the decoded fields into the
 tables below, and stores nothing the decoder didn't produce. So the iOS/macOS/Android apps, the CLI,
 and this decode step can never drift on frame offsets: there is exactly one decoder, verified against
 real hardware. The decode cursor lives in `sync_state` (`last_decoded_frame_id`), so a run only decodes
@@ -343,7 +341,7 @@ real hardware. The decode cursor lives in `sync_state` (`last_decoded_frame_id`)
 once the strap acks a chunk it may **trim (delete) it** — so capture must never be blocked or risked.
 Decoding is the *rebuildable* part (features can always be re-derived from `frames`). The bridge
 respects that split: decode runs **after** the offload fully drains, never inside the persist-before-ack
-loop, and is **best-effort** — if `whoop-decode` isn't built or errors, the raw frames are already safe
+loop, and is **best-effort** — if the optional decoder is unavailable or errors, the raw frames are already safe
 and `sync` still succeeds; just re-run `decode`. The payoff: one `sync` leaves the DB with **both** the
 durable raw frames **and** a complete, query-ready decoded view — the bridge between "we captured it"
 and "we can learn from it". Without it, every consumer would have to re-export and re-decode the hex
@@ -446,12 +444,16 @@ stager otherwise lacks.
 
 ## Decode (`whoop-decode`)
 
+The capture and Android import paths accept raw `capture.json` directly. For optional offline
+Python feature analysis, provide a compatible `whoop-decode --json` executable. The historical
+[decoder source](https://github.com/haitodo/noop/tree/1fc51cb9526e68b1e62a0e1d12fb7f074661c5b4/Packages/WhoopProtocol)
+can be built from that revision.
+
+
 Built from the `WhoopProtocol` Swift package (builds on Linux — Foundation only):
 
 ```bash
-cd ../../Packages/WhoopProtocol
-swift build --product whoop-decode
-BIN=.build/debug/whoop-decode
+BIN=${WHOOP_DECODE:-whoop-decode}
 
 $BIN capture.json                  # decode (family auto-detected per frame from `char`)
 $BIN --raw-only capture.json       # only frames that did NOT fully decode — your RE worklist
@@ -683,7 +685,7 @@ bonded 5/MG history offload. Synthetic/absolute v18 buffers (test fixtures) are 
 ## Contributing captures back
 
 A `capture.json`'s `hex` values are a drop-in for the parity fixtures in
-`Packages/WhoopProtocol/Tests/WhoopProtocolTests/Resources/frames.json`. When you map a new WHOOP 5.0
+`android/app/src/test/resources/whoop4_frames.json`. When you map a new WHOOP 5.0
 field, add the offset to `parseFrameWhoop5` / `whoop_protocol.json` and back it with a real capture —
 the project rule is *real captures, never invented offsets*.
 
