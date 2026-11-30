@@ -37,6 +37,13 @@ Use `./gradlew installFullDebug` or Android Studio to install on a connected dev
 with different IDs have separate local databases. Android requires matching signatures to update
 an existing installation.
 
+## GitHub Actions
+
+Open **Actions → Android CI → Run workflow** to build the Full debug APK and run the JVM tests.
+The workflow also runs for Android changes in pull requests to `main` and pushes to `main`.
+After a successful run, download `noop-full-debug` from **Artifacts** and extract
+`app-full-debug.apk`.
+
 ## Release and staging builds
 
 A standard release requires an ignored `android/keystore.properties` describing an existing signing

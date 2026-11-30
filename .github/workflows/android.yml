@@ -13,6 +13,9 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -37,3 +40,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
       - name: Build the debug APK and run unit tests
         run: ./gradlew assembleFullDebug testFullDebugUnitTest
+      - name: Upload the Full debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: noop-full-debug
+          path: android/app/build/outputs/apk/full/debug/app-full-debug.apk
+          if-no-files-found: error
