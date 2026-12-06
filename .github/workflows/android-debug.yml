@@ -1,0 +1,31 @@
+name: android-debug-apk
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-debug.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x ./gradlew
+      - name: List assemble tasks
+        run: ./gradlew --no-daemon -q tasks --all | grep -i assemble || true
+      - run: ./gradlew --no-daemon assembleFullDebug
+      - run: find . -name "*.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noop-full-debug-apk
+          path: android/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
