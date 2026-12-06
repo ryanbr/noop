@@ -22,6 +22,12 @@ jobs:
       - run: chmod +x ./gradlew
       - name: List assemble tasks
         run: ./gradlew --no-daemon -q tasks --all | grep -i assemble || true
+      - name: Pin debug signing key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
       - run: ./gradlew --no-daemon assembleFullDebug
       - run: find . -name "*.apk"
       - uses: actions/upload-artifact@v4
