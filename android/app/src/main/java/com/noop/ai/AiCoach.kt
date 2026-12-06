@@ -780,13 +780,6 @@ class AiCoach(
         }
     }
 
-    private fun shouldRetryOpenAiModernParams(text: String): Boolean {
-        val detail = runCatching { parse(text).toString() }.getOrDefault(text).lowercase()
-        return detail.contains("max_completion_tokens") ||
-            detail.contains("max_tokens") ||
-            detail.contains("temperature") ||
-            detail.contains("unsupported")
-    }
 
     /** Base for the Custom provider, the user's URL with any trailing slashes trimmed. */
     private fun customBase(url: String): String = normalizeCustomBaseUrl(url)
@@ -953,21 +946,27 @@ class AiCoach(
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         for (m in history) messages.put(JSONObject().put("role", m.role).put("content", m.text))
 
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-            .put("temperature", 0.6)
-            .put("max_tokens", 4096)
-            .put("stream", true)
-            .toString()
-
-        val builder = Request.Builder().url(url).addHeader("Content-Type", "application/json")
-            .post(body.toRequestBody(JSON))
-        when (provider) {
-            AiProvider.CUSTOM -> applyCustomAuthHeader(builder, key, customAuthHeader)
-            else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
+        fun attempt(modernParams: Boolean) {
+            val body = openAiStreamBody(model, messages, modernParams).toString()
+            val builder = Request.Builder().url(url).addHeader("Content-Type", "application/json")
+                .post(body.toRequestBody(JSON))
+            when (provider) {
+                AiProvider.CUSTOM -> applyCustomAuthHeader(builder, key, customAuthHeader)
+                else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
+            }
+            executeStreaming(builder.build(), provider, onDelta, rejectBadRequest = !modernParams) { payload ->
+                SseDeltas.openAiDelta(payload)
+            }
         }
-        executeStreaming(builder.build(), provider, onDelta) { payload -> SseDeltas.openAiDelta(payload) }
+        // #2947: newer OpenAI models 400 on `max_tokens`/`temperature`. The non-streaming path already
+        // retries with the modern shape; the streaming path (the one the Coach uses) must do the same.
+        // A 400 arrives before any delta, so the retry cannot duplicate text.
+        try {
+            attempt(modernParams = false)
+        } catch (e: BadRequestException) {
+            if (!shouldRetryOpenAiModernParams(e.body)) throw e.inner
+            attempt(modernParams = true)
+        }
     }
 
     /** Stream an Anthropic chat. Same body as [callAnthropic], with `stream: true`. SSE parsed
@@ -1036,6 +1035,9 @@ class AiCoach(
         executeStreaming(request, provider, onDelta) { payload -> SseDeltas.geminiDelta(payload) }
     }
 
+    /** A 400 from a streaming request, carried so the caller can retry with modern params. */
+    private class BadRequestException(val body: String, val inner: Exception) : Exception(inner.message)
+
     /** Execute a streaming SSE request, reading the body line-by-line. For each `data:` payload
      *  line, calls [extractDelta] to get the text chunk and passes it to [onDelta]. Same HTTP
      *  error mapping as [execute]. K1. */
@@ -1043,12 +1045,16 @@ class AiCoach(
         request: Request,
         provider: AiProvider,
         onDelta: (String) -> Unit,
+        rejectBadRequest: Boolean = false,
         extractDelta: (String) -> String?,
     ) {
         try {
             http.newCall(request).execute().use { resp ->
                 if (resp.code !in 200..299) {
                     val body = resp.body?.string().orEmpty()
+                    if (rejectBadRequest && resp.code == 400) {
+                        throw BadRequestException(body, httpError(provider, resp.code, body))
+                    }
                     throw httpError(provider, resp.code, body)
                 }
                 val source = resp.body?.source()
@@ -1192,6 +1198,25 @@ class AiCoach(
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /** Request body for the streaming OpenAI-compatible call; `modernParams` mirrors the non-streaming leg. */
+        internal fun openAiStreamBody(model: String, messages: JSONArray, modernParams: Boolean): JSONObject {
+            val body = JSONObject().put("model", model).put("messages", messages)
+            if (modernParams) {
+                body.put("max_completion_tokens", 4096)
+            } else {
+                body.put("temperature", 0.6).put("max_tokens", 4096)
+            }
+            return body.put("stream", true)
+        }
+
+        internal fun shouldRetryOpenAiModernParams(text: String): Boolean {
+            val detail = runCatching { JSONObject(text).toString() }.getOrDefault(text).lowercase()
+            return detail.contains("max_completion_tokens") ||
+                detail.contains("max_tokens") ||
+                detail.contains("temperature") ||
+                detail.contains("unsupported")
+        }
 
         /**
          * Whether an HTTP status means the stored key itself was turned away, as opposed to the
