@@ -90,9 +90,11 @@ Pre-built apps you can run right now:
 > - **Still blocked by Play Protect?** It's your call to make for an unsigned app you trust: open the
 >   **Play Store → your profile icon → Play Protect → ⚙ Settings**, toggle **"Scan apps with Play
 >   Protect" off**, install NOOP, then switch it **back on**.
-> - **Reinstalling is safe.** Uninstalling and installing again won't hurt anything — NOOP keeps all
->   data on-device with `allowBackup=false`, so a reinstall simply starts fresh. There's no cloud copy
->   to lose either way.
+> - **Uninstalling clears local app data.** NOOP keeps its data on-device with `allowBackup=false`;
+>   reinstalling starts fresh, and NOOP has no cloud copy to restore. Before uninstalling, export a
+>   [`.noopbak` backup](docs/FAQ.md#does-my-data-ever-leave-my-device) and save it outside the app
+>   so the local database is not the only copy. Updating a compatible APK in place is different from
+>   uninstalling and reinstalling; do not uninstall merely to update.
 
 Prefer to build it yourself? See [`docs/BUILD.md`](docs/BUILD.md).
 
