@@ -403,7 +403,7 @@ object IntelligenceEngine {
     suspend fun analyzeRecent(
         repo: WhoopRepository,
         profile: UserProfile = UserProfile(),
-        maxDays: Int = 21,
+        maxDays: Int = StreamReadCap.ROUTINE_SCORING_DAYS,
         importedDeviceId: String = "my-whoop",
         maxHROverride: Double? = null,
         nowSeconds: Long = System.currentTimeMillis() / 1000L,
@@ -622,7 +622,7 @@ object IntelligenceEngine {
     private suspend fun analyzeRecentOnCpu(
         repo: WhoopRepository,
         profile: UserProfile = UserProfile(),
-        maxDays: Int = 21,
+        maxDays: Int = StreamReadCap.ROUTINE_SCORING_DAYS,
         importedDeviceId: String = "my-whoop",
         maxHROverride: Double? = null,
         nowSeconds: Long = System.currentTimeMillis() / 1000L,
@@ -816,8 +816,8 @@ object IntelligenceEngine {
         val skinWornToleranceByOwner = HashMap<String, Long>()
         // #938: the WHOOP 4.0 ADC offset is per-device, not per-night. Learn one anchor per owner from the
         // whole scan window and reuse it for every night so cross-night deviations survive.
-        val skinAnchorScanFrom = nowLocalMidnight - (maxDays - 1).toLong() * SECONDS_PER_DAY - StreamReadCap.LOOKBACK_SECONDS
-        val skinAnchorScanTo = nowLocalMidnight + 18 * 3_600L
+        // #2884: the span comes from the one resolver the Full-Day chart also reads, so both learn the same anchor.
+        val (skinAnchorScanFrom, skinAnchorScanTo) = StreamReadCap.skinAnchorScanRange(nowLocalMidnight, maxDays)
         val skinAnchorByOwner = HashMap<String, Double>()
         val skinAnchorResolvedOwners = HashSet<String>()
 

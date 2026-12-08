@@ -368,6 +368,22 @@ final class SkinTempAnalyticsTests: XCTestCase {
         XCTAssertEqual(noAnchor, withAnchor, accuracy: 1e-12)
     }
 
+    /// #2884: the Full-Day chart converts each raw with the SAME learned anchor the nightly value uses, so a
+    /// 4.0 whose anchor is 995 plots the night it scores. Under the global 826 anchor the field report's
+    /// 33 °C night plotted at ~41.5 °C. Mirrors Kotlin timelineConversionMatchesNightlyWithLearnedAnchor.
+    func testTimelineConversionMatchesNightlyWithLearnedAnchor() throws {
+        let start = 26_000_000
+        let sess = [session(start: start, durSec: 600)]
+        let hrs = (0..<600).map { hr(start + $0) }
+        let temps = (0..<600).map { skin(start + $0, rawX100: 995) }
+        let anchor = try XCTUnwrap(Whoop4SkinTemp.deviceAnchorRaw(temps.map { $0.raw }))
+        let nightly = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: anchor))
+        XCTAssertEqual(nightly, 33.0, accuracy: 1e-9)
+        XCTAssertEqual(skinTempCelsius(raw: 995, family: .whoop4, anchorRaw: anchor), nightly, accuracy: 1e-9)
+        // The pre-fix chart path: the global anchor, ~8.45 °C (~15 °F) above the scored night.
+        XCTAssertEqual(skinTempCelsius(raw: 995, family: .whoop4), 41.45, accuracy: 1e-9)
+    }
+
     /// Doff-floor (509) and pegged-saturation (2047) samples on a WHOOP4 night count as `droppedOutOfRange`
     /// (dropped BEFORE the anchor map) and the four buckets + kept still sum to totalSamples.
     func testWhoop4FloorAndSaturationCountAsOutOfRange() throws {
