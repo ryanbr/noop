@@ -69,4 +69,18 @@ final class StreamReadCapTests: XCTestCase {
         XCTAssertGreaterThan(StreamReadCap.gravity, 200_000, "the old shared cap it sat 96% of")
     }
 
+    /// The WHOOP 4.0 skin-anchor scan (#938) is one resolver read by the scoring pass AND the Full-Day
+    /// chart (#2884). Pinned to literals so the window cannot move for one reader without this failing:
+    /// from = midnight - 20 days - lookback, to = midnight + 18 h.
+    func testSkinAnchorScanSpansTheRoutineScoringWindow() {
+        XCTAssertEqual(StreamReadCap.routineScoringDays, 21)
+        let midnight = 1_760_000_000
+        let routine = StreamReadCap.skinAnchorScanRange(nowLocalMidnight: midnight)
+        XCTAssertEqual(routine.from, 1_758_164_000)
+        XCTAssertEqual(routine.to, 1_760_064_800)
+        let oneDay = StreamReadCap.skinAnchorScanRange(nowLocalMidnight: midnight, maxDays: 1)
+        XCTAssertEqual(oneDay.from, 1_759_892_000)
+        XCTAssertEqual(oneDay.to, 1_760_064_800)
+    }
+
 }

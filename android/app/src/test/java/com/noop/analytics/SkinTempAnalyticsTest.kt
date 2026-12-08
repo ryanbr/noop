@@ -4,6 +4,7 @@ import com.noop.data.HrSample
 import com.noop.data.SkinTempSample
 import com.noop.protocol.DeviceFamily
 import com.noop.protocol.Whoop4SkinTemp
+import com.noop.protocol.skinTempCelsius
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -386,6 +387,23 @@ class SkinTempAnalyticsTest {
         val withAnchor = AnalyticsEngine.wornNightlySkinTempC(sess, hrs, temps, DeviceFamily.WHOOP5, 1290.0)!!
         assertEquals(34.0, noAnchor, 1e-9)
         assertEquals(noAnchor, withAnchor, 1e-12)
+    }
+
+    /** #2884: the Full-Day chart converts each raw with the SAME learned anchor the nightly value uses, so a
+     *  4.0 whose anchor is 995 plots the night it scores. Under the global 826 anchor the field report's
+     *  33 °C night plotted at ~41.5 °C. Mirrors Swift testTimelineConversionMatchesNightlyWithLearnedAnchor. */
+    @Test
+    fun timelineConversionMatchesNightlyWithLearnedAnchor() {
+        val start = 26_000_000L
+        val sess = listOf(session(start, 600))
+        val hrs = (0 until 600).map { hr(start + it) }
+        val temps = (0 until 600).map { skin(start + it, 995) }
+        val anchor = Whoop4SkinTemp.deviceAnchorRaw(temps.map { it.raw })!!
+        val nightly = AnalyticsEngine.wornNightlySkinTempC(sess, hrs, temps, DeviceFamily.WHOOP4, anchor)!!
+        assertEquals(33.0, nightly, 1e-9)
+        assertEquals(nightly, skinTempCelsius(995, DeviceFamily.WHOOP4, anchor), 1e-9)
+        // The pre-fix chart path: the global anchor, ~8.45 °C (~15 °F) above the scored night.
+        assertEquals(41.45, skinTempCelsius(995, DeviceFamily.WHOOP4), 1e-9)
     }
 
     /** Doff-floor (509) and pegged-saturation (2047) samples on a WHOOP4 night count as outOfRange (dropped

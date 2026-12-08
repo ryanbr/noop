@@ -91,6 +91,23 @@ public enum StreamReadCap {
     /// read was clipped; a clipped anchor scan still goes unreported.
     public static let skin = 200_000
 
+    /// Days a routine `analyzeRecent` pass scores: its `maxDays` default. Named so the Full-Day chart's
+    /// skin-temp anchor scan reads the same span the scoring pass learns from (#2884).
+    public static let routineScoringDays = 21
+
+    /// The `(from, to)` span the WHOOP 4.0 per-device skin-temp anchor is learned over (#938): every scored
+    /// day's `lookbackSeconds` read, from the oldest of `maxDays` days through 18:00 on the newest.
+    ///
+    /// ONE resolver for the scoring pass and the Full-Day chart (#2884). The chart converted raws with the
+    /// global reporter anchor while Today showed the scored night, so on a strap whose learned anchor
+    /// differs the two readouts of one night disagreed by `(learned - 826) * 0.05` °C, ~15 °F in the field.
+    /// Learning over the chart's own visible window instead would leave them disagreeing slightly.
+    /// Twin of the Kotlin `StreamReadCap.skinAnchorScanRange`.
+    public static func skinAnchorScanRange(nowLocalMidnight: Int,
+                                           maxDays: Int = routineScoringDays) -> (from: Int, to: Int) {
+        (nowLocalMidnight - (maxDays - 1) * 86_400 - lookbackSeconds, nowLocalMidnight + 18 * 3_600)
+    }
+
     /// The cap for a stream producing `rowsPerSecond` at its densest.
     public static func cap(rowsPerSecond: Double) -> Int {
         Int((Double(windowSeconds) * rowsPerSecond * headroom).rounded(.up))

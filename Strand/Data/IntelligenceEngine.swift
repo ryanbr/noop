@@ -758,8 +758,9 @@ final class IntelligenceEngine: ObservableObject {
     /// Compute on-device scores for each of the last `maxDays` that actually has raw HR data.
     /// Personal baselines (HRV / resting HR) are folded from the imported history, so even the first
     /// live night can be scored against your norm.
-    func analyzeRecent(maxDays: Int = 21, force: Bool = true, skipIfUnchanged: Bool = false,
-                       triggerLabel: String? = nil, preserveUnscoredHistory: Bool = false,
+    func analyzeRecent(maxDays: Int = StreamReadCap.routineScoringDays, force: Bool = true,
+                       skipIfUnchanged: Bool = false, triggerLabel: String? = nil,
+                       preserveUnscoredHistory: Bool = false,
                        onPersisted: (() -> Void)? = nil) async {
         // #899-A: a concurrent pass already holds the lock. A NON-forced idle tick is safe to drop (the
         // in-flight pass already covers the same window). But a FORCED call is a real update path (a
@@ -1140,8 +1141,9 @@ final class IntelligenceEngine: ObservableObject {
             var skippedSleepDays: [(day: String, hrSamples: Int)] = []
             // #938: the WHOOP 4.0 ADC offset is per-device, not per-night. Learn one anchor per owner
             // from the whole scan window and reuse it for every night so cross-night deviations survive.
-            let skinAnchorScanFrom = nowLocalMidnight - (maxDays - 1) * 86_400 - StreamReadCap.lookbackSeconds
-            let skinAnchorScanTo = nowLocalMidnight + 18 * 3_600
+            // #2884: the span comes from the one resolver the Full-Day chart also reads, so both learn the same anchor.
+            let (skinAnchorScanFrom, skinAnchorScanTo) = StreamReadCap.skinAnchorScanRange(
+                nowLocalMidnight: nowLocalMidnight, maxDays: maxDays)
             var skinAnchorByOwner: [String: Double] = [:]
             var skinAnchorResolvedOwners = Set<String>()
             // #1005: the reuse cache, snapshotted in from the main-actor stored property; mutated here and

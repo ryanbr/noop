@@ -82,4 +82,16 @@ class StreamReadCapTest {
         assertTrue("the old shared cap it sat 96% of", StreamReadCap.GRAVITY > 200_000)
     }
 
+    /**
+     * The WHOOP 4.0 skin-anchor scan (#938) is one resolver read by the scoring pass AND the Full-Day
+     * chart (#2884). Pinned to literals so the window cannot move for one reader without this failing:
+     * from = midnight - 20 days - LOOKBACK, to = midnight + 18 h.
+     */
+    @Test fun `skin anchor scan spans the routine scoring window`() {
+        assertEquals(21, StreamReadCap.ROUTINE_SCORING_DAYS)
+        val midnight = 1_760_000_000L
+        assertEquals(Pair(1_758_164_000L, 1_760_064_800L), StreamReadCap.skinAnchorScanRange(midnight))
+        assertEquals(Pair(1_759_892_000L, 1_760_064_800L), StreamReadCap.skinAnchorScanRange(midnight, maxDays = 1))
+    }
+
 }
