@@ -5,6 +5,7 @@ import com.noop.analytics.Baselines
 import com.noop.analytics.ChargeBaselines
 import com.noop.analytics.FusionSource
 import com.noop.data.DailyMetric
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,7 +69,7 @@ class TodayExplainabilityTest {
         // the recency check so the test is stable regardless of the real wall-clock date (#779).
         val prior = day("2026-01-14", recovery = 65.0)
         val state = scoreStateForToday(todayRecovery = null, calibratingNights = null, carriedDay = prior,
-            today = "2026-01-15")
+            today = "2026-01-15", locale = Locale.US)
         assertEquals(ScoreState.CarriedLastNight("14 Jan", false), state)
         assertEquals(R.string.score_state_title_last_night, state.titleRes)
         assertEquals(R.string.score_state_detail_carried_fresh, state.detailRes)
@@ -80,7 +81,7 @@ class TodayExplainabilityTest {
         // passed off as "Last night".
         val prior = day("2026-01-14", recovery = 65.0)
         val state = scoreStateForToday(todayRecovery = null, calibratingNights = null, carriedDay = prior,
-            today = "2026-02-11")
+            today = "2026-02-11", locale = Locale.US)
         assertEquals(ScoreState.CarriedLastNight("14 Jan", true), state)
         assertEquals(R.string.score_state_title_latest_sleep, state.titleRes)
         assertEquals(R.string.score_state_detail_carried_stale, state.detailRes)
@@ -104,7 +105,7 @@ class TodayExplainabilityTest {
         val anchor = "2026-02-11"
         // 2026-01-01..2026-01-14 are 41..28 days before the anchor: fourteen nights, every one of them
         // outside the 21-day window (which opens 2026-01-22).
-        val oldNights = (1..14).map { String.format("2026-01-%02d", it) to 70.0 }
+        val oldNights = (1..14).map { String.format(Locale.ROOT, "2026-01-%02d", it) to 70.0 }
         val lastNight = oldNights.last().first
 
         // BEFORE #2525: the fold saw every banked night, so nValid was 14, over `minNightsSeed`, the
@@ -118,7 +119,7 @@ class TodayExplainabilityTest {
             ScoreState.CarriedLastNight("14 Jan", true),
             scoreStateForToday(
                 todayRecovery = null, calibratingNights = unwindowed,
-                carriedDay = day(lastNight, recovery = 65.0), today = anchor,
+                carriedDay = day(lastNight, recovery = 65.0), today = anchor, locale = Locale.US,
             ),
         )
 
@@ -151,9 +152,9 @@ class TodayExplainabilityTest {
     fun carriedCaption_capsLastNightToTwoDays() {
         // Within the cap → "Last night"; older → "Latest sleep". The cap is inclusive at 2 days. (#779)
         assertEquals(false, isCarryStale("2026-01-13", "2026-01-15"))
-        assertEquals(DisplayText.Resource(R.string.score_state_title_last_night, listOf("13 Jan")), carriedCaption("2026-01-13", "2026-01-15"))
+        assertEquals(DisplayText.Resource(R.string.score_state_title_last_night, listOf("13 Jan")), carriedCaption("2026-01-13", "2026-01-15", Locale.US))
         assertEquals(true, isCarryStale("2026-01-12", "2026-01-15"))
-        assertEquals(DisplayText.Resource(R.string.score_state_title_latest_sleep, listOf("12 Jan")), carriedCaption("2026-01-12", "2026-01-15"))
+        assertEquals(DisplayText.Resource(R.string.score_state_title_latest_sleep, listOf("12 Jan")), carriedCaption("2026-01-12", "2026-01-15", Locale.US))
         // An unparseable key never reads stale (never over-claims).
         assertEquals(false, isCarryStale("not-a-date", "2026-01-15"))
     }

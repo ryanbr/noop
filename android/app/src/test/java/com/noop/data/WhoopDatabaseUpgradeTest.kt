@@ -4,7 +4,6 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -16,8 +15,6 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 /**
  * Opens the last released Room schema through the production migration chain (#1803).
@@ -37,14 +34,16 @@ class WhoopDatabaseUpgradeTest {
 
     private val databaseName = "noop-room-upgrade-${WhoopDatabase.SCHEMA_VERSION}.db"
     private val previousVersion = WhoopDatabase.SCHEMA_VERSION - 1
-    private val schemaArchive = createSchemaArchive()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation().also { instrumentation ->
+        val schemaArchive = checkNotNull(System.getProperty("room.migrationAssets")) {
+            "room.migrationAssets is not configured by app/build.gradle.kts"
+        }
         listOf(instrumentation.context.assets, instrumentation.targetContext.assets).forEach { assets ->
             val cookie = ReflectionHelpers.callInstanceMethod<Int>(
                 assets,
                 "addAssetPath",
-                ClassParameter.from(String::class.java, schemaArchive.toString()),
+                ClassParameter.from(String::class.java, schemaArchive),
             )
             check(cookie != 0) { "Robolectric could not mount the Room schema test assets" }
         }
@@ -101,31 +100,4 @@ class WhoopDatabaseUpgradeTest {
             committed,
         )
     }
-
-    @After
-    fun removeSchemaArchive() {
-        Files.deleteIfExists(schemaArchive)
-    }
-
-    /** Robolectric's AssetManager mounts archives, while Gradle keeps these fixtures as JVM resources. */
-    private fun createSchemaArchive(): Path =
-        Files.createTempFile("noop-room-schemas-", ".zip").also { archive ->
-            archive.toFile().deleteOnExit()
-            ZipOutputStream(Files.newOutputStream(archive)).use { zip ->
-                for (version in previousVersion..WhoopDatabase.SCHEMA_VERSION) {
-                    val asset = "${WhoopDatabase::class.java.canonicalName}/$version.json"
-                    val resource = "roomSchemas/$asset"
-                    val input = checkNotNull(javaClass.classLoader?.getResourceAsStream(resource)) {
-                        "committed Room schema missing: $resource"
-                    }
-                    input.use {
-                        // addAssetPath treats the archive like an APK, whose visible asset root is
-                        // the `assets/` directory rather than the archive root.
-                        zip.putNextEntry(ZipEntry("assets/$asset"))
-                        it.copyTo(zip)
-                        zip.closeEntry()
-                    }
-                }
-            }
-        }
 }

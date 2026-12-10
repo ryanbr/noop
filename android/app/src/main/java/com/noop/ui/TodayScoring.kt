@@ -140,9 +140,9 @@ internal data class LastCharge(val value: Double, val caption: String)
 
 /** "d MMM" for a stored `yyyy-MM-dd` day key, used by the carried-over Charge caption (#543). Parses
  *  the key and falls back to the raw key so the caption is never empty. Mirrors iOS lastChargeDateFmt. */
-internal fun lastChargeDateLabel(dayKey: String): String =
+internal fun lastChargeDateLabel(dayKey: String, locale: Locale = Locale.getDefault()): String =
     runCatching {
-        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("d MMM", locale))
     }.getOrDefault(dayKey)
 
 /** Carry-over recency cap (#779): the "Last night" framing only holds when the carried scored day is
@@ -178,11 +178,15 @@ internal fun freshRestScore(
  *  freshness cap it reads "Last night · <date>"; once the carried day is older than the cap (#779) it reads
  *  "Latest sleep · <date>" so a weeks-old import is never surfaced as "Last night". Shared by every carried
  *  recovery read-out so the prior-day provenance reads identically. Mirrors iOS carriedCaption. */
-internal fun carriedCaption(priorDayKey: String, today: String = LocalDate.now().toString()): DisplayText =
+internal fun carriedCaption(
+    priorDayKey: String,
+    today: String = LocalDate.now().toString(),
+    locale: Locale = Locale.getDefault(),
+): DisplayText =
     DisplayText.Resource(
         if (isCarryStale(priorDayKey, today)) R.string.score_state_title_latest_sleep
         else R.string.score_state_title_last_night,
-        listOf(lastChargeDateLabel(priorDayKey)),
+        listOf(lastChargeDateLabel(priorDayKey, locale)),
     )
 
 // Explainability layer, COMPONENTS 2, 3, 4 (spec: 2026-06-20-sleep-guidance-explainability.md)
@@ -280,6 +284,7 @@ internal fun scoreStateForToday(
     carriedDay: DailyMetric?,
     seed: Int = Baselines.minNightsSeed,
     today: String = LocalDate.now().toString(),
+    locale: Locale = Locale.getDefault(),
 ): ScoreState = when {
     todayRecovery != null -> ScoreState.Scored(todayRecovery)
     // "About N more nights" = the seed gate minus the nights banked so far, floored at 1 (zero would read
@@ -287,7 +292,7 @@ internal fun scoreStateForToday(
     calibratingNights != null -> ScoreState.Calibrating((seed - calibratingNights).coerceAtLeast(1))
     // #779: a carry older than the freshness cap is still shown (not a bare blank) but relabelled to
     // "Latest sleep" so a weeks-old import is never passed off as "Last night".
-    carriedDay != null -> ScoreState.CarriedLastNight(lastChargeDateLabel(carriedDay.day), isCarryStale(carriedDay.day, today))
+    carriedDay != null -> ScoreState.CarriedLastNight(lastChargeDateLabel(carriedDay.day, locale), isCarryStale(carriedDay.day, today))
     else -> ScoreState.NeedsStrap
 }
 

@@ -230,7 +230,17 @@ val syncRoomSchemaSnapshot = tasks.register<Sync>("syncRoomSchemaSnapshot") {
     mustRunAfter(tasks.matching { isKspKotlinTask(it.name) })
 }
 
+// Robolectric keeps mounted asset archives open until its sandbox is torn down.
+val roomMigrationAssets = tasks.register<Zip>("roomMigrationAssets") {
+    from("src/test/resources/roomSchemas") { into("assets") }
+    destinationDirectory.set(layout.buildDirectory.dir("roomMigrationAssets"))
+    archiveFileName.set("schemas.zip")
+}
+
 tasks.withType<Test>().configureEach {
+    val migrationAssets = roomMigrationAssets.flatMap { it.archiveFile }
+    inputs.file(migrationAssets).withPropertyName("roomMigrationAssets")
+    systemProperty("room.migrationAssets", migrationAssets.get().asFile.absolutePath)
     // How SchemaOracleTest finds the schema. Depending on the Sync task gives both ORDERING (the compile
     // chain alone only guarantees the app CLASSES exist, which a cache hit can satisfy without the
     // schema being materialised) and a stable, singly-owned directory to read.
