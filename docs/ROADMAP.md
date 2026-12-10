@@ -12,11 +12,11 @@ This roadmap orders the feature specifications so shared contracts land before d
 | 3 | [Metric explanations](../specs/003-metric-explanations.md) | 1; metric catalog | Shared explanation sheet and completeness checks; no invented method details |
 | 4A | [Today dashboard](../specs/004-today-dashboard.md) | 1–3 | Today uses existing records and exposes Coach/Insights |
 | 4B | [Health overview](../specs/005-health-overview.md) | 1–3 | Sleep, Stress and Hydration grouped with existing details preserved |
-| 4C | [Trends](../specs/006-trends.md) | 1, 3 | Existing supported series are charted accessibly without formula changes |
+| 4C | [Trends](../specs/006-trends.md) | 1–3; supported metric series | Existing supported series are charted accessibly without formula changes |
 | 4D | [Workout tracker](../specs/007-workout-tracker.md) | 1–3; parity audit | History-first entry and supported recording behavior verified |
 | 5 | [Goal tracking](../specs/008-goal-tracking.md) | 1–3, Health/Trends context; goal semantics decision | End-to-end local goal flow and persistence pass; only then expose Goals tab |
 | 6 | [Daily recommendations](../specs/009-daily-recommendations.md) | 1, 3, 4A; verified local data | Deterministic, explainable, offline recommendations pass fixture and missing-data tests |
-| 7 | [Intelligent notifications](../specs/010-intelligent-notifications.md) | 8 and/or 9; notification policy decision | Optional local notifications are deduplicated and existing alarms remain unchanged |
+| 7 | [Intelligent notifications](../specs/010-intelligent-notifications.md) | 1–2; 5 and/or 6, depending on category; notification policy decision | Optional local notifications are deduplicated and existing alarms remain unchanged |
 
 Features 4A–4D can be implemented independently after their shared foundations. Goal tracking does not block the initial four primary destinations. Recommendations can begin without goals; goal inputs can be added later only through an explicit rule decision. Notifications may cover goal events, recommendations or both, after each source feature is ready.
 

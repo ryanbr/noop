@@ -2,9 +2,9 @@
 
 ## Primary model
 
-Use five persistent bottom-navigation destinations: **Today**, **Health**, **Workout**, **Trends** and **Goals**. The selected destination owns a top-level back stack so switching tabs preserves context. Back returns within that stack, then follows standard Android behavior. Detail pages and explanation sheets are nested destinations or modal surfaces, not extra tabs.
+The initial bottom bar contains **Today**, **Health**, **Workout** and **Trends**. The selected destination owns a top-level back stack so switching tabs preserves context. Back returns within that stack, then follows standard Android behavior. Detail pages are nested destinations and explanation sheets are modal surfaces.
 
-Goals is proposed, but a complete persistent goal feature is not verified in the existing application. Until implemented, this destination should show a clear empty-state preview and link to setup only when setup is real. Do not fabricate progress.
+Add **Goals** after [Feature 008](../specs/008-goal-tracking.md) meets its acceptance criteria. The Goals wireframe shows the resulting navigation layout. See PD-02 in the [decision log](DECISIONS.md).
 
 ```mermaid
 flowchart TD
@@ -12,7 +12,7 @@ flowchart TD
     Tabs --> Health[Health]
     Tabs --> Workout[Workout]
     Tabs --> Trends[Trends]
-    Tabs --> Goals[Goals]
+    Tabs -.->|After Feature 008 acceptance| Goals[Goals]
     Today --> Metric[Metric detail]
     Health --> Metric
     Trends --> Metric
@@ -35,10 +35,10 @@ flowchart TD
 | Primary destination | Initial screen hierarchy | Nested screens / actions |
 |---|---|---|
 | Today | Date/context; connection/sync; recovery, sleep, strain and selected vitals; recommendation when available; quick actions | Metric detail; explanation; Coach/Insights; connection/device details |
-| Health | Health overview; vital groups; sleep/recovery context; provenance and freshness | Vital detail, period selection, metric explanation |
-| Workout | Active-session entry; recent workouts; filter/history; summary totals | Sport selection, live workout, confirmed finish, session summary/detail, manual add/edit |
+| Health | Health overview with Sleep, Stress and Hydration entry points; vital groups; provenance and freshness | Existing feature details, period selection, metric explanation |
+| Workout | Workout history with a prominent Start Workout action; recent workouts, filters and summary totals | Sport selection, live workout, confirmed finish, session summary/detail, manual add/edit |
 | Trends | Metric selector; time range; chart with gaps, units and sources; accessible summary | Metric detail/explanation; relevant health/workout detail |
-| Goals | Active/paused goals; progress by period; create goal | Goal editor/detail/history; explanation for goal measure |
+| Goals (after Feature 008) | Active/paused goals; progress by period; create goal | Goal editor/detail/history; explanation for goal measure |
 
 ## Settings and retained features
 
@@ -76,7 +76,7 @@ This is a grouping proposal, not a feature-removal list. Before implementation, 
 │ Today’s guidance                    │
 │ Action · why · inputs · limitations │
 ├─────────────────────────────────────┤
-│ Today Health Workout Trends Goals   │
+│ Today   Health   Workout   Trends   │
 └─────────────────────────────────────┘
 ```
 
@@ -99,7 +99,7 @@ Only display recommendations after rules and evidence are defined. Otherwise use
 │ Temperature / steps / other values  │
 │ Only values available for this user │
 ├─────────────────────────────────────┤
-│ Today Health Workout Trends Goals   │
+│ Today   Health   Workout   Trends   │
 └─────────────────────────────────────┘
 ```
 
@@ -120,7 +120,7 @@ Only display recommendations after rules and evidence are defined. Otherwise use
 │ History   Sport filter   Source     │
 │ Session rows · edit/detail actions  │
 ├─────────────────────────────────────┤
-│ Today Health Workout Trends Goals   │
+│ Today   Health   Workout   Trends   │
 └─────────────────────────────────────┘
 ```
 
@@ -158,7 +158,7 @@ This does not assert pause/resume is available; confirm the parity audit before 
 │ Baseline or reference, if available │
 │ Recent values and source context    │
 ├─────────────────────────────────────┤
-│ Today Health Workout Trends Goals   │
+│ Today   Health   Workout   Trends   │
 └─────────────────────────────────────┘
 ```
 
@@ -205,13 +205,11 @@ Unknown methodology remains unknown in the sheet. Do not substitute assumed form
 
 ## Open navigation decisions
 
-1. Should Goals be a visible primary tab before goal creation and persistence ship?
-2. Should Coach remain primary, appear inside Today, or move to More? Existing Coach and Intelligence destinations remain reachable.
-3. Which existing destinations belong in Health versus More, especially Sleep, Stress, Hydration and Vital Signs?
-4. Does Workout open history with a prominent start action, or open sport selection first?
-5. Which destination becomes the post-onboarding landing screen when no strap is paired?
-6. How should the redesigned shell preserve current More-section expansion and per-tab back-stack preferences?
-7. Which contextual or experimental destinations require explicit Settings paths versus contextual entry only?
+1. Where on Today should the Coach and Insights entry points sit?
+2. Which additional destinations, such as Vital Signs, belong in Health or More?
+3. Which destination becomes the post-onboarding landing screen when no strap is paired?
+4. How should the redesigned shell preserve current More-section expansion and per-tab back-stack preferences?
+5. Which contextual or experimental destinations require explicit Settings paths?
 
 ## Implementation guardrails
 

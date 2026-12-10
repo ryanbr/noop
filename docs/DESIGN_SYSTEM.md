@@ -4,9 +4,21 @@
 
 This specification defines a visual and interaction system for the Proactive NOOP Android redesign. It builds on the checked-in Compose design tokens and components in the Android UI package. It does not change calculation methods, acquisition, dependencies, or strap behavior.
 
-The visual direction is premium, calm, minimal and WHOOP-inspired, with an independent NOOP identity. Dark is the preferred first-launch presentation. Light remains fully supported. Do not copy WHOOP logos or proprietary assets. Existing privacy, provenance and clean-room constraints in [AGENTS.md](../AGENTS.md) remain product requirements.
+The visual direction is premium, calm, minimal and WHOOP-inspired, with an independent NOOP identity. Dark is proposed for first launch (U-09 in the [decision log](DECISIONS.md)). Light remains fully supported. Do not copy WHOOP logos or proprietary assets. Existing privacy, provenance and clean-room constraints in [AGENTS.md](../AGENTS.md) remain product requirements.
 
 ## Existing Compose foundation
+
+Feature 001 uses `Metrics.minTouchTarget` for the shared action target and
+`Palette.textOnAccent` for foreground text on the selected accent fill. Android
+continues to use System on a fresh install while the first-launch default is open
+in [DECISIONS.md](DECISIONS.md). The existing appearance preference remains authoritative.
+
+Use `DesignStateMessage` for inline content feedback. Provide a localized title that
+identifies the state, optional context and one optional action. Decorative color
+supports the title. Reading order is title, detail, then action. Keep ring and
+chart summaries textual and localized, with the displayed value, unit, time
+context and data state where applicable. Keep motion decorative and reuse the
+existing reduced-motion policy.
 
 | Existing element | Source | Design-system treatment |
 |---|---|---|
@@ -16,8 +28,8 @@ The visual direction is premium, calm, minimal and WHOOP-inspired, with an indep
 | Surface/card primitives | Components.kt (NoopCard, frostedCardSurface) | Extend with quieter surfaces and reliable contrast. Blur is decorative only. |
 | Metric gauges | Components.kt (GlowRing, RecoveryRing) | Reuse geometry and semantics. Keep glow subordinate to the value. |
 | Chart primitives | TrendsScreen.kt, TodayScreen.kt | Reuse Canvas charts and axes. Standardize gaps, units, range selection and accessible summaries. |
-| Theme preferences | PaletteTokens.kt (AppearanceMode, Palette.active), Theme.kt | Preserve System/Light/Dark. Default the new fork experience to Dark without overriding a saved preference. |
-| Screen shell/navigation | AppRoot.kt | Preserve route coverage and More groups while adopting the five proposed primary destinations. |
+| Theme preferences | PaletteTokens.kt (AppearanceMode, Palette.active), Theme.kt | Preserve System/Light/Dark and saved preferences. Resolve the first-launch default through U-09. |
+| Screen shell/navigation | AppRoot.kt | Preserve route coverage and More groups while adopting the primary destinations defined below. |
 | Workout UI | WorkoutsScreen.kt, WorkoutStart.kt, LiveWorkoutScreen.kt | Reuse source-aware history and active-session components after the parity audit in [WORKOUT_PARITY.md](WORKOUT_PARITY.md). |
 
 The app already supports configurable appearance, chart, background and card options. Map those settings into the redesign where possible. Do not silently drop saved choices.
@@ -74,7 +86,7 @@ Use a single-column mobile information flow with consistent gutters, full-width 
 
 ## Navigation
 
-The primary destinations are Today, Health, Workout, Trends and Goals. Use a five-item bottom bar with text labels and selected-state icon treatment. Switching tabs preserves each top-level stack. Detail pages and explanation sheets are nested, not extra tabs. Keep Settings/More reachable from Today and a dedicated More/Settings hub. Complete map and wireframes are in [NAVIGATION.md](NAVIGATION.md).
+The initial bottom bar contains Today, Health, Workout and Trends. Add Goals after [Feature 008](../specs/008-goal-tracking.md) meets its acceptance criteria. Use text labels and a selected-state icon treatment. Switching tabs preserves each top-level stack. Detail pages and explanation sheets are nested, not extra tabs. Keep Settings/More reachable from Today and a dedicated More/Settings hub. Complete map and wireframes are in [NAVIGATION.md](NAVIGATION.md).
 
 ## Buttons and interactions
 
@@ -161,13 +173,11 @@ Capabilities remain subject to the parity audit in [WORKOUT_PARITY.md](WORKOUT_P
 
 ## Unresolved design decisions
 
-1. Final brand mark, accent and retention of the current mint identity.
-2. Whether Goals appears before goal persistence is implemented.
-3. Exact destination groups under Settings/More and placement of Coach/Insights.
-4. Whether to retain configurable Titanium/Classic chart styles and custom backgrounds.
-5. Which metrics have sufficient source documentation for full method and directionality explanations.
-6. Whether recommendation dismissal and goal completion history persist.
-7. Small-screen, tablet and landscape breakpoints and chart interactions.
-8. Final contrast values after on-device review in both themes and high-contrast settings.
+1. Final brand mark.
+2. Exact destination groups under Settings/More and placement of Coach/Insights on Today.
+3. Which metrics have sufficient source documentation for full method and directionality explanations.
+4. Whether recommendation dismissal and goal completion history persist.
+5. Small-screen, tablet and landscape breakpoints and chart interactions.
+6. Final contrast values after on-device review in both themes and high-contrast settings.
 
 No application source or dependency was changed to produce this specification.

@@ -83,6 +83,38 @@ Swift. So:
 - **Room (Android) and GRDB (iOS) migrations must agree** on the resulting schema. Column order in a
   Room `CREATE TABLE` must match the entity field order; pin migrations with tests.
 
+## Spec-driven development for Proactive NOOP
+
+Follow [DEVELOPMENT.md](docs/DEVELOPMENT.md) and keep [PROGRESS.md](docs/PROGRESS.md) current.
+
+1. **Refine requirements.** Start from [REQUIREMENTS.md](docs/REQUIREMENTS.md), the
+   [roadmap](docs/ROADMAP.md), and the applicable [feature spec](specs/). Check the current code for
+   behavior to preserve. Link product requirements, record dependencies and scope, and give
+   measurable acceptance criteria stable IDs. Ask the user about important product decisions,
+   significant architectural changes, or blocking errors after diagnosis. Handle routine choices
+   within the spec and record assumptions that affect acceptance.
+2. **Plan and implement.** Map each criterion to its verification before coding. Work on one
+   feature at a time and reuse existing components, data owners and tests. Keep the scope, design
+   system, BLE safety and cross-platform contracts below in force.
+3. **Branch safely.** Start new features from the current integration base, normally `main`, as
+   `codex/<NNN>-<short-name>`. Continue existing work on its established branch. Preserve local
+   edits, including Feature 001 on `feature/001-design-foundation`. Obtain explicit approval
+   before committing or pushing.
+4. **Run targeted tests first.** On Windows, use the build and test scripts in
+   [Tools/android](Tools/android/). Use the same JDK 17 for Android Studio and the Gradle wrapper.
+   Keep the default daemon and caches for normal iteration. Apply `--no-build-cache --rerun-tasks`
+   to affected verification tasks after a branch switch. Before merging, run the full Android JVM
+   regression suite and build both debug flavors.
+5. **Validate in the emulator.** Use seeded Demo data, run applicable instrumentation checks, and
+   inspect the spec's manual UI states and accessibility scenarios. Save relevant screenshots under
+   ignored `android/captures/` and record their location and test conditions. Validate changed BLE
+   behavior on a physical strap.
+6. **Review and accept.** Have an independent reviewer check the actual diff against the spec and
+   repository contracts. Resolve findings and record the reviewer and reviewed revision or diff.
+   Record a result and evidence for each acceptance criterion before marking the feature accepted.
+7. **Update documentation.** Update affected specs and project docs for agreed changes. Record the
+   implementation status, validation outcomes, blockers and next action in PROGRESS.md.
+
 ## Build, test & CI — and what actually validates your change
 
 **This is the part people get wrong.** Know exactly what covers your change before you claim it works.
@@ -91,8 +123,9 @@ Swift. So:
 Versions are pinned by the repo — install these before the loops below:
 - **JDK 17** — Android + Gradle (`sourceCompatibility`/`jvmTarget` are 17 in `android/app/build.gradle.kts`).
   Gradle **8.7** is provisioned by `android/gradlew`; don't install a system Gradle.
-- **Android SDK** — `platform-tools`, `platforms;android-34`, `build-tools;34.0.0` (match `compileSdk` /
-  build-tools in `android/app/build.gradle.kts`). Point Gradle at it via `android/local.properties`
+- **Android SDK** — `platform-tools`, the platform matching `compileSdk` in
+  `android/app/build.gradle.kts` (currently `platforms;android-35`), and the build tools selected by
+  the Android Gradle Plugin. Point Gradle at it via `android/local.properties`
   (`sdk.dir=…`, gitignored) or `$ANDROID_HOME`.
 - **Swift toolchain ≥ 5.9** — the pure packages declare `swift-tools-version: 5.9`; a 6.x toolchain builds
   them. On **macOS** this ships with Xcode (also required for the app targets); on **Linux** use a

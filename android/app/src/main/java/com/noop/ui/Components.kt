@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
@@ -84,6 +83,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,29 +205,13 @@ fun NoopCard(
 
 // MARK: - DataPendingNote — the shared "what shows now vs what needs an import" banner
 //
-// A NoopCard with a leading AutoGraph glyph, a bold title and a body line. Every data
+// A shared state message with a title and body. A data
 // screen drops one of these in its empty/partial state so the user always knows what is
 // live now and what an import will backfill. Copy is passed verbatim by the call site.
 
 @Composable
 fun DataPendingNote(title: String, body: String, modifier: Modifier = Modifier) {
-    NoopCard(modifier = modifier, padding = 18.dp) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                Icons.Filled.AutoGraph,
-                contentDescription = null,
-                tint = Palette.accent,
-                modifier = Modifier.size(20.dp),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(body, style = NoopType.subhead, color = Palette.textSecondary)
-            }
-        }
-    }
+    DesignStateMessage(DesignMessageKind.Partial, title, body = body, modifier = modifier)
 }
 
 // MARK: - SyncingHistoryNote — pulsing "history sync in progress" line (#77)
@@ -302,6 +286,80 @@ enum class StrandTone(val color: Color) {
     Positive(Palette.statusPositive),
     Warning(Palette.statusWarning),
     Critical(Palette.statusCritical),
+}
+
+/** Semantic state roles for shared content feedback. Colors resolve through Palette at read time. */
+enum class DesignMessageKind {
+    Loading,
+    Empty,
+    Stale,
+    Estimated,
+    Partial,
+    Permission,
+    Error,
+}
+
+private val DesignMessageKind.color: Color
+    get() = when (this) {
+        DesignMessageKind.Loading -> Palette.accent
+        DesignMessageKind.Empty -> Palette.textSecondary
+        DesignMessageKind.Stale,
+        DesignMessageKind.Estimated,
+        DesignMessageKind.Partial,
+        DesignMessageKind.Permission -> Palette.statusWarning
+        DesignMessageKind.Error -> Palette.statusCritical
+    }
+
+/**
+ * Shared, non-diagnostic message surface for loading, empty, stale, estimated, partial,
+ * permission and error states. The caller supplies localized title, body and state description.
+ */
+@Composable
+fun DesignStateMessage(
+    kind: DesignMessageKind,
+    title: String,
+    stateDescription: String? = null,
+    body: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    require((actionLabel == null) == (onAction == null)) {
+        "actionLabel and onAction must be supplied together"
+    }
+
+    NoopCard(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            if (stateDescription != null) this.stateDescription = stateDescription
+        },
+        padding = Metrics.cardPadding,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(Metrics.iconSmall)
+                        .clip(CircleShape)
+                        .background(kind.color),
+                )
+                Text(title, style = NoopType.headline, color = Palette.textPrimary)
+            }
+            if (!body.isNullOrBlank()) {
+                Text(body, style = NoopType.body, color = Palette.textSecondary)
+            }
+            if (actionLabel != null && onAction != null) {
+                NoopButton(
+                    text = actionLabel,
+                    kind = NoopButtonKind.Tertiary,
+                    modifier = Modifier.padding(top = Metrics.space4),
+                    onClick = onAction,
+                )
+            }
+        }
+    }
 }
 
 // MARK: - ConnectionDot — tiny status dot with optional breathing pulse halo

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +88,9 @@ object Palette {
         AccentColor.WHOOP_BLUE -> if (isLight) Color(0xFF234F9E) else Color(0xFF60A0E0)
         AccentColor.CUSTOM -> AccentColor.parseHex(AccentPrefs.customHex, active.accent)
     }
+    /** Choose readable text for the active user-selected accent, including custom colors. */
+    val textOnAccent: Color
+        get() = if (accent.luminance() > 0.179f) Color.Black else Color.White
     val accentHover get() = when (AccentPrefs.color) {
         AccentColor.MINT -> active.accentHover
         AccentColor.WHOOP_BLUE -> if (isLight) Color(0xFF3A6FC0) else Color(0xFF8FBEEC)
@@ -142,6 +146,9 @@ object Palette {
     val statusPositive get() = if (isClassic) classic.statusPositive else active.statusPositive
     val statusWarning get() = if (isClassic) classic.statusWarning else active.statusWarning
     val statusCritical get() = if (isClassic) classic.statusCritical else active.statusCritical
+    // Action colors stay independent of the selected data chart ramp.
+    val criticalAction get() = active.statusCritical
+    val statusCriticalText get() = active.statusCriticalText
 
     // Per-metric accents (Classic = purple HRV, red risk).
     val metricCyan get() = if (isClassic) classic.metricCyan else active.metricCyan
@@ -394,6 +401,10 @@ object StrandAlpha {
 // MARK: - Metrics (ported from StrandDesign/Components.swift NoopMetrics)
 
 object Metrics {
+    /** Minimum interactive target for controls that should remain easy to reach. */
+    val minTouchTarget = 48.dp
+    val actionRadius = 14.dp
+    val actionTracking = 0.2.sp
     val space2 = 2.dp
     val space4 = 4.dp
     val space6 = 6.dp
@@ -530,7 +541,7 @@ internal fun noopColorScheme(t: PaletteTokens, dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = Palette.accent,
-        onPrimary = if (dark) t.surfaceBase else t.goldDeepText,
+        onPrimary = Palette.textOnAccent,
         primaryContainer = Palette.accentMuted,
         onPrimaryContainer = if (dark) Palette.accentHover else Palette.accent,
         secondary = t.metricPurple,
@@ -544,7 +555,7 @@ internal fun noopColorScheme(t: PaletteTokens, dark: Boolean): ColorScheme {
         outline = t.hairline,
         outlineVariant = t.hairlineStrong,
         error = t.statusCritical,
-        onError = if (dark) t.surfaceBase else Color(0xFFFFFFFF),
+        onError = t.statusCriticalText,
     )
 }
 
@@ -577,7 +588,12 @@ private val NoopShapes = Shapes(
  */
 @Composable
 fun NoopTheme(content: @Composable () -> Unit) {
-    val dark = when (AppearancePrefs.mode) {
+    NoopTheme(AppearancePrefs.mode, content)
+}
+
+@Composable
+internal fun NoopTheme(appearance: AppearanceMode, content: @Composable () -> Unit) {
+    val dark = when (appearance) {
         AppearanceMode.LIGHT -> false
         AppearanceMode.DARK -> true
         AppearanceMode.SYSTEM -> isSystemInDarkTheme()
