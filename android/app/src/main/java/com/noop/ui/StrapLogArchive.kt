@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
@@ -40,7 +41,7 @@ class StrapLogArchive(
     private val budgetBytes: Long = BUDGET_BYTES,
     private val segmentBytes: Long = SEGMENT_BYTES,
     nowMs: Long = System.currentTimeMillis(),
-) {
+) : Closeable {
     /** When this run began, unix milliseconds: the name its files sort by, and when the run before it ended. */
     val runStart: Long = nowMs
 
@@ -74,6 +75,14 @@ class StrapLogArchive(
             }
             // Nothing of this run on disk yet: its first file then starts at segment 1, which reads as a clipped head.
             if (segment == 0 && openLines.isEmpty()) segment = 1
+        }
+    }
+
+    /** Release the current file handle. Each successful append has already written its line. */
+    override fun close() {
+        synchronized(lock) {
+            out?.close()
+            out = null
         }
     }
 

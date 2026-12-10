@@ -1,5 +1,6 @@
 package com.noop.ui
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,10 +24,21 @@ class StrapLogArchiveTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val t0Ms = 1_790_000_000_000L
+    private val archives = mutableListOf<StrapLogArchive>()
 
     private fun process(dir: File, seconds: Long, budget: Long = StrapLogArchive.BUDGET_BYTES,
                         segment: Long = StrapLogArchive.SEGMENT_BYTES) =
-        StrapLogArchive(dir, budget, segment, t0Ms + seconds * 1000)
+        StrapLogArchive(dir, budget, segment, t0Ms + seconds * 1000).also(archives::add)
+
+    @After fun closeArchives() = archives.forEach { it.close() }
+
+    // A regular file at the archive path prevents child creation on Windows and POSIX, even as root.
+    private fun blockedArchivePath(): File = folder.newFile()
+
+    private fun openArchiveDirectory(path: File) {
+        java.nio.file.Files.delete(path.toPath())
+        java.nio.file.Files.createDirectory(path.toPath())
+    }
 
     private fun iso(seconds: Long) = Instant.ofEpochSecond(t0Ms / 1000 + seconds).toString()
 
@@ -40,8 +52,10 @@ class StrapLogArchiveTest {
                           "ring run")),
             listOf("ring tail"), t0Ms))
         for (i in 1..3) first.append("first $i")
+        first.close() // Process exit releases the handle before the next run prunes this file.
         val long = process(dir, 100, budget, 100)
         for (i in 1..40) long.append(String.format(java.util.Locale.US, "long %02d", i))
+        long.close()
         val last = process(dir, 200, budget, 100)
         last.append("current 1")
         return last.exportText()
@@ -50,18 +64,13 @@ class StrapLogArchiveTest {
     /** The locked-storage scenario the Swift oracle ran: nothing can be written (a phone before its first unlock),
      *  40 lines against a 250-byte budget, then storage opens and 64 more follow. */
     private fun lockedScenario(): Pair<String, String> {
-        val dir = folder.newFolder()
-        try {
-            dir.setWritable(false)
-            val locked = process(dir, 0, 250, 100)
-            for (i in 1..40) locked.append(String.format(java.util.Locale.US, "locked %02d", i))
-            val held = locked.exportText()
-            dir.setWritable(true)
-            for (i in 1..64) locked.append(String.format(java.util.Locale.US, "open %02d", i))
-            return held to process(dir, 100, 250, 100).exportText()
-        } finally {
-            dir.setWritable(true)
-        }
+        val dir = blockedArchivePath()
+        val locked = process(dir, 0, 250, 100)
+        for (i in 1..40) locked.append(String.format(java.util.Locale.US, "locked %02d", i))
+        val held = locked.exportText()
+        openArchiveDirectory(dir)
+        for (i in 1..64) locked.append(String.format(java.util.Locale.US, "open %02d", i))
+        return held to process(dir, 100, 250, 100).exportText()
     }
 
     @Test
@@ -86,46 +95,37 @@ class StrapLogArchiveTest {
      *  reach disk the moment a file opens, so a later restart keeps them too. */
     @Test
     fun linesThatCannotBeWrittenWaitAndReachDiskOnceStorageOpens() {
-        val dir = folder.newFolder()
-        try {
-            dir.setWritable(false)
-            val locked = process(dir, 0, segment = 200)
-            val early = (1..100).map { String.format(java.util.Locale.US, "locked %03d", it) }
-            early.forEach(locked::append)
-            assertTrue("nothing can be written yet", dir.listFiles()!!.isEmpty())
-            assertEquals(early.joinToString("\n"), locked.exportText())
-            dir.setWritable(true)
-            val later = (1..64).map { String.format(java.util.Locale.US, "unlocked %02d", it) }
-            later.forEach(locked::append)
-            assertEquals((early + later).joinToString("\n"), locked.exportText())
-            assertEquals(
-                "===== previous app session, 164 line(s), rolled at ${iso(10)} (this launch) =====\n" +
-                    (early + later).joinToString("\n") + "\n===== current app session =====\n",
-                process(dir, 10, segment = 200).exportText())
-        } finally {
-            dir.setWritable(true)
-        }
+        val dir = blockedArchivePath()
+        val locked = process(dir, 0, segment = 200)
+        val early = (1..100).map { String.format(java.util.Locale.US, "locked %03d", it) }
+        early.forEach(locked::append)
+        assertTrue("the archive is still blocked", dir.isFile)
+        assertEquals("nothing can be written yet", 0L, dir.length())
+        assertEquals(early.joinToString("\n"), locked.exportText())
+        openArchiveDirectory(dir)
+        val later = (1..64).map { String.format(java.util.Locale.US, "unlocked %02d", it) }
+        later.forEach(locked::append)
+        assertEquals((early + later).joinToString("\n"), locked.exportText())
+        assertEquals(
+            "===== previous app session, 164 line(s), rolled at ${iso(10)} (this launch) =====\n" +
+                (early + later).joinToString("\n") + "\n===== current app session =====\n",
+            process(dir, 10, segment = 200).exportText())
     }
 
     /** While nothing can be written, memory holds the newest lines within the budget; once they reach disk the run
      *  says it lost its head. */
     @Test
     fun anUnwrittenBacklogStaysWithinTheBudgetAndSaysItsHeadWasClipped() {
-        val dir = folder.newFolder()
-        try {
-            dir.setWritable(false)
-            val locked = process(dir, 0, budget = 1_000, segment = 200)
-            for (i in 1..200) locked.append(String.format(java.util.Locale.US, "locked %03d", i))
-            val held = locked.exportText()
-            assertTrue(held.toByteArray(Charsets.UTF_8).size <= 1_000)
-            assertTrue("the newest line is kept", held.endsWith("locked 200"))
-            assertFalse("the oldest line is the first to go", held.contains("locked 001"))
-            dir.setWritable(true)
-            for (i in 1..64) locked.append(String.format(java.util.Locale.US, "open %02d", i))
-            assertTrue(process(dir, 10, budget = 1_000, segment = 200).exportText().contains("head clipped"))
-        } finally {
-            dir.setWritable(true)
-        }
+        val dir = blockedArchivePath()
+        val locked = process(dir, 0, budget = 1_000, segment = 200)
+        for (i in 1..200) locked.append(String.format(java.util.Locale.US, "locked %03d", i))
+        val held = locked.exportText()
+        assertTrue(held.toByteArray(Charsets.UTF_8).size <= 1_000)
+        assertTrue("the newest line is kept", held.endsWith("locked 200"))
+        assertFalse("the oldest line is the first to go", held.contains("locked 001"))
+        openArchiveDirectory(dir)
+        for (i in 1..64) locked.append(String.format(java.util.Locale.US, "open %02d", i))
+        assertTrue(process(dir, 10, budget = 1_000, segment = 200).exportText().contains("head clipped"))
     }
 
     /** THE ONE THAT MATTERS: every line reaches disk as it is logged, so a process killed without warning (it is

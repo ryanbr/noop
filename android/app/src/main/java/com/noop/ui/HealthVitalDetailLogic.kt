@@ -241,10 +241,12 @@ internal fun vitalReadingRows(
     unit: String,
     strapDeviceId: String,
     format: (Double) -> String,
+    today: LocalDate = LocalDate.now(),
+    locale: Locale = Locale.getDefault(),
 ): List<VitalReadingRow> =
     readings.asReversed().map { reading ->
         VitalReadingRow(
-            time = vitalReadingDateLabel(reading.day),
+            time = vitalReadingDateLabel(reading.day, today, locale),
             value = "${format(reading.value)} $unit".trim(),
             source = provenanceDisplayLabel(reading.source, strapDeviceId),
         )

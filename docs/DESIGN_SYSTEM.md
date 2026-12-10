@@ -1,0 +1,173 @@
+# Proactive NOOP design system
+
+## Purpose and constraints
+
+This specification defines a visual and interaction system for the Proactive NOOP Android redesign. It builds on the checked-in Compose design tokens and components in the Android UI package. It does not change calculation methods, acquisition, dependencies, or strap behavior.
+
+The visual direction is premium, calm, minimal and WHOOP-inspired, with an independent NOOP identity. Dark is the preferred first-launch presentation. Light remains fully supported. Do not copy WHOOP logos or proprietary assets. Existing privacy, provenance and clean-room constraints in [AGENTS.md](../AGENTS.md) remain product requirements.
+
+## Existing Compose foundation
+
+| Existing element | Source | Design-system treatment |
+|---|---|---|
+| Dark and warm-paper light token sets | PaletteTokens.kt, Theme.kt | Reuse as theme foundations. |
+| Semantic metric colors and status colors | PaletteTokens.kt | Reuse for data identity with text/icon/pattern cues. Color must not imply clinical judgment. |
+| Typography tokens | PaletteTokens.kt, Theme.kt (NoopType) | Reuse and formalize type roles below. Keep rapidly changing numerals tabular. |
+| Surface/card primitives | Components.kt (NoopCard, frostedCardSurface) | Extend with quieter surfaces and reliable contrast. Blur is decorative only. |
+| Metric gauges | Components.kt (GlowRing, RecoveryRing) | Reuse geometry and semantics. Keep glow subordinate to the value. |
+| Chart primitives | TrendsScreen.kt, TodayScreen.kt | Reuse Canvas charts and axes. Standardize gaps, units, range selection and accessible summaries. |
+| Theme preferences | PaletteTokens.kt (AppearanceMode, Palette.active), Theme.kt | Preserve System/Light/Dark. Default the new fork experience to Dark without overriding a saved preference. |
+| Screen shell/navigation | AppRoot.kt | Preserve route coverage and More groups while adopting the five proposed primary destinations. |
+| Workout UI | WorkoutsScreen.kt, WorkoutStart.kt, LiveWorkoutScreen.kt | Reuse source-aware history and active-session components after the parity audit in [WORKOUT_PARITY.md](WORKOUT_PARITY.md). |
+
+The app already supports configurable appearance, chart, background and card options. Map those settings into the redesign where possible. Do not silently drop saved choices.
+
+## Color and semantic roles
+
+Verified seed colors include dark canvas #121518, dark raised surface #25292C, primary text #F4F6F8, dark mint accent #69DDB8, light warm-paper canvas #EAE3D4, white surface #FFFFFF, light ink #1A2230, and light mint accent #149A78. Resolve colors through PaletteTokens/Palette.
+
+| Role | Dark treatment | Light treatment | Usage |
+|---|---|---|---|
+| Canvas | Blue-charcoal base | Warm paper | Main screen background |
+| Surface 1 | Raised charcoal | White | Primary card, sheet |
+| Surface 2 | Overlay/inset charcoal | Warm inset | Nested grouping, inputs |
+| Text hierarchy | Existing primary/secondary/tertiary | Existing ink hierarchy | Tertiary content remains readable |
+| Brand accent | Mint | Deeper mint | Selected navigation, links, focus and primary action |
+| Recovery data | Existing recovery ramp | Existing light ramp | Data encoding only |
+| Effort/strain | Existing effort ramp | Existing light ramp | Metric identity |
+| Rest/sleep | Existing rest and stage colors | Existing light equivalents | Metric identity and stage legends |
+| Status | Existing positive/warning/critical tokens | Existing equivalents | Operational or explicitly defined rule state |
+| Unknown/unavailable | Neutral text and outline | Neutral text and outline | Missing, stale, permission denied or unsupported |
+
+Verify contrast in both schemes. Pair color with a label, shape, pattern or icon. Never use hue alone to convey state.
+
+## Typography
+
+Reuse NoopType and the existing Compose font choices. Formalize these roles rather than introducing a font dependency.
+
+| Role | Use |
+|---|---|
+| Display metric | One primary dashboard value, large rounded style, tabular digits |
+| Screen title | Screen heading, sentence case |
+| Section title | Card and chart headings |
+| Body | Explanatory and recommendation copy |
+| Label | Units, dates, source labels and controls |
+| Caption | Secondary provenance/time context, never the sole carrier of meaning |
+| Numeric data | Tabular/monospaced digits for timers, changing HR and aligned comparisons |
+
+Reserve uppercase overlines for short, nonessential labels. Support font scaling without clipping or shrinking text to fit.
+
+## Spacing, layout, elevation and shape
+
+Use existing Metrics spacing tokens and shared Compose modifiers. Avoid per-screen ad-hoc spacing.
+
+| Token | Recommended base |
+|---|---:|
+| xsmall | 4 dp |
+| small | 8 dp |
+| medium | 12 dp |
+| large | 16 dp |
+| xlarge | 24 dp |
+| section | 32 dp |
+
+Use a single-column mobile information flow with consistent gutters, full-width charts and minimum 48 dp targets. Use modest corner rounding, subtle borders and sparse elevation. Distinguish layers mainly through surface tokens and hairlines. Avoid heavy shadows, constant glow, ornamental gradients and nested cards.
+
+## Navigation
+
+The primary destinations are Today, Health, Workout, Trends and Goals. Use a five-item bottom bar with text labels and selected-state icon treatment. Switching tabs preserves each top-level stack. Detail pages and explanation sheets are nested, not extra tabs. Keep Settings/More reachable from Today and a dedicated More/Settings hub. Complete map and wireframes are in [NAVIGATION.md](NAVIGATION.md).
+
+## Buttons and interactions
+
+| Pattern | Treatment |
+|---|---|
+| Primary action | Filled accent, one dominant action per context |
+| Secondary action | Tonal or outlined |
+| Tertiary action | Text button for non-destructive navigation |
+| Destructive action | Explicit label and confirmation where data/session loss can occur |
+| Icon button | Minimum 48 dp target and meaningful content description |
+| Selection/filter | Shape/fill and accessible selected semantics, not color alone |
+| Feedback | Inline state or snackbar tied to the action. Do not claim strap success before observing completion. |
+
+Important actions must not depend on gestures alone. Confirm discarding or ending a workout according to existing session behavior.
+
+## Metric cards and progress rings
+
+A metric card contains the metric name and explanation affordance, value with unit and time context, source/freshness qualifier when material, compact trend or baseline only when available, and explicit missing/stale/estimated/calibration state. Never show missing as zero. Distinguish imported value, on-device calculation, sensor measurement and estimate.
+
+Reuse GlowRing/RecoveryRing as drawing primitives. Keep the ring secondary to the value. Accessible labels include name, value, unit, reference context and state. If there is no verified target or meaningful denominator, do not draw a completion ring.
+
+## Charts and visualizations
+
+Reuse existing chart implementations and standardize:
+
+- Range controls appropriate to available data. The requirements propose 7, 30 and 90 days where data permits.
+- Clear axes, units, dates and source context.
+- Real gaps for missing samples. Never imply continuous measurement through a gap.
+- Text summaries and accessible exploration independent of color.
+- Consistent metric identity colors across cards, legends and details.
+- Visible distinction between observed/imported series and calculated estimates.
+- No invented reference bands, thresholds or target zones. Draw them only when implementation or a user goal supplies them.
+
+## Recommendation and goal cards
+
+Recommendation cards show the action, brief rationale, data context and freshness/limitations. If inputs are insufficient or stale, show that state rather than generic advice. Recommendations are wellness guidance, not diagnosis.
+
+Goal cards show the user-defined target, unit, period, observed progress and remaining time only where computable. Identify progress source and period. Separate missing data from a missed target. Never mutate measurements to match a goal.
+
+## Metric explanation bottom sheet
+
+Use one scrollable modal sheet opened from metric cards, charts, workout statistics and goal metrics. Provide a close action and restore focus on dismissal. Include:
+
+1. Meaning: plain-language definition and metric name.
+2. Value and unit: actual unit/scale, or “unitless score” only when established.
+3. Method: measured, imported, calculated or estimated, using current record provenance if variable.
+4. Calculation and aggregation: only the method/window confirmed by implementation. Otherwise state that the exact method is not documented in this app.
+5. Directionality: supported favorable direction or context-dependent interpretation. No universal thresholds.
+6. Personal baseline: only if available, with period, distinguished from population references.
+7. Practical interpretation and limitations: concise and non-diagnostic.
+
+Use [METRIC_CATALOG.md](METRIC_CATALOG.md) as the content audit source. Explanation records need stable IDs, localization keys, source/method metadata and a completeness test. New metrics require explanation coverage.
+
+## Workout tracker components
+
+Reuse source-aware session rows, filters, manual editing, active workout clock/persistence, live HR sampling, zone rail and current sensor projections. The experience should provide workout start/sport selection, verified recording/paused/stale states, elapsed time, live HR and zone when available, existing effort output without recalculation, optional GPS/sensor fields when available, confirmed end/discard controls and a saved summary.
+
+Capabilities remain subject to the parity audit in [WORKOUT_PARITY.md](WORKOUT_PARITY.md). This specification does not assume unverified features.
+
+## Loading, empty, stale and error states
+
+| State | Presentation |
+|---|---|
+| Loading | Preserve page structure with restrained placeholders; no fabricated values |
+| Empty | Explain absence and offer a relevant next action |
+| Partial | Render available metrics and identify unavailable fields individually |
+| Stale | Show relevant last date/time and freshness meaning |
+| Estimated/unverified | Label the estimate and limitation near the value |
+| Permission denied | Explain unavailable capability and user-initiated Settings action |
+| Sync error | Show observed state and retry affordance. Attribute strap refusal only when known. |
+| Offline | Keep local data and controls available; mention only when requested feature needs network |
+| Calibration | Reuse existing calibration state and next step; do not fabricate scores |
+
+## Accessibility
+
+- Verify contrast in both themes for text, graph marks and focus indicators.
+- Provide semantic names, roles, values and selected/disabled states.
+- Expose ring/chart values and a text alternative to chart shape/color.
+- Use 48 dp targets, logical focus order and predictable back behavior.
+- Respect font scaling, display size and reduced motion.
+- Do not communicate health state through color alone.
+- Group rapidly changing live values sensibly; do not announce each heart-rate sample.
+- Include units, source and freshness in accessible descriptions when they affect interpretation.
+
+## Unresolved design decisions
+
+1. Final brand mark, accent and retention of the current mint identity.
+2. Whether Goals appears before goal persistence is implemented.
+3. Exact destination groups under Settings/More and placement of Coach/Insights.
+4. Whether to retain configurable Titanium/Classic chart styles and custom backgrounds.
+5. Which metrics have sufficient source documentation for full method and directionality explanations.
+6. Whether recommendation dismissal and goal completion history persist.
+7. Small-screen, tablet and landscape breakpoints and chart interactions.
+8. Final contrast values after on-device review in both themes and high-contrast settings.
+
+No application source or dependency was changed to produce this specification.

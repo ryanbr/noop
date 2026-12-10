@@ -37,7 +37,8 @@ class VitalReadingsTableTest {
     }
 
     @Test fun rowsAreNewestFirst() {
-        val rows = vitalReadingRows(spo2Readings, "%", strap, spo2Format)
+        val rows = vitalReadingRows(spo2Readings, "%", strap, spo2Format,
+            today = LocalDate.parse("2026-01-10"), locale = Locale.US)
         // Ascending input (01 → 03) must render descending (03 → 01).
         assertEquals(listOf("Sat 3 Jan", "Fri 2 Jan", "Thu 1 Jan"), rows.map { it.time })
         assertEquals("97 %", rows.first().value)   // the newest reading leads

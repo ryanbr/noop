@@ -1,5 +1,6 @@
 package com.noop.ble
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,9 +20,15 @@ class StandardHrSensorFormatTest {
     // MARK: - Speed (km/h, one decimal)
 
     @Test fun speedFormatsToOneDecimal() {
-        assertEquals("12.3", StandardHrSource.formatSpeedKmh(12.34))
-        assertEquals("0.0", StandardHrSource.formatSpeedKmh(0.0))
-        assertEquals("36.0", StandardHrSource.formatSpeedKmh(36.0))
+        val saved = Locale.getDefault(Locale.Category.FORMAT)
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.GERMANY)
+            assertEquals("12.3", StandardHrSource.formatSpeedKmh(12.34))
+            assertEquals("0.0", StandardHrSource.formatSpeedKmh(0.0))
+            assertEquals("36.0", StandardHrSource.formatSpeedKmh(36.0))
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, saved)
+        }
     }
 
     @Test fun speedRoundsHalfUp() {
