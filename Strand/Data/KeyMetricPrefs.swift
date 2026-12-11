@@ -31,6 +31,9 @@ enum KeyMetric: String, CaseIterable, Identifiable {
     /// added to `defaultOrder` below, so an existing user's saved layout (and a fresh install's default)
     /// is byte-identical to before; only opts in via the layout editor.
     case skinTemp
+    /// The selected day's calories eaten minus burned so far. NOT in `defaultOrder`, so existing
+    /// layouts are unchanged; opt in via the layout editor.
+    case netEnergy
 
     var id: String { rawValue }
 
@@ -50,6 +53,7 @@ enum KeyMetric: String, CaseIterable, Identifiable {
         // Same short label the sibling "Your Cards" tile (`DashboardCard.skinTemp`) already uses —
         // reuses its translation key rather than adding a new "Skin Temperature" one for this tile.
         case .skinTemp:    return String(localized: "Skin Temp")
+        case .netEnergy:   return String(localized: "Net Energy")
         }
     }
 
