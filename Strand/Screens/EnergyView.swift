@@ -8,44 +8,52 @@ import SwiftUI
 /// Loss reads green, gain red.
 struct EnergyView: View {
     @EnvironmentObject var repo: Repository
+    #if os(iOS)
+    // Injected at StrandiOSApp root, so it reaches every pushed screen.
+    @EnvironmentObject private var health: HealthKitBridge
+    #endif
 
     @State private var range: ExploreRange = .week
-    @State private var days: [EnergyDay] = []
+    /// The whole 90-day window, loaded once; `days` slices it so switching range is instant.
+    @State private var allDays: [EnergyDay] = []
     @State private var today = ""
-    @State private var selectedDate: Date?
-    @State private var scrollX = Date()
+    @State private var loaded = false
+    @State private var refreshing = false
 
     private static let ranges: [ExploreRange] = [.week, .twoWeeks, .month, .quarter]
-    private static let burnedColor = StrandPalette.metricAmber
-    private static let intakeColor = StrandPalette.metricCyan
+    private static let windowDays = 90
+    fileprivate static let burnedColor = StrandPalette.metricAmber
+    fileprivate static let intakeColor = StrandPalette.metricCyan
     /// Days on screen at once; longer ranges scroll horizontally instead of squeezing every bar in.
     private var visibleDays: Int { min(range.rawValue, 14) }
 
+    private var days: [EnergyDay] { Array(allDays.suffix(range.rawValue)) }
     private var summary: EnergySummary { EnergyBalance.summary(days, excluding: today) }
     private var pastDayCount: Int { days.filter { $0.day != today }.count }
     private var hasIntake: Bool { days.contains { $0.intake != nil } }
 
-    /// The tapped day, else the latest day with any value.
-    private var readoutDay: EnergyDay? {
-        if let sel = selectedDate.map(Repository.dayString), let d = days.first(where: { $0.day == sel }) { return d }
-        return days.last { $0.burned != nil || $0.intake != nil }
-    }
-
     var body: some View {
         ScreenScaffold(title: "Energy",
                        subtitle: "Calories eaten against calories burned.",
-                       onRefresh: { await reload() },
-                       topBackground: liquidScaffoldSky()) {
+                       onRefresh: { await refresh() },
+                       topBackground: liquidScaffoldSky(),
+                       trailing: { refreshButton }) {
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
                 SegmentedPillControl(Self.ranges, selection: $range, adaptsToAvailableWidth: true) { $0.label }
-                outcomeCard
-                if hasIntake {
-                    chartCard
+                if loaded {
+                    outcomeCard
+                    if hasIntake {
+                        EnergyCharts(days: days, today: today, visibleDays: visibleDays)
+                            .id(range)   // a new range re-opens on the most recent window
+                    } else {
+                        Text("No calories eaten in this range yet. Log food in an app that writes Dietary Energy to Apple Health, then pull to refresh.")
+                            .font(StrandFont.subhead)
+                            .foregroundStyle(StrandPalette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } else {
-                    Text("No calories eaten in this range yet. Log food in an app that writes Dietary Energy to Apple Health, then pull to refresh.")
-                        .font(StrandFont.subhead)
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    loadingCard
+                    loadingCard
                 }
                 Text("Weight change uses 7,700 kcal ≈ 1 kg of body fat, a rough rule of thumb. Burned is NOOP's estimate from heart rate while the strap was connected. Only days with both burned and eaten count; today is left out until it ends.")
                     .font(StrandFont.footnote)
@@ -53,7 +61,32 @@ struct EnergyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .task(id: range) { await reload() }
+        .task { await reload() }
+    }
+
+    private var refreshButton: some View {
+        Group {
+            if refreshing {
+                ProgressView().controlSize(.small)
+            } else {
+                Button { Task { await refresh() } } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(StrandFont.headline)
+                        .foregroundStyle(StrandPalette.accent)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .accessibilityLabel("Refresh")
+        .disabled(refreshing)
+    }
+
+    private var loadingCard: some View {
+        StrandCard {
+            ProgressView()
+                .tint(StrandPalette.accent)
+                .frame(maxWidth: .infinity, minHeight: 120)
+        }
     }
 
     // MARK: - Outcome
@@ -90,109 +123,35 @@ struct EnergyView: View {
         }
     }
 
-    // MARK: - Charts
-
-    private var chartCard: some View {
-        StrandCard {
-            VStack(alignment: .leading, spacing: 14) {
-                readout
-                Chart {
-                    selectionRule
-                    ForEach(days) { d in
-                        if let b = d.burned, let x = Self.date(d.day) {
-                            BarMark(x: .value("Day", x, unit: .day), y: .value("kcal", b))
-                                .foregroundStyle(by: .value("Series", String(localized: "Burned")))
-                                .position(by: .value("Series", String(localized: "Burned")))
-                        }
-                        if let i = d.intake, let x = Self.date(d.day) {
-                            BarMark(x: .value("Day", x, unit: .day), y: .value("kcal", i))
-                                .foregroundStyle(by: .value("Series", String(localized: "Eaten")))
-                                .position(by: .value("Series", String(localized: "Eaten")))
-                        }
-                    }
-                }
-                .chartForegroundStyleScale([String(localized: "Burned"): Self.burnedColor,
-                                            String(localized: "Eaten"): Self.intakeColor])
-                .chartLegend(position: .top, alignment: .leading)
-                .energyInteraction(selection: $selectedDate, scrollX: $scrollX, visibleDays: visibleDays)
-                .frame(height: 200)
-
-                Text("Net per day")
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                Chart {
-                    selectionRule
-                    RuleMark(y: .value("Zero", 0))
-                        .foregroundStyle(StrandPalette.textTertiary)
-                    ForEach(days) { d in
-                        if let n = d.net, let x = Self.date(d.day) {
-                            BarMark(x: .value("Day", x, unit: .day), y: .value("kcal", n))
-                                .foregroundStyle(Self.netColor(n))
-                                .opacity(d.day == today ? 0.45 : 1)   // in progress
-                        }
-                    }
-                }
-                .energyInteraction(selection: $selectedDate, scrollX: $scrollX, visibleDays: visibleDays)
-                .frame(height: 150)
-            }
-        }
-    }
-
-    @ChartContentBuilder private var selectionRule: some ChartContent {
-        if let sel = selectedDate {
-            RuleMark(x: .value("Day", sel, unit: .day))
-                .foregroundStyle(StrandPalette.textTertiary.opacity(0.35))
-        }
-    }
-
-    /// The values behind the tapped (or latest) day.
-    private var readout: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(readoutDay.flatMap { Self.date($0.day) }
-                    .map { $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "—")
-                .font(StrandFont.headline)
-                .foregroundStyle(StrandPalette.textPrimary)
-            HStack(alignment: .top, spacing: 18) {
-                stat(String(localized: "Burned"), readoutDay?.burned, Self.burnedColor)
-                stat(String(localized: "Eaten"), readoutDay?.intake, Self.intakeColor)
-                stat(String(localized: "Net"), readoutDay?.net,
-                     readoutDay?.net.map(Self.netColor) ?? StrandPalette.textTertiary, signed: true)
-            }
-        }
-    }
-
-    private func stat(_ label: String, _ value: Double?, _ color: Color, signed: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(StrandFont.overline)
-                .foregroundStyle(StrandPalette.textTertiary)
-            Text(value.map { signed ? Self.signed($0) : "\(Int($0.rounded()))" } ?? "—")
-                .font(StrandFont.number(20))
-                .foregroundStyle(value == nil ? StrandPalette.textTertiary : color)
-        }
-    }
-
     // MARK: - Data
 
+    /// Loads the full window once; range changes only re-slice it.
     private func reload() async {
-        let span = range.rawValue
         let now = Date()
         today = Repository.dayString(now)
-        let from = Repository.dayString(now.addingTimeInterval(-Double(span - 1) * 86_400))
-        days = await repo.energyDays(from: from, to: today, lookback: span + 1)
-        selectedDate = nil
-        // Open on the most recent window; earlier days are a swipe to the left.
-        if let last = days.last.flatMap({ Self.date($0.day) }) {
-            scrollX = last.addingTimeInterval(-Double(visibleDays - 1) * 86_400)
-        }
+        let from = Repository.dayString(now.addingTimeInterval(-Double(Self.windowDays - 1) * 86_400))
+        allDays = await repo.energyDays(from: from, to: today, lookback: Self.windowDays + 1)
+        loaded = true
+    }
+
+    /// Fetch fresh data (Apple Health on iOS, then the store), then reload.
+    private func refresh() async {
+        guard !refreshing else { return }
+        refreshing = true
+        #if os(iOS)
+        if health.auth == .authorized { await health.sync(days: 7) }
+        #endif
+        await repo.refresh()
+        await reload()
+        refreshing = false
     }
 
     // ≤ 0 is "not a surplus", so an exactly balanced day reads as on-target.
-    private static func netColor(_ net: Double) -> Color {
+    fileprivate static func netColor(_ net: Double) -> Color {
         net > 0 ? StrandPalette.statusCritical : StrandPalette.statusPositive
     }
 
-    private static func signed(_ v: Double) -> String {
+    fileprivate static func signed(_ v: Double) -> String {
         let n = Int(v.rounded())
         return n > 0 ? "+\(n)" : "\(n)"
     }
@@ -202,14 +161,14 @@ struct EnergyView: View {
         return (kg > 0 ? "+" : kg < 0 ? "−" : "") + s + " kg"
     }
 
-    private static let dayParser: DateFormatter = {
+    fileprivate static let dayParser: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
 
-    private static func date(_ day: String) -> Date? { dayParser.date(from: day) }
+    fileprivate static func date(_ day: String) -> Date? { dayParser.date(from: day) }
 }
 
 extension Repository {
@@ -225,12 +184,136 @@ extension Repository {
     }
 }
 
+/// The two charts, split out so scrolling and tap-selection re-render only this view, not the whole screen.
+private struct EnergyCharts: View {
+    private struct Point: Identifiable {
+        let day: EnergyDay
+        let date: Date
+        var id: String { day.day }
+    }
+
+    private let points: [Point]
+    private let today: String
+    private let visibleDays: Int
+    @State private var selectedDate: Date?
+    @State private var scrollX: Date   // only drives the iOS 17 / macOS 14 scroll binding
+
+    init(days: [EnergyDay], today: String, visibleDays: Int) {
+        // Parse each day once, not once per mark per render.
+        let pts = days.compactMap { d in EnergyView.date(d.day).map { Point(day: d, date: $0) } }
+        points = pts
+        self.today = today
+        self.visibleDays = visibleDays
+        _scrollX = State(initialValue: Self.initialX(pts, visibleDays))
+    }
+
+    /// Open on the most recent window; earlier days are a swipe to the left.
+    private static func initialX(_ points: [Point], _ visibleDays: Int) -> Date {
+        (points.last?.date ?? Date()).addingTimeInterval(-Double(visibleDays - 1) * 86_400)
+    }
+
+    /// The tapped day, else the latest day with any value.
+    private var readoutPoint: Point? {
+        if let sel = selectedDate.map(Repository.dayString), let p = points.first(where: { $0.day.day == sel }) { return p }
+        return points.last { $0.day.burned != nil || $0.day.intake != nil }
+    }
+
+    var body: some View {
+        StrandCard {
+            VStack(alignment: .leading, spacing: 14) {
+                readout
+                Chart {
+                    selectionRule
+                    ForEach(points) { p in
+                        if let b = p.day.burned {
+                            BarMark(x: .value("Day", p.date, unit: .day), y: .value("kcal", b))
+                                .foregroundStyle(by: .value("Series", String(localized: "Burned")))
+                                .position(by: .value("Series", String(localized: "Burned")))
+                        }
+                        if let i = p.day.intake {
+                            BarMark(x: .value("Day", p.date, unit: .day), y: .value("kcal", i))
+                                .foregroundStyle(by: .value("Series", String(localized: "Eaten")))
+                                .position(by: .value("Series", String(localized: "Eaten")))
+                        }
+                    }
+                }
+                .chartForegroundStyleScale([String(localized: "Burned"): EnergyView.burnedColor,
+                                            String(localized: "Eaten"): EnergyView.intakeColor])
+                .chartLegend(position: .top, alignment: .leading)
+                .energyInteraction(selection: $selectedDate, scrollX: $scrollX,
+                                   initialX: Self.initialX(points, visibleDays), visibleDays: visibleDays)
+                .frame(height: 200)
+
+                Text("Net per day")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                Chart {
+                    selectionRule
+                    RuleMark(y: .value("Zero", 0))
+                        .foregroundStyle(StrandPalette.textTertiary)
+                    ForEach(points) { p in
+                        if let n = p.day.net {
+                            BarMark(x: .value("Day", p.date, unit: .day), y: .value("kcal", n))
+                                .foregroundStyle(EnergyView.netColor(n))
+                                .opacity(p.day.day == today ? 0.45 : 1)   // in progress
+                        }
+                    }
+                }
+                .energyInteraction(selection: $selectedDate, scrollX: $scrollX,
+                                   initialX: Self.initialX(points, visibleDays), visibleDays: visibleDays)
+                .frame(height: 150)
+            }
+        }
+    }
+
+    @ChartContentBuilder private var selectionRule: some ChartContent {
+        if let sel = selectedDate {
+            RuleMark(x: .value("Day", sel, unit: .day))
+                .foregroundStyle(StrandPalette.textTertiary.opacity(0.35))
+        }
+    }
+
+    /// The values behind the tapped (or latest) day.
+    private var readout: some View {
+        let day = readoutPoint?.day
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(readoutPoint.map { $0.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "—")
+                .font(StrandFont.headline)
+                .foregroundStyle(StrandPalette.textPrimary)
+            HStack(alignment: .top, spacing: 18) {
+                stat(String(localized: "Burned"), day?.burned, EnergyView.burnedColor)
+                stat(String(localized: "Eaten"), day?.intake, EnergyView.intakeColor)
+                stat(String(localized: "Net"), day?.net,
+                     day?.net.map(EnergyView.netColor) ?? StrandPalette.textTertiary, signed: true)
+            }
+        }
+    }
+
+    private func stat(_ label: String, _ value: Double?, _ color: Color, signed: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label.uppercased())
+                .font(StrandFont.overline)
+                .foregroundStyle(StrandPalette.textTertiary)
+            Text(value.map { signed ? EnergyView.signed($0) : "\(Int($0.rounded()))" } ?? "—")
+                .font(StrandFont.number(20))
+                .foregroundStyle(value == nil ? StrandPalette.textTertiary : color)
+        }
+    }
+}
+
 private extension View {
-    /// Tap-to-inspect plus horizontal scrolling, shared by both charts so they move together.
-    /// The APIs need iOS 17 / macOS 14; the macOS 13 build keeps a static chart.
+    /// Tap-to-inspect plus horizontal scrolling, shared by both charts.
+    /// Selection/scroll need iOS 17 / macOS 14; `initialX` (no per-frame state write) needs iOS 18 / macOS 15,
+    /// older systems fall back to the scroll-position binding; macOS 13 keeps a static chart.
     @ViewBuilder
-    func energyInteraction(selection: Binding<Date?>, scrollX: Binding<Date>, visibleDays: Int) -> some View {
-        if #available(iOS 17, macOS 14, *) {
+    func energyInteraction(selection: Binding<Date?>, scrollX: Binding<Date>, initialX: Date,
+                           visibleDays: Int) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            self.chartXSelection(value: selection)
+                .chartScrollableAxes(.horizontal)
+                .chartXVisibleDomain(length: Double(visibleDays) * 86_400)
+                .chartScrollPosition(initialX: initialX)
+        } else if #available(iOS 17, macOS 14, *) {
             self.chartXSelection(value: selection)
                 .chartScrollableAxes(.horizontal)
                 .chartXVisibleDomain(length: Double(visibleDays) * 86_400)
