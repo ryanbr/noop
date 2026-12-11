@@ -135,7 +135,11 @@ final class HealthKitBridge: ObservableObject {
         // its own narrow type; Health Connect has no caffeine-only scope (caffeine is a field on
         // NutritionRecord, behind READ_NUTRITION — the whole food log), which is why Android is not
         // matched here. Never written back.
-        .dietaryCaffeine
+        .dietaryCaffeine,
+        // Calories eaten, logged in a nutrition app (Yazio, MyFitnessPal, Cronometer…) — READ-ONLY. Lands in
+        // the same `calories_in` metric the nutrition CSV import fills, so it shows wherever that does.
+        // Never written back.
+        .dietaryEnergyConsumed
     ]
     private static let quantityWriteIds: [HKQuantityTypeIdentifier] = [
         .restingHeartRate, .heartRateVariabilitySDNN, .oxygenSaturation, .respiratoryRate
@@ -561,6 +565,10 @@ final class HealthKitBridge: ObservableObject {
             var a = agg(day); a.basalKcal = v; byDay[day] = a
         }
         note(basalEnergyBurnedRead, "basalEnergyBurned")
+        let dietaryEnergyRead = await collect(.dietaryEnergyConsumed, unit: .kilocalorie(), start: start, end: end, op: .cumulativeSum) { day, v in
+            var a = agg(day); a.dietaryKcal = v; byDay[day] = a
+        }
+        note(dietaryEnergyRead, "dietaryEnergyConsumed")
         let vo2MaxRead = await collect(.vo2Max, unit: HKUnit(from: "ml/kg*min"), start: start, end: end, op: .discreteAverage) { day, v in
             var a = agg(day); a.vo2max = v; byDay[day] = a
         }
@@ -667,6 +675,8 @@ final class HealthKitBridge: ObservableObject {
         }
         let points = AppleHealthAggregator.metricPoints(aggregates)
             .map { MetricPoint(day: $0.day, key: $0.key, value: $0.value) }
+            // Dietary energy, under the same `calories_in` key the nutrition CSV import uses.
+            + byDay.compactMap { day, a in a.dietaryKcal.map { MetricPoint(day: day, key: "calories_in", value: $0) } }
 
         // Workouts the user logged in Apple Health (Apple Watch rings, gym apps, etc.). macOS already
         // imports these from a static Health export and Android reads them from Health Connect; iOS now
@@ -1422,6 +1432,7 @@ final class HealthKitBridge: ObservableObject {
         var weightKg: Double?; var bodyFatPct: Double?; var leanMassKg: Double?; var bmi: Double?
         var asleepMin: Double?; var deepMin: Double?; var remMin: Double?; var coreMin: Double?
         var waterMl: Double?
+        var dietaryKcal: Double?
     }
 
     /// Excludes NOOP's own write-back samples from reads, so the two-way sync never reads its own
