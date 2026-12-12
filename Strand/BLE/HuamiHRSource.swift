@@ -285,6 +285,9 @@ extension HuamiHRSource: @preconcurrency CBCentralManagerDelegate {
                                didFailToConnect peripheral: CBPeripheral, error: Error?) {
         log("Huami: WARNING failed to connect — \(error?.localizedDescription ?? "unknown error")")
         if feedsLive { live.connected = false }
+        // A Xiaomi Smart Band with Heart rate broadcast off refuses this link (seen on Android as GATT 133);
+        // tell the user how to turn live HR on rather than leaving a bare failure.
+        if ExperimentalBrand.recognise(name: peripheral.name ?? "") == .miBand { announceNeedsPairing() }
     }
 
     public func centralManager(_ central: CBCentralManager,
@@ -399,11 +402,23 @@ extension HuamiHRSource: @preconcurrency CBPeripheralDelegate {
         ingest(hr: hr)
     }
 
+    /// The honest "no live HR" guidance, per brand. A Xiaomi Smart Band (8 onward) does not use the Huami
+    /// protocol, so the Zepp advice is wrong for it: it exposes the standard 0x180D service only while the
+    /// band's own "Heart rate broadcast" is on, and its history comes from Mi Fitness, not Zepp. Twin of
+    /// HuamiHrSource.needsPairingMessage (Android names Health Connect; here the Mi Fitness import lane).
+    static func needsPairingMessage(_ brand: ExperimentalBrand?) -> String {
+        if brand == .miBand {
+            return "This band isn't sharing live heart rate. Turn on Heart rate broadcast on the band, then " +
+                   "connect again. For history, import your Mi Fitness export (Data Sources > Xiaomi Smart Band)."
+        }
+        return "This band needs a pairing handshake NOOP can't do yet. Live data isn't available - try " +
+               "exporting from the Zepp app and importing the file instead."
+    }
+
     /// Record + log the honest "this band needs pairing we can't do yet" outcome (once).
     private func announceNeedsPairing() {
         guard needsPairing == nil else { return }
-        let msg = "This band needs a pairing handshake NOOP can't do yet. Live data isn't available - try " +
-                  "exporting from the Zepp app and importing the file instead."
+        let msg = Self.needsPairingMessage(ExperimentalBrand.recognise(name: peripheral?.name ?? ""))
         needsPairing = msg
         log("Huami: \(msg)")
     }
