@@ -283,6 +283,8 @@ struct TodayView: View {
     @AppStorage(HydrationStore.enabledKey) private var hydrationEnabled = false
     /// Today's hydration total + goal (ml), loaded in loadAll when the feature is on. nil hides the value.
     @State private var hydrationTotalML: Double?
+    /// The selected day's burned/eaten for the Net Energy Key Metrics tile (same read as the Energy screen).
+    @State private var netEnergyDay: EnergyDay?
     @State private var hydrationGoalML: Int?
     private var enabledDashboardCards: [DashboardCard] {
         // Opt-in gate (mirrors the Android TodayScreen filter `it != HYDRATION || hydrationEnabled`):
@@ -1566,6 +1568,10 @@ struct TodayView: View {
         // edited / deleted drink (hydrationSeq) and the Settings feature toggle both re-read just the two
         // hydration fields. Cheap (one metricSeries row), never re-runs the heavy loads.
         .task(id: repo.hydrationSeq) { await reloadHydration() }
+        .task(id: "\(repo.refreshSeq)-\(selectedDayKey)") {
+            netEnergyDay = await repo.energyDays(from: selectedDayKey, to: selectedDayKey,
+                                                 lookback: selectedDayOffset + 2).first
+        }
         .onChangeCompat(of: hydrationEnabled) { _ in Task { await reloadHydration() } }
         // #755: NO per-edge safety net here, on purpose. A deep offload segments into many slices that each
         // flip `backfilling` false→true, so re-running the heavy history-wide reads on that edge would re-fire
@@ -4156,6 +4162,15 @@ struct TodayView: View {
                 accent: skinTempValue == nil ? StrandPalette.textPrimary : StrandPalette.metricAmber,
                 sparkline: sparks["skin_temp"],
                 sparkColor: StrandPalette.metricAmber
+            )
+        case .netEnergy:
+            let net = netEnergyDay?.net
+            StatTile(
+                label: "Net Energy",
+                value: net.map { n in n > 0 ? "+\(Int(n.rounded()))" : "\(Int(n.rounded()))" } ?? "—",
+                caption: "kcal",
+                accent: net.map { $0 > 0 ? StrandPalette.statusCritical : StrandPalette.statusPositive }
+                    ?? StrandPalette.textPrimary
             )
         }
     }

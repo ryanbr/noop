@@ -92,7 +92,7 @@ ANDROID_INDIRECT_NON_UI_LITERALS = {
     "my-whoop", "Workout", "apple-health", "health-connect", "lifting", "autoDetect",
     # Stable KeyMetric raw values + preferences.
     "charge", "effort", "rest", "restingHr", "bloodOxygen", "respiratory", "steps",
-    "weight", "calories", "today.keyMetrics", "today.keyMetricsDetailed",
+    "weight", "calories", "netEnergy", "today.keyMetrics", "today.keyMetricsDetailed",
     "today.keyMetricsWindowDays", ",",
     # Stable DashboardCard raw values + preference; units remain measurement metadata.
     "stress", "fitnessAge", "vo2max", "vitality", "skinTemp", "sleep", "hydration", "coupled",

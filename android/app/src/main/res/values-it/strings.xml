@@ -2357,6 +2357,7 @@
     <string name="today_metric_steps">Passi</string>
     <string name="today_metric_weight">Peso</string>
     <string name="today_metric_calories">Calorie</string>
+    <string name="today_metric_net_energy">Energia netta</string>
     <string name="today_readiness_title">Prontezza</string>
     <string name="today_readiness_wear_for_nights">Indossa la fascia per qualche notte e la tua lettura di prontezza apparirà qui.</string>
     <string name="today_readiness_signal_hrv">HRV</string>
@@ -2828,4 +2829,17 @@
     <string name="raw_diag_ecg_probe_running">Una acquisizione potrebbe essere ancora attiva su questo strap. Il verdetto va nello strap log.</string>
     <string name="today_customize_live_session_availability">Compare oggi se le sessioni in diretta sono attivate nelle Impostazioni o una sessione è attiva.</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Oggi a modo tuo, frequenza cardiaca leggibile da ogni app e l\'italiano</string>
+    <string name="nav_energy">Energia</string>
+    <string name="energy_subtitle">Calorie assunte rispetto alle calorie bruciate.</string>
+    <string name="energy_last_days">Ultimi %1$d giorni</string>
+    <string name="energy_gained">Peso guadagnato stimato</string>
+    <string name="energy_lost">Grasso perso stimato</string>
+    <string name="energy_net_line">%1$s kcal nette · %2$d di %3$d giorni registrati</string>
+    <string name="energy_no_complete_days">Nessun giorno completo finora. Un giorno conta quando ha calorie bruciate e assunte.</string>
+    <string name="energy_footnote">La variazione di peso usa 7.700 kcal ≈ 1 kg di grasso corporeo, una regola approssimativa. Bruciate è la stima di NOOP dalla frequenza cardiaca mentre il bracciale era collegato. Contano solo i giorni con calorie bruciate e assunte; oggi è escluso finché non finisce.</string>
+    <string name="energy_burned">Bruciate</string>
+    <string name="energy_eaten">Assunte</string>
+    <string name="energy_net">Netto</string>
+    <string name="energy_net_per_day">Netto al giorno</string>
+    <string name="energy_no_intake">Nessuna caloria assunta in questo periodo. Importa un CSV di nutrizione in Fonti dati, poi riapri questa schermata.</string>
 </resources>

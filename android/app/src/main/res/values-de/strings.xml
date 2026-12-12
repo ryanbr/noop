@@ -2305,6 +2305,7 @@
     <string name="today_metric_steps">Schritte</string>
     <string name="today_metric_weight">Gewicht</string>
     <string name="today_metric_calories">Kalorien</string>
+    <string name="today_metric_net_energy">Nettoenergie</string>
     <string name="today_readiness_title">Bereitschaft</string>
     <string name="today_readiness_wear_for_nights">Trage das Band einige Nächte; danach erscheint hier deine Bereitschaftseinschätzung.</string>
     <string name="today_readiness_signal_hrv">HRV</string>
@@ -2873,4 +2874,17 @@
     <string name="raw_diag_ecg_probe_running">Auf diesem Strap läuft möglicherweise noch eine Aufzeichnung. Das Ergebnis steht im Strap-Log.</string>
     <string name="today_customize_live_session_availability">Erscheint heute, wenn Live Sessions in den Einstellungen aktiviert sind oder eine Session aktiv ist.</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Today nach Ihren Wünschen, Herzfrequenz für jede App und Italienisch</string>
+    <string name="nav_energy">Energie</string>
+    <string name="energy_subtitle">Aufgenommene gegen verbrannte Kalorien.</string>
+    <string name="energy_last_days">Letzte %1$d Tage</string>
+    <string name="energy_gained">Geschätzte Gewichtszunahme</string>
+    <string name="energy_lost">Geschätzter Fettverlust</string>
+    <string name="energy_net_line">%1$s kcal netto · %2$d von %3$d Tagen erfasst</string>
+    <string name="energy_no_complete_days">Noch keine vollständigen Tage. Ein Tag zählt, sobald er verbrannte und gegessene Kalorien hat.</string>
+    <string name="energy_footnote">Die Gewichtsänderung nutzt 7.700 kcal ≈ 1 kg Körperfett, eine grobe Faustregel. Verbrannt ist NOOPs Schätzung aus der Herzfrequenz, solange das Armband verbunden war. Es zählen nur Tage mit verbrannten und gegessenen Kalorien; heute zählt erst, wenn der Tag vorbei ist.</string>
+    <string name="energy_burned">Verbrannt</string>
+    <string name="energy_eaten">Gegessen</string>
+    <string name="energy_net">Netto</string>
+    <string name="energy_net_per_day">Netto pro Tag</string>
+    <string name="energy_no_intake">In diesem Zeitraum wurden noch keine gegessenen Kalorien erfasst. Importiere eine Ernährungs-CSV unter Datenquellen und öffne diesen Bildschirm erneut.</string>
 </resources>

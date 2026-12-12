@@ -2292,6 +2292,7 @@
     <string name="today_metric_steps">Pasos</string>
     <string name="today_metric_weight">Peso</string>
     <string name="today_metric_calories">Calorías</string>
+    <string name="today_metric_net_energy">Energía neta</string>
     <string name="today_readiness_title">Disposición</string>
     <string name="today_readiness_wear_for_nights">Lleva la pulsera varias noches y aquí aparecerá tu lectura de disposición.</string>
     <string name="today_readiness_signal_hrv">HRV</string>
@@ -2860,4 +2861,17 @@
     <string name="raw_diag_ecg_probe_running">Puede que siga activa una captura en esta correa. El veredicto se registra en el strap log.</string>
     <string name="today_customize_live_session_availability">Aparece hoy si Live Sessions está activado en Ajustes o hay una sesión activa.</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Hoy a tu manera, frecuencia cardíaca para cualquier aplicación e italiano</string>
+    <string name="nav_energy">Energía</string>
+    <string name="energy_subtitle">Calorías ingeridas frente a calorías quemadas.</string>
+    <string name="energy_last_days">Últimos %1$d días</string>
+    <string name="energy_gained">Peso ganado estimado</string>
+    <string name="energy_lost">Grasa perdida estimada</string>
+    <string name="energy_net_line">%1$s kcal netas · %2$d de %3$d días registrados</string>
+    <string name="energy_no_complete_days">Aún no hay días completos. Un día cuenta cuando tiene calorías quemadas e ingeridas.</string>
+    <string name="energy_footnote">El cambio de peso usa 7700 kcal ≈ 1 kg de grasa corporal, una regla aproximada. Quemadas es la estimación de NOOP a partir de la frecuencia cardiaca mientras la pulsera estaba conectada. Solo cuentan los días con calorías quemadas e ingeridas; hoy no cuenta hasta que termine.</string>
+    <string name="energy_burned">Quemadas</string>
+    <string name="energy_eaten">Ingeridas</string>
+    <string name="energy_net">Neto</string>
+    <string name="energy_net_per_day">Neto por día</string>
+    <string name="energy_no_intake">Aún no hay calorías ingeridas en este periodo. Importa un CSV de nutrición en Fuentes de datos y vuelve a abrir esta pantalla.</string>
 </resources>

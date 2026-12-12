@@ -2345,6 +2345,24 @@ class WhoopRepository(
     }
 
     /**
+     * Burned vs eaten per calendar day in `from..to` ("yyyy-MM-dd"), the one read every energy-balance
+     * surface (Energy screen, Today tile) uses so two of them can never disagree. Burned is the resolved
+     * `energy_kcal` series (imported WHOOP export, then NOOP's computed value, then the DailyMetric
+     * column), never Health Connect active energy. Intake is the nutrition CSV `calories_in` series.
+     * Swift twin: `Repository.energyDays`.
+     */
+    suspend fun energyDays(
+        from: String,
+        to: String,
+        strapDeviceId: String = "my-whoop",
+    ): List<com.noop.analytics.EnergyDay> {
+        val burned = resolvedSeries("energy_kcal", "my-whoop", from, to, strapDeviceId).values
+        val intake = metricSeries(com.noop.ingest.NutritionCsvImporter.SOURCE_ID, "calories_in", from, to)
+            .map { it.day to it.value }
+        return com.noop.analytics.EnergyBalance.days(burned, intake, emptyList(), from, to)
+    }
+
+    /**
      * Read one candidate's rows for the window: its metricSeries, plus the matching DailyMetric column
      * for any day the metricSeries doesn't carry (a Bluetooth-only WHOOP 5 user has values in the daily
      * columns but not the long-format series). Ascending by day.

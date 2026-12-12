@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.Exposure
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.TrackChanges
@@ -156,6 +157,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.noop.R
 import com.noop.ai.AiKeyStore
+import com.noop.analytics.EnergyDay
 import com.noop.analytics.Baselines
 import com.noop.analytics.ChargeBaselines
 import com.noop.analytics.BatteryEstimator
@@ -315,6 +317,8 @@ fun TodayScreen(
     // A blank WHOOP 4.0 Steps tile can open calibration directly (#1515). AppRoot binds this to the same
     // nested destination Settings uses; other Steps states continue through [onOpenMetric].
     onOpenStepsCalibration: () -> Unit = {},
+    // The Net Energy Key Metrics tile opens the Energy screen (AppRoot binds Destination.Energy).
+    onOpenEnergy: () -> Unit = {},
     onOpenSleep: () -> Unit = {},
     // Optional Coupled view card (task #43): a tap-through to the WHOOP-style day screen. Defaulted to a
     // no-op so the call site stays compiling; AppRoot binds it to nav.navigate(CoupledView).
@@ -699,6 +703,15 @@ fun TodayScreen(
             (onDevice.keys + imported.keys)
                 .mapNotNull { day -> (imported[day] ?: onDevice[day])?.let { day to it } }.toMap()
         }.getOrDefault(emptyMap())
+    }
+
+    // Net Energy tile: the selected day's burned/eaten via the same `energyDays` funnel as the Energy screen,
+    // re-read when the selected day or the day rows refresh.
+    var netEnergyDay by remember { mutableStateOf<EnergyDay?>(null) }
+    LaunchedEffect(days, selectedDayKey) {
+        netEnergyDay = runCatching {
+            viewModel.repo.energyDays(selectedDayKey, selectedDayKey, viewModel.activeStrapId).firstOrNull()
+        }.getOrNull()
     }
 
     // #616: the Calories tile's 14-day sparkline — the IMPORTED-FIRST resolved series (caloriesByDay),
@@ -1824,6 +1837,7 @@ fun TodayScreen(
                                     importedStepsForDay = importedStepsForDay,
                                     estimatedStepsForDay = stepsEstForDay,
                                     caloriesForDay = caloriesByDay[selectedDayKey],
+                                    netEnergyForDay = netEnergyDay?.net,
                                     caloriesSpark = caloriesSpark,                    // #616: imported-first trend
                                     stepActivityClassForDay = stepActivityClassForDay,
                                     stepsEstimateCaption = stepsEstimateCaption(profileStore),
@@ -1849,6 +1863,7 @@ fun TodayScreen(
                                     windowDays = keyMetricsWindowDays,
                                     onOpenMetric = onOpenMetric,
                                     onOpenStepsCalibration = onOpenStepsCalibration,
+                                    onOpenEnergy = onOpenEnergy,
                                 )
                             }
                         }
@@ -5944,6 +5959,8 @@ private fun MetricGrid(
     // activeKcal ?: NOOP's on-device estimate), so the Calories tile matches the card + detail instead of
     // reading the on-device estimate alone (which left it NO_DATA / inconsistent). Mirrors the steps params.
     caloriesForDay: Double? = null,
+    // The selected day's eaten − burned (kcal) for the Net Energy tile; null (either side missing) shows "—".
+    netEnergyForDay: Double? = null,
     // #616: the Calories tile's imported-first 14-day trend (see caloriesSpark above) — threaded like
     // restSpark because it isn't a plain DailyMetric column (it unions the imported + on-device series).
     caloriesSpark: List<Double> = emptyList(),
@@ -5984,6 +6001,7 @@ private fun MetricGrid(
     onOpenMetric: (String) -> Unit = {},
     // Exception for the actionable blank WHOOP 4.0 state: it opens the canonical calibration screen.
     onOpenStepsCalibration: () -> Unit = {},
+    onOpenEnergy: () -> Unit = {},
 ) {
     val realStepsForDay = d?.steps ?: importedStepsForDay
     val stepsOpenCalibration = stepsTileShouldOpenCalibration(
@@ -6142,6 +6160,18 @@ private fun MetricGrid(
                 spark = caloriesSpark,   // #616: imported-first trend (was missing → no trend line)
             )
         },
+        KeyMetric.NET_ENERGY to KeyTileData(
+            label = uiString(R.string.today_metric_net_energy),
+            value = netEnergyTileValue(netEnergyForDay) ?: NO_DATA,
+            unit = if (netEnergyForDay != null) "kcal" else "",
+            // Surplus red, deficit green (same tints as the Energy screen); no data stays neutral amber.
+            tint = when {
+                netEnergyForDay == null -> Palette.metricAmber
+                netEnergyForDay > 0 -> Palette.statusCritical
+                else -> Palette.statusPositive
+            },
+            frac = netEnergyForDay?.let { (kotlin.math.abs(it) / 1000.0).coerceIn(0.0, 1.0) },
+        ),
         KeyMetric.SKIN_TEMP to run {
             // Added 2026-08-24 (queue 11c follow-up): first Key Metrics appearance for Skin Temp — was
             // already a "Your Cards" tile (DashboardCard.SKIN_TEMP), never a Key Metrics one. Same
@@ -6189,6 +6219,7 @@ private fun MetricGrid(
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.
         KeyMetric.SKIN_TEMP -> ({ onOpenMetric("skin") })
+        KeyMetric.NET_ENERGY -> onOpenEnergy
     }
     // S5: slice from the FRONT of the saved order so a pinned/selected tile is never dropped or reordered
     // (#251); only the tail folds behind the expander. Mirrors the iOS visibleKeyMetrics prefix(cap).
@@ -6253,6 +6284,15 @@ internal fun stepsTileShouldOpenCalibration(
     calibrationPrompt: String?,
 ): Boolean = realSteps == null && estimatedSteps == null && calibrationPrompt != null
 
+/** Net Energy tile value: signed whole kcal ("+120" surplus, "-300" deficit), null when eaten or burned is missing.
+ *  Swift twin: the `net.map { n in n > 0 ? "+\(Int(n.rounded()))" : "\(Int(n.rounded()))" }` in the tile. */
+internal fun netEnergyTileValue(net: Double?): String? =
+    net?.let { n ->
+        // Half away from zero, like Swift `rounded()`.
+        val r = (Math.signum(n) * Math.floor(Math.abs(n) + 0.5)).toLong()
+        if (n > 0) "+$r" else "$r"
+    }
+
 /** One compact Key-Metrics tile's data: iOS `ktile`(label, value, unit, tint, frac). [spark] is the
  *  trailing trend series (oldest→newest) the DETAILED tile style graphs, capped at render to the editor's
  *  chosen window; empty hides the graph (a metric with no windowed series — Steps/Weight/Calories —
@@ -6286,6 +6326,7 @@ private fun keyMetricIcon(metric: KeyMetric): ImageVector = when (metric) {
     KeyMetric.CALORIES -> Icons.Filled.LocalFireDepartment
     // Same glyph the sibling "Your Cards" tile (DashboardCard.SKIN_TEMP) already uses.
     KeyMetric.SKIN_TEMP -> Icons.Filled.Thermostat
+    KeyMetric.NET_ENERGY -> Icons.Filled.Exposure
 }
 
 /**

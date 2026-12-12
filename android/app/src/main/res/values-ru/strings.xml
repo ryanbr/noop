@@ -2247,6 +2247,7 @@
     <string name="today_metric_steps">Шаги</string>
     <string name="today_metric_weight">Вес</string>
     <string name="today_metric_calories">Калории</string>
+    <string name="today_metric_net_energy">Чистая энергия</string>
     <string name="today_readiness_title">Готовность</string>
     <string name="today_readiness_wear_for_nights">Поносите браслет несколько ночей, и ваш показатель готовности появится здесь.</string>
     <string name="today_readiness_signal_hrv">ВСР</string>
@@ -2755,4 +2756,17 @@
     <string name="raw_diag_ecg_probe_running">На этом ремешке запись может всё ещё идти. Результат попадёт в strap log.</string>
     <string name="today_customize_live_session_availability">Появляется сегодня, если сессии в реальном времени включены в Настройках или сеанс уже активен.</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">«Сегодня» на ваш вкус, пульс для любого приложения и итальянский язык</string>
+    <string name="nav_energy">Энергия</string>
+    <string name="energy_subtitle">Съеденные калории против сожжённых.</string>
+    <string name="energy_last_days">Последние %1$d дн.</string>
+    <string name="energy_gained">Оценка набранного веса</string>
+    <string name="energy_lost">Оценка сожжённого жира</string>
+    <string name="energy_net_line">%1$s ккал нетто · записано %2$d из %3$d дн.</string>
+    <string name="energy_no_complete_days">Полных дней пока нет. День учитывается, когда в нём есть и сожжённые, и съеденные калории.</string>
+    <string name="energy_footnote">Изменение веса считается по правилу 7700 ккал ≈ 1 кг жира, это грубая оценка. Сожжённые — оценка NOOP по пульсу, пока браслет был подключён. Учитываются только дни, где есть и сожжённые, и съеденные калории; сегодняшний день не учитывается, пока не закончится.</string>
+    <string name="energy_burned">Сожжено</string>
+    <string name="energy_eaten">Съедено</string>
+    <string name="energy_net">Нетто</string>
+    <string name="energy_net_per_day">Нетто за день</string>
+    <string name="energy_no_intake">За этот период съеденных калорий пока нет. Импортируйте CSV с питанием в разделе «Источники данных» и снова откройте этот экран.</string>
 </resources>

@@ -2212,6 +2212,7 @@
     <string name="today_metric_steps">步数</string>
     <string name="today_metric_weight">体重</string>
     <string name="today_metric_calories">卡路里</string>
+    <string name="today_metric_net_energy">净能量</string>
     <string name="today_readiness_title">准备度</string>
     <string name="today_readiness_wear_for_nights">佩戴腕带数晚以建立个人基线。</string>
     <string name="today_readiness_signal_hrv">HRV</string>
@@ -2830,4 +2831,17 @@
     <string name="raw_diag_ecg_probe_running">此腕带上可能仍在采集。结论会写入 strap log。</string>
     <string name="today_customize_live_session_availability">在设置中启用Live Sessions 实时记录或有正在进行的训练时，今天会显示此部分。</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">自定义「今天」页面、任何应用都能读取的心率，以及意大利语</string>
+    <string name="nav_energy">能量</string>
+    <string name="energy_subtitle">摄入热量与消耗热量的对比。</string>
+    <string name="energy_last_days">最近 %1$d 天</string>
+    <string name="energy_gained">估计增加的体重</string>
+    <string name="energy_lost">估计减少的脂肪</string>
+    <string name="energy_net_line">净 %1$s 千卡 · 已记录 %2$d/%3$d 天</string>
+    <string name="energy_no_complete_days">还没有完整的日期。同时有消耗和摄入的日期才会计入。</string>
+    <string name="energy_footnote">体重变化按 7700 千卡 ≈ 1 千克体脂估算，仅为粗略经验法则。消耗为 NOOP 在手环连接期间根据心率的估算值。只统计同时有消耗和摄入的日期；今天结束前不计入。</string>
+    <string name="energy_burned">消耗</string>
+    <string name="energy_eaten">摄入</string>
+    <string name="energy_net">净值</string>
+    <string name="energy_net_per_day">每日净值</string>
+    <string name="energy_no_intake">此时间范围内还没有摄入热量。请在“数据来源”中导入营养 CSV，然后重新打开此页面。</string>
 </resources>
