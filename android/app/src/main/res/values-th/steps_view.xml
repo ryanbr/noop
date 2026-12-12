@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="steps_history">ประวัติการเดินเท้าของคุณ</string>
+    <string name="steps_loading">การโหลดประวัติขั้นตอน</string>
+    <string name="steps_loading_title">กำลังโหลด…</string>
+    <string name="steps_empty_title">ยังไม่มีการอ่านขั้นตอน</string>
+    <string name="steps_empty_body">การบันทึกหรือนำเข้าจำนวนขั้นตอนจะปรากฏที่นี่</string>
+    <string name="steps_empty_range">ไม่มีขั้นตอนที่บันทึกไว้ในช่วงนี้ เลือกระยะยาวกว่า</string>
+    <string name="steps_ranges_hint">ระยะเวลาที่ยาวขึ้นตามวันที่บันทึกขึ้น</string>
+    <string name="steps_as_of">ตั้งแต่ %1$s</string>
+    <string name="steps_latest">ล่าสุด</string>
+    <string name="steps_readings">การอ่าน</string>
+    <string name="steps_min">ขั้นต่ำ</string>
+    <string name="steps_avg">ค่าเฉลี่ย</string>
+    <string name="steps_max">สูงสุด</string>
+    <string name="steps_unit">จำนวนก้าว</string>
+    <string name="steps_value">%1$s ก้าวเดิน</string>
+    <string name="steps_mean_value">%1$s ขั้นตอนเฉลี่ยต่อวันที่บันทึก</string>
+    <string name="steps_chart_mean">Avg. %1$s ขั้นตอน/วัน</string>
+    <string name="steps_week_of">สัปดาห์ของ %1$s</string>
+    <string name="steps_chart_summary">ขั้นบันได %1$d บาร์ %2$s</string>
+    <string name="steps_no_data">ขั้นตอน ไม่มีข้อมูล</string>
+    <string name="steps_average_30">สถานที่เฉลี่ย 30 วัน</string>
+    <string name="steps_average_subtitle">สูงเฉลี่ยใน 30 วันที่ผ่านมา</string>
+    <string name="steps_average_coverage">%1$d 30 วันที่บันทึก</string>
+    <string-array name="steps_ranges">
+        <item>1 สัปดาห์</item>
+        <item>2 สัปดาห์</item>
+        <item>3 สัปดาห์</item>
+        <item>1 เดือน</item>
+        <item>3 เดือน</item>
+        <item>6 เดือน</item>
+        <item>1 ปี</item>
+        <item>ทั้งหมด</item>
+    </string-array>
+</resources>

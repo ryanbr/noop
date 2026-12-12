@@ -535,7 +535,10 @@ def android_ui_string_concatenations(
 # Keys that are deliberately identical in every language, so their absence from a locale file is not
 # a gap. ONE definition: both the hard-gated focus locales and the #844 discovered ones subtract this,
 # and a second copy would let the two paths disagree the moment anyone adds a key here.
-ANDROID_EXEMPT_KEYS = {"app_name"}  # brand name
+ANDROID_EXEMPT_KEYS = {
+    "app_name",  # Brand name.
+    "ground_truth_marker_now_button",  # Numeric marker, declared translatable="false".
+}
 
 
 def android_strings_xml_gaps(read: Reader | None = None) -> dict[str, set[str]]:

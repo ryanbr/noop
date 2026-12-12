@@ -213,6 +213,7 @@ targets:
           - "Resources/Info.plist"
           - "Resources/Strand.entitlements"
           - "Resources/Assets.xcassets"
+          - "Resources/th.lproj"
           - "App/StrandApp.swift"
           - "App/RootView.swift"
           # ContentView embeds RootView() (the macOS NavigationSplitView sidebar shell), which is
