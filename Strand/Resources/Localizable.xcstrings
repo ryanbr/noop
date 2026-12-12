@@ -219369,6 +219369,28 @@
         }
       }
     },
+    "Fast mode" : { "localizations" : {
+        "de": {"stringUnit": {"state": "translated", "value": "Schnellmodus"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Modo rápido"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Mode rapide"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Modalità veloce"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Tryb szybki"}},
+        "pt-PT": {"stringUnit": {"state": "translated", "value": "Modo rápido"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Быстрый режим"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "快速模式"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "快速模式"}}
+    } },
+    "Fast mode uses higher OpenAI API rates." : { "localizations" : {
+        "de": {"stringUnit": {"state": "translated", "value": "Im Schnellmodus gelten höhere OpenAI-API-Tarife."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El modo rápido aplica tarifas más altas de la API de OpenAI."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le mode rapide applique des tarifs API OpenAI plus élevés."}},
+        "it": {"stringUnit": {"state": "translated", "value": "La modalità veloce applica tariffe API OpenAI più elevate."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "W trybie szybkim obowiązują wyższe stawki API OpenAI."}},
+        "pt-PT": {"stringUnit": {"state": "translated", "value": "No modo rápido, aplicam-se preços mais elevados da API da OpenAI."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "В быстром режиме действуют повышенные тарифы API OpenAI."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "快速模式采用较高的 OpenAI API 费率。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "快速模式採用較高的 OpenAI API 費率。"}}
+    } },
     "On: your charge, rest, HRV and workouts are sent to the provider, each workout with its sport, duration, distance and heart rate." : { "localizations" : {
         "de": {"stringUnit": {"state": "translated", "value": "An: Ladung, Erholung, HRV und Workouts gehen an den Anbieter, jedes Workout mit Sportart, Dauer, Distanz und Herzfrequenz."}},
         "en": {"stringUnit": {"state": "translated", "value": "On: your charge, rest, HRV and workouts are sent to the provider, each workout with its sport, duration, distance and heart rate."}},

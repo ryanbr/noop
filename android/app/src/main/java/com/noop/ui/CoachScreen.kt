@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noop.ai.AiProvider
+import com.noop.ai.CoachModelChoice
 import com.noop.ai.ChatMsg
 import com.noop.ai.CustomAiAuthHeader
 
@@ -120,7 +122,7 @@ fun CoachScreen(vm: CoachViewModel = viewModel(), onOpenSettings: () -> Unit = {
 private fun CoachSetup(vm: CoachViewModel) {
     val context = LocalContext.current
     val provider by vm.provider.collectAsStateWithLifecycle()
-    val model by vm.model.collectAsStateWithLifecycle()
+    val modelChoice by vm.modelChoice.collectAsStateWithLifecycle()
     val availableModels by vm.availableModels.collectAsStateWithLifecycle()
     val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle()
     val customBaseUrl by vm.customBaseUrl.collectAsStateWithLifecycle()
@@ -208,8 +210,9 @@ private fun CoachSetup(vm: CoachViewModel) {
                     )
                 }
                 ModelDropdown(
+                    provider = provider,
                     models = availableModels,
-                    selected = model,
+                    selected = modelChoice,
                     onSelect = { vm.selectModel(context, it) },
                 )
             }
@@ -274,7 +277,7 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit) {
     // Also controls the editor's rejection hint when the wearer opens Update key manually.
     val keyRejected by vm.keyRejected.collectAsStateWithLifecycle()
     val provider by vm.provider.collectAsStateWithLifecycle()
-    val model by vm.model.collectAsStateWithLifecycle()
+    val modelChoice by vm.modelChoice.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     // K15: the composer draft is persisted to SharedPreferences so it survives an app relaunch.
     // Restored on first composition, saved on every change. Keyed identically to the iOS twin.
@@ -344,7 +347,10 @@ private fun CoachChat(vm: CoachViewModel, onOpenSettings: () -> Unit) {
                 // keep their intrinsic single-line width so they can never be squeezed into a vertical
                 // stack (#1074).
                 StatePill(
-                    title = uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, provider.displayName, model),
+                    title = uiString(
+                        R.string.l10n_coach_screen_provider_displayname_model_8b39f761,
+                        provider.displayName, modelChoice.displayName(),
+                    ),
                     tone = StrandTone.Accent, showsDot = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -688,14 +694,17 @@ private fun SuggestedPrompts(prompts: List<String>, onPick: (String) -> Unit) {
 
 @Composable
 internal fun ModelDropdown(
+    provider: AiProvider,
     models: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
+    selected: CoachModelChoice,
+    onSelect: (CoachModelChoice) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     val triggerInteraction = remember { MutableInteractionSource() }
+    val choices = provider.modelChoices(models)
+    val selectedLabel = selected.displayName()
     Box {
         Row(
             modifier = Modifier
@@ -706,10 +715,10 @@ internal fun ModelDropdown(
                 .liquidPress(triggerInteraction)
                 .clickable(interactionSource = triggerInteraction, indication = null) { expanded = true }
                 .padding(horizontal = 14.dp, vertical = 12.dp)
-                .semantics { contentDescription = uiString(R.string.l10n_coach_screen_model_selected_tap_to_change_043056c1, selected) },
+                .semantics { contentDescription = uiString(R.string.l10n_coach_screen_model_selected_tap_to_change_043056c1, selectedLabel) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(selected, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+            Text(selectedLabel, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Palette.textSecondary)
         }
         DropdownMenu(
@@ -717,19 +726,21 @@ internal fun ModelDropdown(
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(Palette.surfaceOverlay),
         ) {
-            models.forEach { m ->
+            choices.forEach { choice ->
+                val isSelected = choice == selected
                 DropdownMenuItem(
                     text = {
                         Text(
-                            m,
+                            choice.displayName(),
                             style = NoopType.body,
-                            color = if (m == selected) Palette.accent else Palette.textPrimary,
+                            color = if (isSelected) Palette.accent else Palette.textPrimary,
                         )
                     },
                     onClick = {
-                        onSelect(m)
+                        onSelect(choice)
                         expanded = false
                     },
+                    modifier = Modifier.semantics { this.selected = isSelected },
                 )
             }
             // Free-text escape hatch, any model id the provider accepts can be entered.
@@ -743,17 +754,28 @@ internal fun ModelDropdown(
         }
     }
 
+    if (choices.any { it.fastMode }) {
+        Text(
+            stringResource(R.string.coach_fast_mode_description),
+            style = NoopType.footnote,
+            color = Palette.textTertiary,
+        )
+    }
+
     if (showCustom) {
         CustomModelDialog(
-            initial = selected,
+            initial = selected.id,
             onDismiss = { showCustom = false },
             onConfirm = { id ->
                 showCustom = false
-                if (id.isNotBlank()) onSelect(id)
+                if (id.isNotBlank()) onSelect(CoachModelChoice(id))
             },
         )
     }
 }
+
+internal fun CoachModelChoice.displayName(): String =
+    if (fastMode) "$id · ${uiString(R.string.coach_fast_mode)}" else id
 
 // MARK: - Custom model dialog (free-text id)
 

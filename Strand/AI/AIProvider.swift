@@ -1,6 +1,15 @@
 import Foundation
 import StrandAnalytics
 
+struct CoachModelChoice: Hashable {
+    let id: String
+    var fastMode = false
+
+    var displayName: String {
+        fastMode ? "\(id) · \(String(localized: "Fast mode"))" : id
+    }
+}
+
 // MARK: - Provider enum
 
 enum AIProvider: String, CaseIterable, Identifiable {
@@ -22,7 +31,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
 
     var defaultModel: String {
         switch self {
-        case .openAI:    return "gpt-5-mini"
+        case .openAI:    return "gpt-6.1-terra"
         case .anthropic: return "claude-sonnet-4-6"
         case .gemini:    return "gemini-flash-latest"   // stable alias → current Flash, no version churn (#400)
         case .custom:    return ""   // the user picks the model their server serves
@@ -37,23 +46,19 @@ enum AIProvider: String, CaseIterable, Identifiable {
             // Pinned ids, not aliases: OpenAI has no stable per-tier "-latest" alias the way Gemini
             // does (#400), so this list is bumped by hand. `refreshModels()` merges the live /models
             // catalogue, which stays the authority for anything released after this.
-            //
-            // The reasoning tiers (o3, o4-mini) and the GPT-5 family reject `temperature` and
-            // `max_tokens`. Nothing special is needed for them here: the request path sends the
-            // classic parameters, and on a 400 naming one of them retries with
-            // `max_completion_tokens` and no temperature (see AiCoach's modernParams leg). The cost
-            // is one extra round trip on the first message, not a per-model table to maintain.
             return [
-                "gpt-5",
-                "gpt-5-mini",
-                "gpt-5-nano",
+                "gpt-6.3-astra",
+                "gpt-6.2-astra",
+                "gpt-6.2-sol",
+                "gpt-6.1-sol",
+                "gpt-6.1-terra",
+                "gpt-6-astra",
+                "gpt-6-sol",
+                "gpt-6-luna",
                 "gpt-4.1",
                 "gpt-4.1-mini",
-                "gpt-4.1-nano",
                 "gpt-4o",
-                "gpt-4o-mini",
-                "o3",
-                "o4-mini"
+                "gpt-4o-mini"
             ]
         case .anthropic:
             return [
@@ -88,6 +93,26 @@ enum AIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Eligibility for the text Coach. Provider model lists also advertise IDs for other endpoints.
+    func isCoachModel(_ id: String) -> Bool {
+        switch self {
+        case .openAI:
+            let base = id.hasPrefix("ft:") ? String(id.split(separator: ":").dropFirst().first ?? "") : id
+            guard base == "chat-latest" || (base.hasPrefix("gpt-") && base.dropFirst(4).first?.isNumber == true) else {
+                return false
+            }
+            let retired = ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-4.1-nano",
+                           "gpt-4.5-preview", "gpt-4o-2024-05-13", "gpt-5.2-chat-latest"]
+            let specialized = ["-audio", "-realtime", "-tts", "-transcribe", "-search", "-codex",
+                               "-deep-research", "-healthcare", "-cyber", "-rosalind", "-instruct", "-pro"]
+            return base != "gpt-4" && !base.hasPrefix("gpt-4-")
+                && !retired.contains { base == $0 || base.hasPrefix($0 + "-20") }
+                && !specialized.contains { base.contains($0) }
+        case .anthropic, .gemini, .custom:
+            return !id.isEmpty
+        }
+    }
+
     var modelsEndpoint: URL {
         switch self {
         case .openAI:    return URL(string: "https://api.openai.com/v1/models")!
@@ -96,6 +121,22 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .custom:    return AIProvider.customURL(path: "/models")
         }
     }
+
+    func supportsFastMode(_ model: String) -> Bool {
+        self == .openAI && Self.openAIFastModels.contains(model)
+    }
+
+    func modelChoices(for ids: [String]) -> [CoachModelChoice] {
+        ids.flatMap { id in
+            let standard = CoachModelChoice(id: id)
+            return supportsFastMode(id) ? [standard, CoachModelChoice(id: id, fastMode: true)] : [standard]
+        }
+    }
+
+    private static let openAIFastModels: Set<String> = [
+        "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra",
+        "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"
+    ]
 
     var client: any AIProviderClient {
         switch self {

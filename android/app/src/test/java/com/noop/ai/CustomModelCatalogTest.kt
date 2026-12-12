@@ -28,16 +28,21 @@ class CustomModelCatalogTest {
         val body = """
             {
               "data": [
-                {"id": "gpt-5"},
-                {"id": "o4-mini"},
+                {"id": "gpt-4o", "shutdown_date": "2027-01-14"},
+                {"id": "gpt-6.3-astra"},
+                {"id": "gpt-5.5", "shutdown_date": "2026-12-12"},
+                {"id": "gpt-4.1-nano"},
+                {"id": "gpt-4o-mini-transcribe"},
+                {"id": "gpt-image-2.6-sunburst"},
+                {"id": "o3-mini"},
                 {"id": "text-embedding-3-large"}
               ]
             }
         """.trimIndent()
 
         assertEquals(
-            listOf("gpt-5", "o4-mini"),
-            AiCoach.parseOpenAiCompatibleModels(AiProvider.OPENAI, body),
+            listOf("gpt-4o", "gpt-6.3-astra"),
+            AiCoach.parseOpenAiCompatibleModels(AiProvider.OPENAI, body, utcToday = "2026-12-12"),
         )
     }
 }

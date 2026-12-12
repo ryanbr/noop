@@ -10,6 +10,7 @@ import com.noop.ai.AiKeyRejectedException
 import com.noop.ai.AiKeyStore
 import com.noop.ai.AiProvider
 import com.noop.ai.ChatMsg
+import com.noop.ai.CoachModelChoice
 import com.noop.ai.CustomAiAuthHeader
 import com.noop.R
 import com.noop.data.CoachMessageRow
@@ -74,13 +75,13 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     /** The currently selected provider. Persisted across launches. */
     val provider: StateFlow<AiProvider> = _provider.asStateFlow()
 
-    private val _model = MutableStateFlow(
-        AiKeyStore.readModel(app.applicationContext, _provider.value)
+    private val _modelChoice = MutableStateFlow(
+        AiKeyStore.readModelChoice(app.applicationContext, _provider.value)
     )
-    /** The currently selected model id. Persisted per provider. May be a custom/live id. */
-    val model: StateFlow<String> = _model.asStateFlow()
+    /** The model ID and processing tier chosen for the current provider. */
+    val modelChoice: StateFlow<CoachModelChoice> = _modelChoice.asStateFlow()
 
-    private val _availableModels = MutableStateFlow(seedModels(_provider.value, _model.value))
+    private val _availableModels = MutableStateFlow(seedModels(_provider.value, _modelChoice.value.id))
     /**
      * The models offered in the picker for the current provider: the provider's curated list,
      * plus any live-fetched ids merged in, plus the currently-selected id if it's a custom one.
@@ -228,23 +229,28 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         _keyRejected.value = false
         _provider.value = p
         AiKeyStore.saveProvider(ctx, p)
-        val resolved = AiKeyStore.readModel(ctx, p)
-        _model.value = resolved
-        AiKeyStore.saveModel(ctx, p, resolved)
+        val resolved = AiKeyStore.readModelChoice(ctx, p)
+        _modelChoice.value = resolved
+        AiKeyStore.saveModelChoice(ctx, p, resolved)
         // Reset the picker to the new provider's catalogue (plus the resolved id if custom).
-        _availableModels.value = seedModels(p, resolved)
+        _availableModels.value = seedModels(p, resolved.id)
     }
 
     /**
-     * Choose a model id and persist it for the current provider. Any non-blank id is accepted
-     * (curated, live-fetched, or a custom id typed by the user); a brand-new custom id is also
-     * merged into [availableModels] so it shows in the picker.
+     * Choose a compatible model and tier for the current provider. Add typed model IDs
+     * to [availableModels] so they show in the picker.
      */
-    fun selectModel(ctx: Context, m: String) {
-        val id = m.trim()
+    fun selectModel(ctx: Context, choice: CoachModelChoice) {
+        val id = choice.id.trim()
         if (id.isEmpty()) return
-        _model.value = id
-        AiKeyStore.saveModel(ctx, _provider.value, id)
+        if (!_provider.value.isCoachModel(id)) {
+            _keyRejected.value = false
+            _error.value = "Choose a text chat model available for this provider."
+            return
+        }
+        val selection = CoachModelChoice(id, choice.fastMode && _provider.value.supportsFastMode(id))
+        _modelChoice.value = selection
+        AiKeyStore.saveModelChoice(ctx, _provider.value, selection)
         if (!_availableModels.value.contains(id)) {
             _availableModels.value = _availableModels.value + id
         }
@@ -279,8 +285,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     val merged = (_availableModels.value + live).distinct()
                     _availableModels.value = merged
                     // For Custom there's no curated/default model, adopt the first the server lists.
-                    if (p == AiProvider.CUSTOM && _model.value.isBlank() && merged.isNotEmpty()) {
-                        selectModel(appCtx, merged.first())
+                    if (p == AiProvider.CUSTOM && _modelChoice.value.id.isBlank() && merged.isNotEmpty()) {
+                        selectModel(appCtx, CoachModelChoice(merged.first()))
                     }
                     // Stamp only on a pull that actually returned something, so a provider that is
                     // down does not buy itself a week of silence from [refreshModelsIfStale]. An empty
@@ -479,15 +485,17 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 // must not be able to survive in memory on the one call that egresses data.
                 val consentNow = AiKeyStore.readConsent(appCtx)
                 _consent.value = consentNow
+                val selection = _modelChoice.value
                 aiCoach.chatStream(
                     ctx = appCtx,
                     history = _messages.value.dropLast(1), // exclude the placeholder
                     provider = _provider.value,
-                    model = _model.value,
+                    model = selection.id,
                     consent = consentNow,
                     customBaseUrl = _customBaseUrl.value,
                     customAuthHeader = _customAuthHeader.value,
                     includeSignals = consentNow && NoopPrefs.coachSignals(appCtx),
+                    fastMode = selection.fastMode,
                 ) { delta ->
                     accumulated += delta
                     // Replace the placeholder's text with the accumulated stream so far.

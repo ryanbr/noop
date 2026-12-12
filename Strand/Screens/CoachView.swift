@@ -49,9 +49,6 @@ struct CoachView: View {
     @StateObject private var voiceInput = CoachVoiceInput()
     #endif
 
-    /// Sentinel tag for the "Custom…" entry in the model Picker.
-    private let customModelTag = "__custom__"
-
     /// Contextual suggestion chips, derived from today's bands by `AICoachEngine.suggestions`
     /// (→ `CoachSuggestions`). Falls back to a stable generic set when there is no data. Recomputed
     /// on each body evaluation so a fresh sync immediately updates the chips.
@@ -311,7 +308,7 @@ struct CoachView: View {
         }
     }
 
-    /// Model selector: a Picker over `coach.availableModels` with a free-text "Custom…" path and a
+    /// Model selector: a Picker over the model choices with a free-text "Custom…" path and a
     /// "Refresh models" button that fetches the provider's live list.
     private var modelSelector: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -333,16 +330,21 @@ struct CoachView: View {
             }
 
             Picker("Model", selection: modelPickerSelection) {
-                ForEach(coach.availableModels, id: \.self) { m in
-                    Text(m).tag(m)
+                ForEach(coach.modelChoices, id: \.self) { choice in
+                    Text(choice.displayName).tag(Optional(choice))
                 }
                 Divider()
-                Text("Custom…").tag(customModelTag)
+                Text("Custom…").tag(nil as CoachModelChoice?)
             }
             .labelsHidden()
             .pickerStyle(.menu)
-            .fixedSize()
             .accessibilityLabel("Model")
+
+            if coach.modelChoices.contains(where: \.fastMode) {
+                Text("Fast mode uses higher OpenAI API rates.")
+                    .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if customModel {
                 HStack(spacing: 8) {
@@ -367,18 +369,16 @@ struct CoachView: View {
         }
     }
 
-    /// Bridges the model Picker to `coach.model`, with a "Custom…" sentinel that opens the free-text
-    /// field instead of selecting a real id.
-    private var modelPickerSelection: Binding<String> {
+    private var modelPickerSelection: Binding<CoachModelChoice?> {
         Binding(
-            get: { customModel ? customModelTag : coach.model },
+            get: { customModel ? nil : coach.modelChoice },
             set: { newValue in
-                if newValue == customModelTag {
+                if let newValue {
+                    customModel = false
+                    coach.selectModel(newValue)
+                } else {
                     customModel = true
                     if customModelDraft.isEmpty { customModelDraft = coach.model }
-                } else {
-                    customModel = false
-                    coach.model = newValue
                 }
             }
         )
@@ -387,7 +387,7 @@ struct CoachView: View {
     private func applyCustomModel() {
         let trimmed = customModelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        coach.setCustomModel(trimmed)
+        coach.selectModel(CoachModelChoice(id: trimmed))
         customModel = false
     }
 
@@ -395,7 +395,7 @@ struct CoachView: View {
 
     private var connectedHeader: some View {
         HStack(spacing: 10) {
-            StatePill("\(coach.provider.displayName) · \(coach.model)", tone: .accent, showsDot: true)
+            StatePill("\(coach.provider.displayName) · \(coach.modelChoice.displayName)", tone: .accent, showsDot: true)
             Spacer()
             if coach.sending {
                 StatePill("Thinking", tone: .accent, pulsing: true)
