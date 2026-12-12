@@ -2305,6 +2305,7 @@
     <string name="today_metric_steps">Schritte</string>
     <string name="today_metric_weight">Gewicht</string>
     <string name="today_metric_calories">Kalorien</string>
+    <string name="today_metric_net_energy">Nettoenergie</string>
     <string name="today_readiness_title">Bereitschaft</string>
     <string name="today_readiness_wear_for_nights">Trage das Band einige Nächte; danach erscheint hier deine Bereitschaftseinschätzung.</string>
     <string name="today_readiness_signal_hrv">HRV</string>

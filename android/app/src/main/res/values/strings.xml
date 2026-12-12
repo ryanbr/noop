@@ -2413,6 +2413,7 @@
     <string name="today_metric_steps">Steps</string>
     <string name="today_metric_weight">Weight</string>
     <string name="today_metric_calories">Calories</string>
+    <string name="today_metric_net_energy">Net Energy</string>
     <string name="today_readiness_title">Readiness</string>
     <string name="today_readiness_wear_for_nights">Wear the strap for a few nights and your readiness read will appear here.</string>
     <string name="today_readiness_signal_hrv">HRV</string>

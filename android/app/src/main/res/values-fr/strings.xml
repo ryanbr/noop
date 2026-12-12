@@ -2291,6 +2291,7 @@
     <string name="today_metric_steps">Pas</string>
     <string name="today_metric_weight">Poids</string>
     <string name="today_metric_calories">Calories</string>
+    <string name="today_metric_net_energy">Énergie nette</string>
     <string name="today_readiness_title">Préparation</string>
     <string name="today_readiness_wear_for_nights">Portez le bracelet quelques nuits et votre lecture de préparation apparaîtra ici.</string>
     <string name="today_readiness_signal_hrv">HRV</string>

@@ -36,7 +36,10 @@ enum class KeyMetric(val raw: String, @StringRes val titleRes: Int) {
     // DashboardCard.SKIN_TEMP's own title resource rather than adding a new one. New case, NOT added
     // to defaultOrder below, so an existing user's saved layout (and a fresh install's default) is
     // byte-identical to before; only opts in via the layout editor.
-    SKIN_TEMP("skinTemp", R.string.today_card_skin_temp);
+    SKIN_TEMP("skinTemp", R.string.today_card_skin_temp),
+    // The selected day's calories eaten minus burned. NOT in defaultOrder, so existing layouts are
+    // unchanged; opt in via the layout editor. Raw is byte-identical to Swift `KeyMetric.netEnergy`.
+    NET_ENERGY("netEnergy", R.string.today_metric_net_energy);
 
     companion object {
         fun fromRaw(raw: String?): KeyMetric? = entries.firstOrNull { it.raw == raw }

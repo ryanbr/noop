@@ -2292,6 +2292,7 @@
     <string name="today_metric_steps">Pasos</string>
     <string name="today_metric_weight">Peso</string>
     <string name="today_metric_calories">Calorías</string>
+    <string name="today_metric_net_energy">Energía neta</string>
     <string name="today_readiness_title">Disposición</string>
     <string name="today_readiness_wear_for_nights">Lleva la pulsera varias noches y aquí aparecerá tu lectura de disposición.</string>
     <string name="today_readiness_signal_hrv">HRV</string>

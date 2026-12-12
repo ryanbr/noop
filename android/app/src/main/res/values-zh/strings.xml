@@ -2212,6 +2212,7 @@
     <string name="today_metric_steps">步数</string>
     <string name="today_metric_weight">体重</string>
     <string name="today_metric_calories">卡路里</string>
+    <string name="today_metric_net_energy">净能量</string>
     <string name="today_readiness_title">准备度</string>
     <string name="today_readiness_wear_for_nights">佩戴腕带数晚以建立个人基线。</string>
     <string name="today_readiness_signal_hrv">HRV</string>

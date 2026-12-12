@@ -2247,6 +2247,7 @@
     <string name="today_metric_steps">Шаги</string>
     <string name="today_metric_weight">Вес</string>
     <string name="today_metric_calories">Калории</string>
+    <string name="today_metric_net_energy">Чистая энергия</string>
     <string name="today_readiness_title">Готовность</string>
     <string name="today_readiness_wear_for_nights">Поносите браслет несколько ночей, и ваш показатель готовности появится здесь.</string>
     <string name="today_readiness_signal_hrv">ВСР</string>

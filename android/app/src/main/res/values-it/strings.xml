@@ -2357,6 +2357,7 @@
     <string name="today_metric_steps">Passi</string>
     <string name="today_metric_weight">Peso</string>
     <string name="today_metric_calories">Calorie</string>
+    <string name="today_metric_net_energy">Energia netta</string>
     <string name="today_readiness_title">Prontezza</string>
     <string name="today_readiness_wear_for_nights">Indossa la fascia per qualche notte e la tua lettura di prontezza apparirà qui.</string>
     <string name="today_readiness_signal_hrv">HRV</string>

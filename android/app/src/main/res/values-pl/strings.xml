@@ -2290,6 +2290,7 @@
     <string name="today_metric_steps">Kroki</string>
     <string name="today_metric_weight">Masa ciała</string>
     <string name="today_metric_calories">Kalorie</string>
+    <string name="today_metric_net_energy">Energia netto</string>
     <string name="today_readiness_title">Gotowość</string>
     <string name="today_readiness_wear_for_nights">Noś opaskę przez kilka nocy, aby zbudować swoją bazę.</string>
     <string name="today_readiness_signal_hrv">HRV</string>
