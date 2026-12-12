@@ -21,7 +21,8 @@ enum class AppLanguage(val storageValue: String?, val autonym: String) {
     ITALIAN("it", "Italiano"),
     PORTUGUESE("pt-PT", "Português"),
     POLISH("pl", "Polski"),
-    CHINESE("zh", "中文");
+    CHINESE("zh", "中文"),
+    THAI("th", "ไทย");
 
     companion object {
         fun fromStorage(raw: String?): AppLanguage =
@@ -48,7 +49,7 @@ object AppLanguagePrefs {
     fun wrap(context: Context): Context {
         val language = selected(context)
         val locales = localesFor(language)
-        Locale.setDefault(locales[0])
+        setDefaultLocale(locales[0])
         if (language == AppLanguage.SYSTEM) return context
 
         val configuration = Configuration(context.resources.configuration)
@@ -68,7 +69,7 @@ object AppLanguagePrefs {
         val configuration = Configuration(appResources.configuration)
         val locales = localesFor(language)
         configuration.setLocales(locales)
-        Locale.setDefault(locales[0])
+        setDefaultLocale(locales[0])
         @Suppress("DEPRECATION")
         appResources.updateConfiguration(configuration, appResources.displayMetrics)
     }
@@ -79,5 +80,16 @@ object AppLanguagePrefs {
             return if (system.isEmpty) LocaleList(Locale.ENGLISH) else system
         }
         return LocaleList(Locale.forLanguageTag(checkNotNull(language.storageValue)))
+    }
+
+    private fun setDefaultLocale(locale: Locale) {
+        // Some app paths read ISO day keys through the default Calendar. Thai copy must
+        // not turn those Gregorian years into Buddhist years or change stored day keys.
+        val processLocale = if (locale.language == AppLanguage.THAI.storageValue) {
+            Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("ca", "gregory").build()
+        } else {
+            locale
+        }
+        Locale.setDefault(processLocale)
     }
 }

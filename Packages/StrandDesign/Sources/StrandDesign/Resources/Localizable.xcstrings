@@ -62,7 +62,8 @@
             "state": "translated",
             "value": "%lld 天前"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld วันที่ผ่านมา"}}
       }
     },
     "%lld hours": {
@@ -150,7 +151,8 @@
             "state": "translated",
             "value": "%lld godz"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld เวลา"}}
       }
     },
     "%lld minutes": {
@@ -214,7 +216,8 @@
             "state": "translated",
             "value": "%lld 分鐘"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld นาที"}}
       }
     },
     "%lld points, mean %@, range %@ to %@": {
@@ -278,7 +281,8 @@
             "state": "translated",
             "value": "%lld 個資料點，平均 %@，範圍 %@ 至 %@"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld จุดเฉลี่ย %@ ระดับ %@ ถึง %@"}}
       }
     },
     "%lld readings": {
@@ -342,7 +346,8 @@
             "state": "translated",
             "value": "%lld 次讀數"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld การอ่าน"}}
       }
     },
     "%lld workouts": {
@@ -406,7 +411,8 @@
             "state": "translated",
             "value": "%lld 次鍛鍊"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld การออกกำลังกาย"}}
       }
     },
     "%lldd ago": {
@@ -470,7 +476,8 @@
             "state": "translated",
             "value": "%lld天前"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld วันที่แล้ว"}}
       }
     },
     "%lldh ago": {
@@ -534,7 +541,8 @@
             "state": "translated",
             "value": "%lldh temu"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld ชม.ที่แล้ว"}}
       }
     },
     "%lldm ago": {
@@ -598,7 +606,8 @@
             "state": "translated",
             "value": "%lld分鐘前"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld นาทีที่แล้ว"}}
       }
     },
     "1 hour": {
@@ -662,7 +671,8 @@
             "state": "translated",
             "value": "1 godzina"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "1 ชั่วโมง"}}
       }
     },
     "1 minute": {
@@ -726,7 +736,8 @@
             "state": "translated",
             "value": "1 分鐘"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "1 นาที"}}
       }
     },
     "1 workout": {
@@ -790,7 +801,8 @@
             "state": "translated",
             "value": "1 次鍛鍊"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "1 การออกกำลังกาย"}}
       }
     },
     "ALL-OUT": {
@@ -854,7 +866,8 @@
             "state": "translated",
             "value": "全力"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ทั้งหมดออก"}}
       }
     },
     "Awake": {
@@ -918,7 +931,8 @@
             "state": "translated",
             "value": "Obudzony"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ตื่น"}}
       }
     },
     "Classic": {
@@ -982,7 +996,8 @@
             "state": "translated",
             "value": "經典"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "คลาสสิค"}}
       }
     },
     "DEPLETED": {
@@ -1046,7 +1061,8 @@
             "state": "translated",
             "value": "已耗盡"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ลงเติม"}}
       }
     },
     "Dark": {
@@ -1110,7 +1126,8 @@
             "state": "translated",
             "value": "深色"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "มืด"}}
       }
     },
     "Deep": {
@@ -1174,7 +1191,8 @@
             "state": "translated",
             "value": "Głęboko"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "หลับลึก"}}
       }
     },
     "Default": {
@@ -1238,7 +1256,8 @@
             "state": "translated",
             "value": "Domyślny"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ค่าเริ่มต้น"}}
       }
     },
     "HIGH": {
@@ -1302,7 +1321,8 @@
             "state": "translated",
             "value": "WYSOKI"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สูง"}}
       }
     },
     "LIGHT": {
@@ -1366,7 +1386,8 @@
             "state": "translated",
             "value": "輕度"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สว่าง"}}
       }
     },
     "LOW": {
@@ -1430,7 +1451,8 @@
             "state": "translated",
             "value": "NISKI"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ต่ำ"}}
       }
     },
     "Light": {
@@ -1494,7 +1516,8 @@
             "state": "translated",
             "value": "Światło"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สว่าง"}}
       }
     },
     "MODERATE": {
@@ -1558,7 +1581,8 @@
             "state": "translated",
             "value": "中等"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "กลาง"}}
       }
     },
     "No data": {
@@ -1622,7 +1646,8 @@
             "state": "translated",
             "value": "Brak danych"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่มีข้อมูล"}}
       }
     },
     "No heart-rate data": {
@@ -1686,7 +1711,8 @@
             "state": "translated",
             "value": "無心率資料"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่มีข้อมูลการเต้นของหัวใจ"}}
       }
     },
     "PEAK": {
@@ -1750,7 +1776,8 @@
             "state": "translated",
             "value": "SZCZYT"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ค่าสูงสุด"}}
       }
     },
     "PRIMED": {
@@ -1814,7 +1841,8 @@
             "state": "translated",
             "value": "就緒"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "พร้อมฝึก"}}
       }
     },
     "Recovery calendar, %lld days, average %lld, low %lld, high %lld": {
@@ -1878,7 +1906,8 @@
             "state": "translated",
             "value": "恢復日曆，%lld 天，平均 %lld，最低 %lld，最高 %lld"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ประจำวันการฟื้นตัว %lld วัน กลาง %lld ,ต่ำ %lld ,สูง %lld"}}
       }
     },
     "Recovery calendar, no data": {
@@ -1942,7 +1971,8 @@
             "state": "translated",
             "value": "恢復日曆，無資料"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ประจำวันการฟื้นตัว ไม่มีข้อมูล"}}
       }
     },
     "STRENUOUS": {
@@ -2006,7 +2036,8 @@
             "state": "translated",
             "value": "吃力"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สงสัย"}}
       }
     },
     "Sleep stages, %@": {
@@ -2070,7 +2101,8 @@
             "state": "translated",
             "value": "睡眠階段，%@"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ระยะเวลาการนอน %@"}}
       }
     },
     "Sleep stages, no data": {
@@ -2134,7 +2166,8 @@
             "state": "translated",
             "value": "睡眠階段，無資料"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ขั้นตอนการนอน ไม่มีข้อมูล"}}
       }
     },
     "Syncing": {
@@ -2198,7 +2231,8 @@
             "state": "translated",
             "value": "Synchronizowanie"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "กำลังซิงก์"}}
       }
     },
     "System": {
@@ -2262,7 +2296,8 @@
             "state": "translated",
             "value": "跟隨系統"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ตามระบบ"}}
       }
     },
     "Today": {
@@ -2326,7 +2361,8 @@
             "state": "translated",
             "value": "Dzisiaj"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "วันนี้"}}
       }
     },
     "Trend, %lld points, latest %@, low %@, high %@": {
@@ -2390,7 +2426,8 @@
             "state": "translated",
             "value": "趨勢，%lld 個資料點，最新 %@，最低 %@，最高 %@"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "โปรแกรม %lld จุดล่าสุด %@ ต่ำ %@ สูง %@"}}
       }
     },
     "Yesterday": {
@@ -2454,7 +2491,8 @@
             "state": "translated",
             "value": "Wczoraj"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เมื่อวาน"}}
       }
     },
     "asleep %@": {
@@ -2518,7 +2556,8 @@
             "state": "translated",
             "value": "睡眠 %@"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "นอน %@"}}
       }
     },
     "average %@ bpm": {
@@ -2582,7 +2621,8 @@
             "state": "translated",
             "value": "平均 %@ bpm"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สถานที่เฉลี่ย %@ bpm"}}
       }
     },
     "just now": {
@@ -2646,7 +2686,8 @@
             "state": "translated",
             "value": "właśnie"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เพิ่งตอนนี้"}}
       }
     },
     "range %@ to %@": {
@@ -2710,7 +2751,8 @@
             "state": "translated",
             "value": "範圍 %@ 至 %@"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ระดับ %@ ถึง %@"}}
       }
     },
     "%lld": {
@@ -2762,7 +2804,8 @@
             "state": "translated",
             "value": "%lld"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "%lld"}}
       }
     },
     "0xAA 41 00 1c crc32=f3a1  mono 13": {
@@ -3318,7 +3361,8 @@
             "state": "translated",
             "value": "完成"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เสร็จสิ้น"}}
       }
     },
     "Footnote 11": {
@@ -3490,7 +3534,8 @@
             "state": "translated",
             "value": "心率，24 小時"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "อัตราเต้นหัวใจ 24 ชั่วโมง"}}
       }
     },
     "Hover a band: stage name, clock start–end and duration.": {
@@ -3968,7 +4013,8 @@
             "state": "translated",
             "value": "睡眠期間的身體活動"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "การเคลื่อนไหวระหว่างการนอน"}}
       }
     },
     "Overline": {
@@ -4632,7 +4678,8 @@
             "state": "translated",
             "value": "儲存"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึก"}}
       }
     },
     "Segment counts & heights": {
@@ -5092,7 +5139,8 @@
             "state": "translated",
             "value": "Wyczyść wyszukiwanie"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ค้นหาชัดเจน"}}
       }
     },
     "Next day": {
@@ -5150,7 +5198,8 @@
             "state": "translated",
             "value": "Następnego dnia"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "ในวันถัดไป"}}
       }
     },
     "Pick a date": {
@@ -5214,7 +5263,8 @@
             "state": "translated",
             "value": "Wybierz datę"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกเดท"}}
       }
     },
     "Previous day": {
@@ -5272,7 +5322,8 @@
             "state": "translated",
             "value": "Poprzedni dzień"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "วันก่อน"}}
       }
     },
     "Trend": {
@@ -5336,7 +5387,8 @@
             "state": "translated",
             "value": "Tendencja"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "แนวโน้ม"}}
       }
     },
     "Filled": {
@@ -5400,7 +5452,8 @@
             "state": "translated",
             "value": "Wypełnione"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เติมเต็ม"}}
       }
     },
     "Ribbon": {
@@ -5464,7 +5517,8 @@
             "state": "translated",
             "value": "Wstążka"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "กระดาน"}}
       }
     },
     "Fill": {
@@ -5528,7 +5582,8 @@
             "state": "translated",
             "value": "Wypełnić"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "เติม"}}
       }
     },
     "Garmin Fill": {
@@ -5592,7 +5647,8 @@
             "state": "translated",
             "value": "Wypełnienie Garmin"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "การ์มินฟิล"}}
       }
     },
     "appearance.light": {
@@ -5657,7 +5713,8 @@
             "state": "translated",
             "value": "淺色"
           }
-        }
+        },
+        "th": {"stringUnit": {"state": "translated", "value": "สว่าง"}}
       }
     }
   },
