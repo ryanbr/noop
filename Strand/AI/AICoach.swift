@@ -197,10 +197,8 @@ final class AICoachEngine: ObservableObject {
             UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
             // Reset the model list to the new provider's built-in options.
             availableModels = provider.modelOptions
-            // Keep the model valid for the newly-selected provider.
-            if !provider.modelOptions.contains(model) {
-                model = provider.defaultModel
-            }
+            let modelID = provider.modelOptions.contains(model) ? model : provider.defaultModel
+            modelChoice = CoachModelChoice(id: modelID)
             // The message names a provider ("That API key was rejected", after a request only THIS
             // provider saw), so it cannot survive switching to a different one. Harmless while only the
             // chat rendered it; wrong now that the setup card does too, which is where switching
@@ -209,9 +207,15 @@ final class AICoachEngine: ObservableObject {
             keyRejected = false
         }
     }
-    @Published var model: String {
-        didSet { UserDefaults.standard.set(model, forKey: Self.modelKey) }
+    @Published private(set) var modelChoice: CoachModelChoice {
+        didSet {
+            UserDefaults.standard.set(
+                ["id": modelChoice.id, "fastMode": modelChoice.fastMode], forKey: Self.modelChoiceKey
+            )
+        }
     }
+    var model: String { modelChoice.id }
+    var modelChoices: [CoachModelChoice] { provider.modelChoices(for: availableModels) }
     /// The model ids offered in the picker. Seeded from `provider.modelOptions`, reset when the
     /// provider changes, and optionally extended by `refreshModels()` with the provider's live list.
     @Published var availableModels: [String] = []
@@ -254,6 +258,8 @@ final class AICoachEngine: ObservableObject {
 
     private static let providerKey = "ai.provider"
     private static let modelKey = "ai.model"
+    private static let openAIFastModeKey = "ai.openAIFastMode"
+    private static let modelChoiceKey = "ai.modelChoice"
     private static let consentKey = "ai.dataConsent"
     private static let customConnectedKey = "ai.customConnected"
     private static let onDeviceSignalsKey = "ai.includeOnDeviceSignals"
@@ -375,18 +381,22 @@ final class AICoachEngine: ObservableObject {
             .flatMap(AIProvider.init(rawValue:)) ?? .openAI
         self.provider = storedProvider
 
-        let storedModel = UserDefaults.standard.string(forKey: Self.modelKey)
-        // A persisted custom id is honoured even if it's not in the built-in list.
-        if let storedModel, !storedModel.isEmpty {
-            self.model = storedModel
-        } else {
-            self.model = storedProvider.defaultModel
-        }
+        let storedChoice = UserDefaults.standard.dictionary(forKey: Self.modelChoiceKey)
+        let storedModel = storedChoice?["id"] as? String ?? UserDefaults.standard.string(forKey: Self.modelKey)
+        let selectedModel = storedModel.flatMap { storedProvider.isCoachModel($0) ? $0 : nil }
+            ?? storedProvider.defaultModel
+        let storedFastMode = storedChoice?["fastMode"] as? Bool
+            ?? UserDefaults.standard.bool(forKey: Self.openAIFastModeKey)
+        self.modelChoice = CoachModelChoice(
+            id: selectedModel,
+            fastMode: storedFastMode && (storedModel == nil || storedModel == selectedModel)
+                && storedProvider.supportsFastMode(selectedModel)
+        )
 
-        // Seed the picker with the provider's built-in options; include any persisted custom id.
+        // Seed the picker with the built-in options and any compatible saved selection.
         var seeded = storedProvider.modelOptions
-        if let storedModel, !storedModel.isEmpty, !seeded.contains(storedModel) {
-            seeded.insert(storedModel, at: 0)
+        if !selectedModel.isEmpty, !seeded.contains(selectedModel) {
+            seeded.insert(selectedModel, at: 0)
         }
         self.availableModels = seeded
 
@@ -435,7 +445,7 @@ final class AICoachEngine: ObservableObject {
             await refreshModels()
             if model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                let first = availableModels.first {
-                model = first
+                modelChoice = CoachModelChoice(id: first)
             }
         }
     }
@@ -502,14 +512,19 @@ final class AICoachEngine: ObservableObject {
 
     // MARK: Live model list
 
-    /// Set a custom model id (any string). Adds it to the picker if it isn't already listed.
-    func setCustomModel(_ id: String) {
-        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Select a compatible model and processing tier, including manually entered model IDs.
+    func selectModel(_ choice: CoachModelChoice) {
+        let trimmed = choice.id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        guard provider.isCoachModel(trimmed) else {
+            keyRejected = false
+            errorText = "Choose a text chat model available for this provider."
+            return
+        }
         if !availableModels.contains(trimmed) {
             availableModels.insert(trimmed, at: 0)
         }
-        model = trimmed
+        modelChoice = CoachModelChoice(id: trimmed, fastMode: choice.fastMode && provider.supportsFastMode(trimmed))
     }
 
     /// Test seam (DEBUG only): lets a test stand in for the live `fetchModels` network call so it can
@@ -805,7 +820,8 @@ final class AICoachEngine: ObservableObject {
         var accumulated = ""
 
         do {
-            try await streamProvider(key: key, messages: wire, inlineImage: imageBase64) { delta in
+            try await streamProvider(key: key, messages: wire, inlineImage: imageBase64,
+                                     choice: modelChoice) { delta in
                 accumulated += delta
                 // Replace the last message's text with the accumulated stream so far.
                 if let lastIdx = self.messages.indices.last,
@@ -1061,10 +1077,13 @@ final class AICoachEngine: ObservableObject {
     private func streamProvider(key: String,
                                 messages: [(role: ChatMessage.Role, content: String)],
                                 inlineImage: String? = nil,
+                                choice: CoachModelChoice? = nil,
                                 onDelta: (String) -> Void) async throws {
-        try await provider.client.streamWithImage(
+        let client: any AIProviderClient = provider == .openAI
+            ? OpenAIClient(fastMode: choice?.fastMode) : provider.client
+        try await client.streamWithImage(
             key: key,
-            model: model,
+            model: choice?.id ?? model,
             systemPrompt: systemPrompt,
             messages: messages,
             inlineImage: inlineImage,

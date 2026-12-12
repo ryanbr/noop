@@ -33,6 +33,7 @@ object AiKeyStore {
     private const val KEY_PROVIDER = "provider"
     private const val KEY_KEY_OWNER = "key_provider"
     private const val KEY_CONSENT = "data_consent"
+    private const val KEY_OPENAI_FAST_MODE = "openai_fast_mode"
     private const val KEY_CUSTOM_URL = "custom_base_url"
     private const val KEY_CUSTOM_AUTH_HEADER = "custom_auth_header"
     private const val KEY_CUSTOM_CONNECTED = "custom_connected"
@@ -124,10 +125,14 @@ object AiKeyStore {
      * live-fetched, or a custom id the user typed) — the model list is no longer a fixed,
      * shipped set. A blank id is ignored.
      */
-    fun saveModel(ctx: Context, provider: AiProvider, model: String) {
-        val trimmed = model.trim()
-        if (trimmed.isEmpty()) return
-        prefs(ctx).edit().putString(modelKey(provider), trimmed).apply()
+    fun saveModelChoice(ctx: Context, provider: AiProvider, choice: CoachModelChoice) {
+        val id = choice.id.trim()
+        if (id.isEmpty()) return
+        val editor = prefs(ctx).edit().putString(modelKey(provider), id)
+        if (provider == AiProvider.OPENAI) {
+            editor.putBoolean(KEY_OPENAI_FAST_MODE, choice.fastMode && provider.supportsFastMode(id))
+        }
+        editor.apply()
     }
 
     /**
@@ -136,8 +141,16 @@ object AiKeyStore {
      * even if it isn't in the curated [AiProvider.models] list.
      */
     fun readModel(ctx: Context, provider: AiProvider): String =
-        prefs(ctx).getString(modelKey(provider), null)?.takeIf { it.isNotBlank() }
-            ?: provider.defaultModel
+        readModelChoice(ctx, provider).id
+
+    fun readModelChoice(ctx: Context, provider: AiProvider): CoachModelChoice {
+        val prefs = prefs(ctx)
+        val stored = prefs.getString(modelKey(provider), null)
+        val id = stored?.takeIf { provider.isCoachModel(it) } ?: provider.defaultModel
+        val fastMode = provider.supportsFastMode(id) && (stored == null || stored == id) &&
+            prefs.getBoolean(KEY_OPENAI_FAST_MODE, false)
+        return CoachModelChoice(id, fastMode)
+    }
 
     /** Persist the data-access consent flag. */
     fun saveConsent(ctx: Context, consent: Boolean) {

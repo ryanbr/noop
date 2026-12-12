@@ -109,7 +109,7 @@ fun CoachSettingsScreen(vm: CoachViewModel) {
 private fun CoachModelCard(vm: CoachViewModel) {
     val context = LocalContext.current
     val provider by vm.provider.collectAsStateWithLifecycle()
-    val model by vm.model.collectAsStateWithLifecycle()
+    val modelChoice by vm.modelChoice.collectAsStateWithLifecycle()
     val availableModels by vm.availableModels.collectAsStateWithLifecycle()
     val refreshingModels by vm.refreshingModels.collectAsStateWithLifecycle()
 
@@ -117,7 +117,10 @@ private fun CoachModelCard(vm: CoachViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    uiString(R.string.l10n_coach_screen_provider_displayname_model_8b39f761, provider.displayName, model),
+                    uiString(
+                        R.string.l10n_coach_screen_provider_displayname_model_8b39f761,
+                        provider.displayName, modelChoice.displayName(),
+                    ),
                     style = NoopType.subhead, color = Palette.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -128,8 +131,9 @@ private fun CoachModelCard(vm: CoachViewModel) {
                 )
             }
             ModelDropdown(
+                provider = provider,
                 models = availableModels,
-                selected = model,
+                selected = modelChoice,
                 onSelect = { vm.selectModel(context, it) },
             )
         }

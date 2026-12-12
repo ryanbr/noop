@@ -77,7 +77,7 @@ struct CoachSettingsView: View {
         NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("\(coach.provider.displayName) · \(coach.model)")
+                    Text("\(coach.provider.displayName) · \(coach.modelChoice.displayName)")
                         .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                     Spacer(minLength: 8)
                     Button {
@@ -92,14 +92,20 @@ struct CoachSettingsView: View {
                     .disabled(!coach.hasKey)
                     .accessibilityLabel("Refresh models from provider")
                 }
-                Picker("Model", selection: $coach.model) {
-                    ForEach(coach.availableModels, id: \.self) { m in
-                        Text(m).tag(m)
+                Picker("Model", selection: Binding(get: { coach.modelChoice }, set: coach.selectModel)) {
+                    ForEach(coach.modelChoices, id: \.self) { choice in
+                        Text(choice.displayName).tag(choice)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .accessibilityLabel("Model")
+
+                if coach.modelChoices.contains(where: \.fastMode) {
+                    Text("Fast mode uses higher OpenAI API rates.")
+                        .font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

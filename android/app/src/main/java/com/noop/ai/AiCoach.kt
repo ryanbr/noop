@@ -28,6 +28,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
@@ -188,6 +190,7 @@ class AiCoach(
         customBaseUrl: String = "",
         customAuthHeader: CustomAiAuthHeader = CustomAiAuthHeader.BEARER,
         includeSignals: Boolean = false,
+        fastMode: Boolean? = null,
         onDelta: (String) -> Unit,
     ): Unit = withContext(Dispatchers.IO) {
         val key = AiKeyStore.read(ctx, provider)
@@ -227,7 +230,10 @@ class AiCoach(
 
         when (provider) {
             AiProvider.OPENAI ->
-                callOpenAiCompatibleStream(provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt, onDelta)
+                callOpenAiCompatibleStream(
+                    provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt, onDelta,
+                    fastMode = fastMode,
+                )
             AiProvider.ANTHROPIC ->
                 callAnthropicStream(provider, model, key!!, groundedWithSummary, systemPrompt, onDelta)
             AiProvider.GEMINI ->
@@ -680,8 +686,10 @@ class AiCoach(
         systemPrompt: String,
         customAuthHeader: CustomAiAuthHeader = CustomAiAuthHeader.BEARER,
     ): String {
+        val modernParams = usesModernOpenAiParams(provider, model)
+        val instructionRole = if (modernParams) "developer" else "system"
         val messages = JSONArray()
-        messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+        messages.put(JSONObject().put("role", instructionRole).put("content", systemPrompt))
         for (m in history) {
             // OpenAI roles map 1:1 to "user"/"assistant".
             messages.put(JSONObject().put("role", m.role).put("content", m.text))
@@ -694,11 +702,11 @@ class AiCoach(
             messages = messages,
             key = key,
             customAuthHeader = customAuthHeader,
-            modernParams = false,
+            modernParams = modernParams,
         )
         val responseText = if (code in 200..299) {
             text
-        } else if (code == 400 && shouldRetryOpenAiModernParams(text)) {
+        } else if (!modernParams && code == 400 && shouldRetryOpenAiModernParams(text)) {
             val (retryCode, retryText) = executeOpenAiCompatible(
                 provider = provider,
                 url = url,
@@ -741,22 +749,7 @@ class AiCoach(
         customAuthHeader: CustomAiAuthHeader,
         modernParams: Boolean,
     ): Pair<Int, String> {
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-        if (modernParams) {
-            // #1074: same 4096 cap as the standard path below. This modern-params leg fronts REASONING
-            // models, which count hidden thinking tokens against max_completion_tokens — so 900 starved
-            // them into truncated/empty replies even more readily. A cap, not a target.
-            body.put("max_completion_tokens", 4096)
-        } else {
-            body.put("temperature", 0.6)
-            // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers (the reporter
-            // hit it on a DeepSeek "pro" model). 4096 lets a full multi-section reply complete; it is a cap,
-            // not a target, so short answers are unaffected. Matches the Gemini leg's maxOutputTokens.
-            body.put("max_tokens", 4096)
-        }
-
+        val body = openAiCompatibleBody(provider, model, messages, modernParams)
         val builder = Request.Builder()
             .url(url)
             .addHeader("Content-Type", "application/json")
@@ -766,6 +759,34 @@ class AiCoach(
             else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
         }
         return execute(builder.build())
+    }
+
+    private fun openAiCompatibleBody(
+        provider: AiProvider,
+        model: String,
+        messages: JSONArray,
+        modernParams: Boolean,
+    ): JSONObject {
+        val body = JSONObject()
+            .put("model", model)
+            .put("messages", messages)
+        if (modernParams) {
+            // #1074: same 4096 cap as the standard path below. This modern-params leg fronts REASONING
+            // models, which count hidden thinking tokens against max_completion_tokens — so 900 starved
+            // them into truncated/empty replies even more readily. A cap, not a target.
+            body.put("max_completion_tokens", 4096)
+            if (provider == AiProvider.OPENAI && model.startsWith("gpt-6")) {
+                body.put("reasoning_effort", "low")
+            }
+        } else {
+            body.put("temperature", 0.6)
+            // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers (the reporter
+            // hit it on a DeepSeek "pro" model). 4096 lets a full multi-section reply complete; it is a cap,
+            // not a target, so short answers are unaffected. Matches the Gemini leg's maxOutputTokens.
+            body.put("max_tokens", 4096)
+        }
+
+        return body
     }
 
     private fun applyCustomAuthHeader(
@@ -787,6 +808,10 @@ class AiCoach(
             detail.contains("temperature") ||
             detail.contains("unsupported")
     }
+
+    private fun usesModernOpenAiParams(provider: AiProvider, model: String): Boolean =
+        provider == AiProvider.OPENAI &&
+            (model.startsWith("gpt-5") || model.startsWith("gpt-6") || model == "chat-latest")
 
     /** Base for the Custom provider, the user's URL with any trailing slashes trimmed. */
     private fun customBase(url: String): String = normalizeCustomBaseUrl(url)
@@ -937,8 +962,7 @@ class AiCoach(
     // K1: Streaming provider calls (SSE via OkHttp BufferedSource)
     // ---------------------------------------------------------------------------------------
 
-    /** Stream an OpenAI-compatible chat (OpenAI + Custom). Same body as [callOpenAiCompatible]'s
-     *  standard-params path, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
+    /** Stream an OpenAI-compatible chat using the same initial parameters as [callOpenAiCompatible]. */
     private fun callOpenAiCompatibleStream(
         provider: AiProvider,
         url: String,
@@ -948,21 +972,22 @@ class AiCoach(
         systemPrompt: String,
         onDelta: (String) -> Unit,
         customAuthHeader: CustomAiAuthHeader = CustomAiAuthHeader.BEARER,
+        fastMode: Boolean? = null,
     ) {
+        val modernParams = usesModernOpenAiParams(provider, model)
+        val instructionRole = if (modernParams) "developer" else "system"
         val messages = JSONArray()
-        messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+        messages.put(JSONObject().put("role", instructionRole).put("content", systemPrompt))
         for (m in history) messages.put(JSONObject().put("role", m.role).put("content", m.text))
 
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-            .put("temperature", 0.6)
-            .put("max_tokens", 4096)
+        val body = openAiCompatibleBody(provider, model, messages, modernParams)
             .put("stream", true)
-            .toString()
+        if (fastMode != null && provider.supportsFastMode(model)) {
+            body.put("service_tier", if (fastMode) "fast" else "default")
+        }
 
         val builder = Request.Builder().url(url).addHeader("Content-Type", "application/json")
-            .post(body.toRequestBody(JSON))
+            .post(body.toString().toRequestBody(JSON))
         when (provider) {
             AiProvider.CUSTOM -> applyCustomAuthHeader(builder, key, customAuthHeader)
             else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
@@ -1265,24 +1290,29 @@ class AiCoach(
          * Pure: unwrap OpenAI-compatible `/models` ids. Custom gateways may return either the normal
          * `data[].id` envelope or a gateway catalog with `catalog[].models`; keep all Custom ids.
          */
-        internal fun parseOpenAiCompatibleModels(provider: AiProvider, text: String): List<String> {
+        internal fun parseOpenAiCompatibleModels(
+            provider: AiProvider,
+            text: String,
+            utcToday: String = LocalDate.now(ZoneOffset.UTC).toString(),
+        ): List<String> {
             val json = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
             val data = json.optJSONArray("data")
             if (data != null) {
                 val ids = ArrayList<String>(data.length())
                 for (i in 0 until data.length()) {
-                    val id = data.optJSONObject(i)?.optString("id")?.trim().orEmpty()
-                    if (id.isEmpty()) continue
-                    val keep = when (provider) {
-                        AiProvider.OPENAI -> id.startsWith("gpt") || id.startsWith("o")
-                        AiProvider.ANTHROPIC, AiProvider.CUSTOM -> true
-                        AiProvider.GEMINI -> true
+                    val row = data.optJSONObject(i) ?: continue
+                    val id = row.optString("id").trim()
+                    if (!provider.isCoachModel(id)) continue
+                    if (provider == AiProvider.OPENAI) {
+                        val shutdown = row.opt("shutdown_date") as? String
+                        if (!shutdown.isNullOrEmpty() && shutdown <= utcToday) continue
                     }
-                    if (keep) ids.add(id)
+                    ids.add(id)
                 }
                 return ids.distinct()
             }
 
+            if (provider == AiProvider.OPENAI) return emptyList()
             val catalog = json.optJSONArray("catalog") ?: return emptyList()
             val ids = ArrayList<String>()
             for (i in 0 until catalog.length()) {

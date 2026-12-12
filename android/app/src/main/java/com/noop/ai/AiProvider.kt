@@ -1,5 +1,7 @@
 package com.noop.ai
 
+data class CoachModelChoice(val id: String, val fastMode: Boolean = false)
+
 /**
  * AI Coach providers. The user brings their own API key for one of these and the app
  * sends a compact text summary of their metrics + their question to the chosen provider.
@@ -24,27 +26,24 @@ enum class AiProvider(
 ) {
     OPENAI(
         displayName = "OpenAI",
-        defaultModel = "gpt-5-mini",
+        defaultModel = "gpt-6.1-terra",
         // Pinned ids, not aliases: OpenAI has no stable per-tier "-latest" alias the way Gemini does
         // (#400), so this list is bumped by hand. The live /models refresh stays the authority for
         // anything released after this.
-        //
-        // The reasoning tiers (o3, o4-mini) and the GPT-5 family reject `temperature` and
-        // `max_tokens`. Nothing special is needed for them here: [AiCoach] sends the classic
-        // parameters and, on a 400 naming one of them, retries with `max_completion_tokens` and no
-        // temperature. One extra round trip on the first message, not a per-model table to maintain.
         // Twin of the Swift `AIProvider.modelOptions`.
         models = listOf(
-            "gpt-5",
-            "gpt-5-mini",
-            "gpt-5-nano",
+            "gpt-6.3-astra",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6-astra",
+            "gpt-6-sol",
+            "gpt-6-luna",
             "gpt-4.1",
             "gpt-4.1-mini",
-            "gpt-4.1-nano",
             "gpt-4o",
             "gpt-4o-mini",
-            "o3",
-            "o4-mini",
         ),
         endpoint = "https://api.openai.com/v1/chat/completions",
         modelsEndpoint = "https://api.openai.com/v1/models",
@@ -106,7 +105,41 @@ enum class AiProvider(
         modelsEndpoint = "",
     );
 
+    /** Eligibility for the text Coach. Mirrors the Swift `AIProvider.isCoachModel`. */
+    fun isCoachModel(id: String): Boolean = when (this) {
+        OPENAI -> {
+            val base = if (id.startsWith("ft:")) id.split(':').getOrElse(1) { "" } else id
+            val retired = listOf(
+                "gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-4.1-nano",
+                "gpt-4.5-preview", "gpt-4o-2024-05-13", "gpt-5.2-chat-latest",
+            )
+            val specialized = listOf(
+                "-audio", "-realtime", "-tts", "-transcribe", "-search", "-codex",
+                "-deep-research", "-healthcare", "-cyber", "-rosalind", "-instruct", "-pro",
+            )
+            (base == "chat-latest" || (base.startsWith("gpt-") && base.getOrNull(4)?.isDigit() == true)) &&
+                base != "gpt-4" && !base.startsWith("gpt-4-") &&
+                retired.none { base == it || base.startsWith("$it-20") } &&
+                specialized.none { base.contains(it) }
+        }
+        ANTHROPIC, GEMINI, CUSTOM -> id.isNotBlank()
+    }
+
+    fun supportsFastMode(model: String): Boolean = this == OPENAI && model in openAiFastModels
+
+    fun modelChoices(ids: List<String>): List<CoachModelChoice> = buildList {
+        for (id in ids) {
+            add(CoachModelChoice(id))
+            if (supportsFastMode(id)) add(CoachModelChoice(id, fastMode = true))
+        }
+    }
+
     companion object {
+        private val openAiFastModels = setOf(
+            "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra",
+            "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+        )
+
         /** Resolve a provider by its persisted [name], falling back to [OPENAI]. */
         fun fromName(name: String?): AiProvider =
             entries.firstOrNull { it.name == name } ?: OPENAI
