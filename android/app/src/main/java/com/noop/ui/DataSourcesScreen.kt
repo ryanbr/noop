@@ -682,10 +682,15 @@ fun DataSourcesScreen(vm: AppViewModel) {
             title = uiString(R.string.l10n_data_sources_screen_xiaomi_mi_band_edeab3bc),
             icon = Icons.Filled.Watch,
             tint = Palette.metricPurple,
+            // On Android, Mi Fitness keeps its database in app-private storage, so there is no folder to
+            // export (checked on a Band 11 / Mi Fitness 3.60 phone). This lane reads the iPhone app's export;
+            // an Android phone gets its band history through Health Connect, which Mi Fitness writes to.
             subtitle = "Import a Mi Band / Smart Band 8, 9 or 10's full history (steps, heart rate, " +
-                "resting HR, sleep stages, SpO₂, stress and sleep score) straight from the Mi Fitness " +
-                "app's on-device database. Fully offline; no Xiaomi account or Bluetooth. Export the Mi " +
-                "Fitness folder (or its .db / a .zip of it) from your phone and choose it here.",
+                "resting HR, sleep stages, SpO₂, stress and sleep score) from the Mi Fitness iPhone " +
+                "app's database: Files → On My iPhone → Mi Fitness, compress the folder, and choose the " +
+                ".zip (or its .db) here. Fully offline; no Xiaomi account or Bluetooth. Mi Fitness on " +
+                "Android keeps this database private, so on Android turn on Health Connect sync in Mi " +
+                "Fitness and import through Health Connect above instead.",
         ) {
             val hasXiaomi = (xiaomiDays ?: 0) > 0
             StatePill(
