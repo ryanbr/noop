@@ -378,13 +378,28 @@ class HuamiHrSource(
 
     private fun announceNeedsPairing() {
         if (_needsPairing.value != null) return
-        val msg = "This band needs a pairing handshake NOOP can't do yet. Live data isn't available - try " +
-            "exporting from the Zepp app and importing the file instead."
+        val name = runCatching { lastDevice?.name }.getOrNull().orEmpty()
+        val msg = needsPairingMessage(ExperimentalBrand.recognise(name))
         _needsPairing.value = msg
         log("Huami: $msg")
     }
 
     companion object {
+        /**
+         * The honest "no live HR" guidance, per brand. A Xiaomi Smart Band (8 onward) does not use the
+         * Huami protocol at all, so the Zepp advice is wrong for it: it exposes the standard 0x180D service
+         * only while the band's own "Heart rate broadcast" is on, and Mi Fitness (not Zepp) holds its
+         * history, which reaches Android through Health Connect. Pure; pinned by HuamiNeedsPairingMessageTest.
+         */
+        internal fun needsPairingMessage(brand: ExperimentalBrand?): String = when (brand) {
+            ExperimentalBrand.MI_BAND ->
+                "This band isn't sharing live heart rate. Turn on Heart rate broadcast on the band, then " +
+                    "connect again. For history, let Mi Fitness sync to Health Connect and import it from there."
+            else ->
+                "This band needs a pairing handshake NOOP can't do yet. Live data isn't available - try " +
+                    "exporting from the Zepp app and importing the file instead."
+        }
+
         /** Standard SIG Heart Rate service / measurement (preferred when present). */
         val STD_HEART_RATE_SERVICE: UUID = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
         val STD_HEART_RATE_CHAR: UUID = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
