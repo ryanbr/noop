@@ -441,6 +441,7 @@ class SourceCoordinator(
                     },
                     log = straplog,
                     onBattery = batterySink,
+                    brand = ExperimentalBrand.values().firstOrNull { it.displayBrand == row?.brand },
                 )
             }
             SourceKind.oura.name -> makeOuraSource(id, ctx, row)

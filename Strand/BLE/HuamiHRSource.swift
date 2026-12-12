@@ -285,6 +285,9 @@ extension HuamiHRSource: @preconcurrency CBCentralManagerDelegate {
                                didFailToConnect peripheral: CBPeripheral, error: Error?) {
         log("Huami: WARNING failed to connect — \(error?.localizedDescription ?? "unknown error")")
         if feedsLive { live.connected = false }
+        // A Xiaomi Smart Band with Heart rate broadcast off refuses this link (seen on Android as GATT 133);
+        // tell the user how to turn live HR on rather than leaving a bare failure.
+        if ExperimentalBrand.recognise(name: peripheral.name ?? "") == .miBand { announceNeedsPairing() }
     }
 
     public func centralManager(_ central: CBCentralManager,

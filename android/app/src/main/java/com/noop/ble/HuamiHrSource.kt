@@ -64,6 +64,9 @@ class HuamiHrSource(
     private val log: (String) -> Unit = {},
     /** Fired with the band's battery percent (0–100) when read off 0x2A19. */
     private val onBattery: (Int) -> Unit = {},
+    /** The registered brand, when known. A reconnect without a scan can see a null device name, so the
+     *  registry's brand is preferred over the name for the brand-specific guidance. */
+    private val brand: ExperimentalBrand? = null,
 ) : LiveHrSource {
 
     /** A Huami-family device seen during a scan (UI affordance). */
@@ -261,6 +264,12 @@ class HuamiHrSource(
                             retried133 = true
                             log("Huami: connect error 133 — retrying once in 1s")
                             handler.postDelayed({ connectToDevice(device) }, 1000)
+                        } else if (isMiBand(device)) {
+                            // A Xiaomi Smart Band with Heart rate broadcast off does not accept this link at
+                            // all (verified on a Band 11: 133 twice, broadcast on connects first time).
+                            // "Forget the band" would unpair it from Mi Fitness, so give the broadcast advice.
+                            log("Huami: still failing (133)")
+                            announceNeedsPairing()
                         } else {
                             log("Huami: still failing (133) — try forgetting the band in Android " +
                                 "Settings → Bluetooth, then re-pair.")
@@ -376,10 +385,14 @@ class HuamiHrSource(
         ingest(hr)
     }
 
+    private fun brandOf(device: BluetoothDevice?): ExperimentalBrand? =
+        brand ?: ExperimentalBrand.recognise(runCatching { device?.name }.getOrNull().orEmpty())
+
+    private fun isMiBand(device: BluetoothDevice?): Boolean = brandOf(device) == ExperimentalBrand.MI_BAND
+
     private fun announceNeedsPairing() {
         if (_needsPairing.value != null) return
-        val name = runCatching { lastDevice?.name }.getOrNull().orEmpty()
-        val msg = needsPairingMessage(ExperimentalBrand.recognise(name))
+        val msg = needsPairingMessage(brandOf(lastDevice))
         _needsPairing.value = msg
         log("Huami: $msg")
     }
