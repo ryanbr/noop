@@ -2852,4 +2852,17 @@
     <string name="raw_diag_ecg_probe_running">Pode ainda estar a decorrer uma captura nesta pulseira. O veredicto vai para o strap log.</string>
     <string name="today_customize_live_session_availability">Aparece hoje quando as sessões em direto estão ativadas nas Definições ou existe uma sessão ativa.</string>
     <string name="l10n_app_changelog_today_your_way_heart_rate_any_5e1308b3">Hoje à sua maneira, frequência cardíaca para qualquer aplicação e italiano</string>
+    <string name="nav_energy">Energia</string>
+    <string name="energy_subtitle">Calorias ingeridas face às calorias queimadas.</string>
+    <string name="energy_last_days">Últimos %1$d dias</string>
+    <string name="energy_gained">Peso ganho estimado</string>
+    <string name="energy_lost">Gordura perdida estimada</string>
+    <string name="energy_net_line">%1$s kcal líquidas · %2$d de %3$d dias registados</string>
+    <string name="energy_no_complete_days">Ainda não há dias completos. Um dia conta quando tem calorias queimadas e ingeridas.</string>
+    <string name="energy_footnote">A variação de peso usa 7700 kcal ≈ 1 kg de gordura corporal, uma regra aproximada. Queimadas é a estimativa do NOOP a partir da frequência cardíaca enquanto a pulseira estava ligada. Só contam os dias com calorias queimadas e ingeridas; hoje fica de fora até terminar.</string>
+    <string name="energy_burned">Queimadas</string>
+    <string name="energy_eaten">Ingeridas</string>
+    <string name="energy_net">Líquido</string>
+    <string name="energy_net_per_day">Líquido por dia</string>
+    <string name="energy_no_intake">Ainda não há calorias ingeridas neste período. Importe um CSV de nutrição em Fontes de dados e volte a abrir este ecrã.</string>
 </resources>
