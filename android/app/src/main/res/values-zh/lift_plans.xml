@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">力量训练计划</string>
+    <string name="lift_plans_template">训练模板</string>
+    <string name="lift_plans_completed">已完成的力量训练</string>
+    <string name="lift_plans_error">无法完成此训练操作。</string>
+    <string name="lift_plans_resume">继续力量训练</string>
+    <string name="lift_plans_new">新建计划</string>
+    <string name="lift_plans_add_template">添加训练模板</string>
+    <string name="lift_plans_delete_confirm">删除此计划？</string>
+    <string name="lift_plans_remove">移除</string>
+    <string name="lift_plans_remove_confirm">从计划中移除此训练？</string>
+    <string name="lift_plans_add_exercise">添加动作</string>
+    <string name="lift_plans_log_set">记录组</string>
+    <string name="lift_plans_discard">放弃训练</string>
+    <string name="lift_plans_discard_confirm">放弃此次力量训练？</string>
+    <string name="lift_plans_finish">完成训练</string>
+    <string name="lift_plans_finish_confirm">完成并保存此次训练？</string>
+    <string name="lift_plans_name">计划名称</string>
+    <string name="lift_plans_confirm">确认</string>
+    <string name="lift_plans_up">上移 %1$s</string>
+    <string name="lift_plans_down">下移 %1$s</string>
+    <string name="lift_plans_target_summary">目标组数：%1$d · 次数：%2$s</string>
+    <string name="lift_plans_kg_value">目标重量：%1$s 千克</string>
+    <string name="lift_plans_rest_value">目标休息：%1$d 秒</string>
+    <string name="lift_plans_exercise">动作名称</string>
+    <string name="lift_plans_sets">目标组数</string>
+    <string name="lift_plans_reps_low">次数或最少次数</string>
+    <string name="lift_plans_reps_high">最多次数（可选）</string>
+    <string name="lift_plans_weight">重量（千克，可选）</string>
+    <string name="lift_plans_rest">休息时间（秒，可选）</string>
+    <string name="lift_plans_actual_reps">已完成次数</string>
+</resources>

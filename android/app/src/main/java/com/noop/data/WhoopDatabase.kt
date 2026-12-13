@@ -62,8 +62,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LiftImportSessionRow::class,
         LiftImportExerciseRow::class,
         LiftImportLoadRow::class,
+        LiftPlanRow::class,
+        LiftPlanWorkoutRow::class,
+        WorkoutGoal::class,
+        WorkoutGoalTarget::class,
+        WorkoutGoalInterval::class,
     ],
-    version = 43,
+    version = 44,
     // #775: ON so Room's KSP processor writes the generated schema (every table's exact `CREATE TABLE`,
     // columns in declaration order with affinity/NOT NULL/default, PK and indices) as JSON. That export
     // is what lets a plain JVM test — no device, no Robolectric — read Android's REAL schema and compare
@@ -76,6 +81,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 abstract class WhoopDatabase : RoomDatabase() {
     abstract fun whoopDao(): WhoopDao
     abstract fun liftWorkoutImportDao(): LiftWorkoutImportDao
+    abstract fun liftPlanDao(): LiftPlanDao
+    abstract fun workoutGoalDao(): WorkoutGoalDao
 
     /** Read-only, schema-neutral snapshots for the opt-in self-hosted push worker. */
     fun pushDao(): PushDao = PushDao(this)
@@ -84,7 +91,7 @@ abstract class WhoopDatabase : RoomDatabase() {
         const val DB_NAME = "noop_whoop.db"
         /** Room schema version — MUST equal the `@Database(version = …)` above. Surfaced in the backup
          *  manifest (#1410) so an export states its schema. Bump both together on a migration. */
-        const val SCHEMA_VERSION = 43
+        const val SCHEMA_VERSION = 44
 
         @Volatile
         private var instance: WhoopDatabase? = null
@@ -1139,25 +1146,23 @@ abstract class WhoopDatabase : RoomDatabase() {
                 "PRIMARY KEY(`deviceId`, `ts`, `sequence`))",
         )
 
-        internal val MIGRATION_42_43 = object : Migration(42, 43) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS workoutGoal (" +
-                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, createdAt INTEGER NOT NULL, zoneId TEXT NOT NULL)",
-                )
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS workoutGoalTarget (" +
-                        "goalId INTEGER NOT NULL, effectiveAt INTEGER NOT NULL, minimum INTEGER NOT NULL, " +
-                        "PRIMARY KEY(goalId, effectiveAt), " +
-                        "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
-                )
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS workoutGoalInterval (" +
-                        "goalId INTEGER NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER, " +
-                        "PRIMARY KEY(goalId, startedAt), " +
-                        "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
-                )
-            }
+        internal fun createWorkoutGoalTables(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS workoutGoal (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, createdAt INTEGER NOT NULL, zoneId TEXT NOT NULL)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS workoutGoalTarget (" +
+                    "goalId INTEGER NOT NULL, effectiveAt INTEGER NOT NULL, minimum INTEGER NOT NULL, " +
+                    "PRIMARY KEY(goalId, effectiveAt), " +
+                    "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS workoutGoalInterval (" +
+                    "goalId INTEGER NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER, " +
+                    "PRIMARY KEY(goalId, startedAt), " +
+                    "FOREIGN KEY(goalId) REFERENCES workoutGoal(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
         }
 
         internal val MIGRATION_41_42 = object : Migration(41, 42) {
@@ -1213,6 +1218,47 @@ abstract class WhoopDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_43_44 = object : Migration(43, 44) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Two Android builds shipped different v43 shapes. Preserve either one and
+                // install only its missing schema before validating the converged v44 database.
+                val hasLiftImport = db.query("PRAGMA table_info(liftSession)").use { columns ->
+                    val name = columns.getColumnIndexOrThrow("name")
+                    var found = false
+                    while (!found && columns.moveToNext()) found = columns.getString(name) == "importKey"
+                    found
+                }
+                if (!hasLiftImport) MIGRATION_42_43.migrate(db)
+                createWorkoutGoalTables(db)
+                db.execSQL(
+                    """
+                    CREATE TABLE liftPlan (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        deviceId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX idx_liftPlan_device_updated ON liftPlan (deviceId, updatedAt)")
+                db.execSQL(
+                    """
+                    CREATE TABLE liftPlanWorkout (
+                        planId TEXT NOT NULL,
+                        ord INTEGER NOT NULL,
+                        programId TEXT NOT NULL,
+                        PRIMARY KEY (planId, ord),
+                        FOREIGN KEY (planId) REFERENCES liftPlan (id) ON DELETE CASCADE,
+                        FOREIGN KEY (programId) REFERENCES liftProgram (id) ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX idx_liftPlanWorkout_membership ON liftPlanWorkout (planId, programId)")
+                db.execSQL("CREATE INDEX idx_liftPlanWorkout_program ON liftPlanWorkout (programId)")
+            }
+        }
+
         /**
          * Every migration the builder registers, as a VALUE rather than an argument list.
          *
@@ -1240,7 +1286,7 @@ abstract class WhoopDatabase : RoomDatabase() {
             MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30,
             MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
             MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41,
-            MIGRATION_41_42, MIGRATION_42_43,
+            MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44,
         )
 
         private fun build(appContext: Context): WhoopDatabase =

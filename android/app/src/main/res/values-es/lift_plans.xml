@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Planes de fuerza</string>
+    <string name="lift_plans_template">Plantilla de entrenamiento</string>
+    <string name="lift_plans_completed">Entrenamientos de fuerza completados</string>
+    <string name="lift_plans_error">No se pudo completar la acción de entrenamiento.</string>
+    <string name="lift_plans_resume">Reanudar entrenamiento de fuerza</string>
+    <string name="lift_plans_new">Nuevo plan</string>
+    <string name="lift_plans_add_template">Añadir plantilla de entrenamiento</string>
+    <string name="lift_plans_delete_confirm">¿Eliminar este plan?</string>
+    <string name="lift_plans_remove">Quitar</string>
+    <string name="lift_plans_remove_confirm">¿Quitar este entrenamiento del plan?</string>
+    <string name="lift_plans_add_exercise">Añadir ejercicio</string>
+    <string name="lift_plans_log_set">Registrar serie</string>
+    <string name="lift_plans_discard">Descartar entrenamiento</string>
+    <string name="lift_plans_discard_confirm">¿Descartar este entrenamiento de fuerza?</string>
+    <string name="lift_plans_finish">Finalizar entrenamiento</string>
+    <string name="lift_plans_finish_confirm">¿Finalizar y guardar este entrenamiento?</string>
+    <string name="lift_plans_name">Nombre del plan</string>
+    <string name="lift_plans_confirm">Confirmar</string>
+    <string name="lift_plans_up">Mover %1$s arriba</string>
+    <string name="lift_plans_down">Mover %1$s abajo</string>
+    <string name="lift_plans_target_summary">Series objetivo: %1$d · Reps.: %2$s</string>
+    <string name="lift_plans_kg_value">Peso objetivo: %1$s kg</string>
+    <string name="lift_plans_rest_value">Descanso objetivo: %1$d s</string>
+    <string name="lift_plans_exercise">Nombre del ejercicio</string>
+    <string name="lift_plans_sets">Series objetivo</string>
+    <string name="lift_plans_reps_low">Reps. o mínimo</string>
+    <string name="lift_plans_reps_high">Máximo de reps. (opcional)</string>
+    <string name="lift_plans_weight">Peso en kg (opcional)</string>
+    <string name="lift_plans_rest">Descanso en segundos (opcional)</string>
+    <string name="lift_plans_actual_reps">Repeticiones realizadas</string>
+</resources>

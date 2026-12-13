@@ -1186,6 +1186,28 @@ extension WhoopStore {
                 );
                 """)
         }
+        migrator.registerMigration("v50-lift-plans") { db in
+            try db.execute(sql: """
+                CREATE TABLE liftPlan (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    deviceId TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL
+                );
+                CREATE INDEX idx_liftPlan_device_updated ON liftPlan (deviceId, updatedAt);
+                CREATE TABLE liftPlanWorkout (
+                    planId TEXT NOT NULL,
+                    ord INTEGER NOT NULL,
+                    programId TEXT NOT NULL,
+                    PRIMARY KEY (planId, ord),
+                    FOREIGN KEY (planId) REFERENCES liftPlan (id) ON DELETE CASCADE,
+                    FOREIGN KEY (programId) REFERENCES liftProgram (id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX idx_liftPlanWorkout_membership ON liftPlanWorkout (planId, programId);
+                CREATE INDEX idx_liftPlanWorkout_program ON liftPlanWorkout (programId);
+                """)
+        }
         return migrator
     }
 }

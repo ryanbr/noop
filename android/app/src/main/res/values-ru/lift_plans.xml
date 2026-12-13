@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Силовые планы</string>
+    <string name="lift_plans_template">Шаблон тренировки</string>
+    <string name="lift_plans_completed">Завершённые силовые тренировки</string>
+    <string name="lift_plans_error">Не удалось выполнить действие тренировки.</string>
+    <string name="lift_plans_resume">Продолжить силовую тренировку</string>
+    <string name="lift_plans_new">Новый план</string>
+    <string name="lift_plans_add_template">Добавить шаблон тренировки</string>
+    <string name="lift_plans_delete_confirm">Удалить этот план?</string>
+    <string name="lift_plans_remove">Убрать</string>
+    <string name="lift_plans_remove_confirm">Убрать эту тренировку из плана?</string>
+    <string name="lift_plans_add_exercise">Добавить упражнение</string>
+    <string name="lift_plans_log_set">Записать подход</string>
+    <string name="lift_plans_discard">Отменить тренировку</string>
+    <string name="lift_plans_discard_confirm">Отменить эту силовую тренировку?</string>
+    <string name="lift_plans_finish">Завершить тренировку</string>
+    <string name="lift_plans_finish_confirm">Завершить и сохранить эту тренировку?</string>
+    <string name="lift_plans_name">Название плана</string>
+    <string name="lift_plans_confirm">Подтвердить</string>
+    <string name="lift_plans_up">Переместить %1$s вверх</string>
+    <string name="lift_plans_down">Переместить %1$s вниз</string>
+    <string name="lift_plans_target_summary">Целевые подходы: %1$d · Повторения: %2$s</string>
+    <string name="lift_plans_kg_value">Целевой вес: %1$s кг</string>
+    <string name="lift_plans_rest_value">Целевой отдых: %1$d с</string>
+    <string name="lift_plans_exercise">Название упражнения</string>
+    <string name="lift_plans_sets">Целевые подходы</string>
+    <string name="lift_plans_reps_low">Повторения или минимум</string>
+    <string name="lift_plans_reps_high">Макс. повторений (необязательно)</string>
+    <string name="lift_plans_weight">Вес в кг (необязательно)</string>
+    <string name="lift_plans_rest">Отдых в секундах (необязательно)</string>
+    <string name="lift_plans_actual_reps">Выполненные повторения</string>
+</resources>

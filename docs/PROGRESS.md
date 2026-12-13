@@ -12,7 +12,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Slice 1 merged. Android import implemented and device-tested on `codex/007-workout-tracker`. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema needs separate approval. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Strength plans remain pending. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker and import merged. Strength plans and integration repair tested on Android. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. Swift XCTest execution pending. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Review the uncommitted strength plans and integration repair. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
@@ -111,6 +111,49 @@ uncommitted Feature 007 work on base `6278e590`.
 - The paired Full app was left alone. Capture
   `android/captures/007/phone-alpha-repeat-preview.png` shows the
   duplicate-only preview in the phone's dark theme.
+
+## 007 strength plans on 2026-12-13
+
+The user approved plan storage. Fast-forwarded the Feature 007 checkout to
+merged main at `daa2d041` and implemented local plans, ordered templates and
+exercises, persisted drafts, and transactional completed-session writes.
+Completed sets use actual reps and weight. Their history and draft snapshots
+are independent of later plan edits and deletion. Changes are uncommitted.
+
+Room and GRDB use the same plan migration SQL. SQLite checks passed for
+ordering, membership uniqueness, cascade behavior and existing completed
+history preservation. The two schema oracle fixtures match. The nine Android
+resource catalogs match in keys and format arguments. Independent reviewer
+`review007` checked the working diff and verified the registry, accessibility
+and completed-history corrections.
+
+Base `daa2d041` contained conflicting Room 42→43 declarations for Goals and
+Alpha Progression and lost the Goals Room registration and Daily Guidance
+resources during integration. The approved repair keeps the existing Alpha
+42→43 migration and reconciles both historical v43 shapes before creating the
+plans tables in v44. Goals tables use the original definitions. The missing
+Daily Guidance resources match the original feature commit in all nine locales.
+SQLite verification opened both legacy shapes and preserved their seeded goal
+targets, intervals and imported history. Production Room upgrade tests cover
+both variants. Thirty focused Android JVM tests passed on JDK 17, including
+both migration paths, schema oracle, registry, Goals, Guidance and import
+regressions. The final Room 44 export is checked into the test resources.
+The Demo debug APK assembled. Swift XCTest execution remains pending on a
+Swift-capable host.
+
+- AC-08 passed on Samsung SM-S938B with Android 17 in German Demo debug
+  `12.1.0-demo-debug` (558). Created two templates, entered rep and
+  weight targets, reordered exercises and templates, reopened the app and
+  checked the order, then renamed and deleted the synthetic plan.
+- AC-09 passed on the same APK. A logged set of 7 reps at 17.5 kg survived
+  restarting Demo while the draft retained its 20 kg target. Finishing
+  saved exactly one session. A second draft with a logged set was
+  discarded. The completed session and actual load survived plan
+  deletion and another restart. Both existing synthetic Alpha Progression
+  workouts also survived the APK upgrade.
+- Physical verification used the separate Demo package. The completed
+  synthetic session remains there. Capture
+  `android/captures/007/phone-strength-completed.png` is local evidence.
 
 ## 001 validation
 

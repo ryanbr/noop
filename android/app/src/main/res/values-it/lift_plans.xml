@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Piani di forza</string>
+    <string name="lift_plans_template">Modello di allenamento</string>
+    <string name="lift_plans_completed">Allenamenti di forza completati</string>
+    <string name="lift_plans_error">Impossibile completare questa azione di allenamento.</string>
+    <string name="lift_plans_resume">Riprendi allenamento di forza</string>
+    <string name="lift_plans_new">Nuovo piano</string>
+    <string name="lift_plans_add_template">Aggiungi modello di allenamento</string>
+    <string name="lift_plans_delete_confirm">Eliminare questo piano?</string>
+    <string name="lift_plans_remove">Rimuovi</string>
+    <string name="lift_plans_remove_confirm">Rimuovere questo allenamento dal piano?</string>
+    <string name="lift_plans_add_exercise">Aggiungi esercizio</string>
+    <string name="lift_plans_log_set">Registra serie</string>
+    <string name="lift_plans_discard">Scarta allenamento</string>
+    <string name="lift_plans_discard_confirm">Scartare questo allenamento di forza?</string>
+    <string name="lift_plans_finish">Termina allenamento</string>
+    <string name="lift_plans_finish_confirm">Terminare e salvare questo allenamento?</string>
+    <string name="lift_plans_name">Nome del piano</string>
+    <string name="lift_plans_confirm">Conferma</string>
+    <string name="lift_plans_up">Sposta %1$s su</string>
+    <string name="lift_plans_down">Sposta %1$s giù</string>
+    <string name="lift_plans_target_summary">Serie previste: %1$d · Rip.: %2$s</string>
+    <string name="lift_plans_kg_value">Peso previsto: %1$s kg</string>
+    <string name="lift_plans_rest_value">Riposo previsto: %1$d s</string>
+    <string name="lift_plans_exercise">Nome dell’esercizio</string>
+    <string name="lift_plans_sets">Serie previste</string>
+    <string name="lift_plans_reps_low">Ripetizioni o minimo</string>
+    <string name="lift_plans_reps_high">Rip. massime (facoltativo)</string>
+    <string name="lift_plans_weight">Peso in kg (facoltativo)</string>
+    <string name="lift_plans_rest">Riposo in secondi (facoltativo)</string>
+    <string name="lift_plans_actual_reps">Ripetizioni completate</string>
+</resources>

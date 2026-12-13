@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Strength plans</string>
+    <string name="lift_plans_template">Workout template</string>
+    <string name="lift_plans_completed">Completed strength workouts</string>
+    <string name="lift_plans_error">Could not complete the strength workout action.</string>
+    <string name="lift_plans_resume">Resume strength workout</string>
+    <string name="lift_plans_new">New plan</string>
+    <string name="lift_plans_add_template">Add workout template</string>
+    <string name="lift_plans_delete_confirm">Delete this plan?</string>
+    <string name="lift_plans_remove">Remove</string>
+    <string name="lift_plans_remove_confirm">Remove this workout from the plan?</string>
+    <string name="lift_plans_add_exercise">Add exercise</string>
+    <string name="lift_plans_log_set">Log set</string>
+    <string name="lift_plans_discard">Discard workout</string>
+    <string name="lift_plans_discard_confirm">Discard this strength workout?</string>
+    <string name="lift_plans_finish">Finish workout</string>
+    <string name="lift_plans_finish_confirm">Finish and save this workout?</string>
+    <string name="lift_plans_name">Plan name</string>
+    <string name="lift_plans_confirm">Confirm</string>
+    <string name="lift_plans_up">Move %1$s up</string>
+    <string name="lift_plans_down">Move %1$s down</string>
+    <string name="lift_plans_target_summary">Target sets: %1$d · Reps: %2$s</string>
+    <string name="lift_plans_kg_value">Target weight: %1$s kg</string>
+    <string name="lift_plans_rest_value">Target rest: %1$d s</string>
+    <string name="lift_plans_exercise">Exercise name</string>
+    <string name="lift_plans_sets">Target sets</string>
+    <string name="lift_plans_reps_low">Reps or minimum reps</string>
+    <string name="lift_plans_reps_high">Maximum reps (optional)</string>
+    <string name="lift_plans_weight">Weight in kg (optional)</string>
+    <string name="lift_plans_rest">Rest in seconds (optional)</string>
+    <string name="lift_plans_actual_reps">Completed reps</string>
+</resources>

@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Plany siłowe</string>
+    <string name="lift_plans_template">Szablon treningu</string>
+    <string name="lift_plans_completed">Ukończone treningi siłowe</string>
+    <string name="lift_plans_error">Nie udało się wykonać tej czynności treningowej.</string>
+    <string name="lift_plans_resume">Wznów trening siłowy</string>
+    <string name="lift_plans_new">Nowy plan</string>
+    <string name="lift_plans_add_template">Dodaj szablon treningu</string>
+    <string name="lift_plans_delete_confirm">Usunąć ten plan?</string>
+    <string name="lift_plans_remove">Usuń</string>
+    <string name="lift_plans_remove_confirm">Usunąć ten trening z planu?</string>
+    <string name="lift_plans_add_exercise">Dodaj ćwiczenie</string>
+    <string name="lift_plans_log_set">Zapisz serię</string>
+    <string name="lift_plans_discard">Odrzuć trening</string>
+    <string name="lift_plans_discard_confirm">Odrzucić ten trening siłowy?</string>
+    <string name="lift_plans_finish">Zakończ trening</string>
+    <string name="lift_plans_finish_confirm">Zakończyć i zapisać ten trening?</string>
+    <string name="lift_plans_name">Nazwa planu</string>
+    <string name="lift_plans_confirm">Potwierdź</string>
+    <string name="lift_plans_up">Przenieś %1$s w górę</string>
+    <string name="lift_plans_down">Przenieś %1$s w dół</string>
+    <string name="lift_plans_target_summary">Docelowe serie: %1$d · Powt.: %2$s</string>
+    <string name="lift_plans_kg_value">Docelowy ciężar: %1$s kg</string>
+    <string name="lift_plans_rest_value">Docelowa przerwa: %1$d s</string>
+    <string name="lift_plans_exercise">Nazwa ćwiczenia</string>
+    <string name="lift_plans_sets">Docelowe serie</string>
+    <string name="lift_plans_reps_low">Powtórzenia lub minimum</string>
+    <string name="lift_plans_reps_high">Maks. powtórzeń (opcjonalnie)</string>
+    <string name="lift_plans_weight">Ciężar w kg (opcjonalnie)</string>
+    <string name="lift_plans_rest">Przerwa w sekundach (opcjonalnie)</string>
+    <string name="lift_plans_actual_reps">Wykonane powtórzenia</string>
+</resources>

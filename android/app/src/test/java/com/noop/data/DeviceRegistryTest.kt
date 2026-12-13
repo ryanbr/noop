@@ -122,6 +122,7 @@ class DeviceRegistryTest {
         override suspend fun deleteDismissedSleepsFor(deviceId: String) { deletedTables += "dismissedSleep" to deviceId }
         override suspend fun deleteLiftExercisesFor(deviceId: String) { deletedTables += "liftExercise" to deviceId }
         override suspend fun deleteLiftProgramsFor(deviceId: String) { deletedTables += "liftProgram" to deviceId }
+        override suspend fun deleteLiftPlansFor(deviceId: String) { deletedTables += "liftPlan" to deviceId }
         override suspend fun deleteLiftProgramItemsFor(deviceId: String) { deletedTables += "liftProgramItem" to deviceId }
         override suspend fun deleteLiftSessionsFor(deviceId: String) { deletedTables += "liftSession" to deviceId }
         override suspend fun deleteLiftSetsFor(deviceId: String) { deletedTables += "liftSet" to deviceId }
@@ -162,6 +163,7 @@ class DeviceRegistryTest {
         override suspend fun reKeyDismissedSleeps(from: String, to: String) {}
         override suspend fun reKeyLiftExercises(from: String, to: String) {}
         override suspend fun reKeyLiftPrograms(from: String, to: String) {}
+        override suspend fun reKeyLiftPlans(from: String, to: String) {}
         override suspend fun reKeyLiftProgramItems(from: String, to: String) {}
         override suspend fun reKeyLiftSessions(from: String, to: String) {}
         override suspend fun reKeyLiftSets(from: String, to: String) {}
@@ -336,7 +338,7 @@ class DeviceRegistryTest {
             // v46-lift-log: the strength log, CHILD rows included. liftProgramItem and liftSet join to
             // their parents by id rather than by a foreign key, so clearing only the parents would leave
             // every logged set behind.
-            "liftExercise", "liftProgram", "liftProgramItem", "liftSession", "liftSet",
+            "liftExercise", "liftProgram", "liftProgramItem", "liftSession", "liftSet", "liftPlan",
         )
         assertEquals(expectedTables, dao.deletedTables.map { it.first }.toSet())
         // Every delete was scoped to the requested device, not the seeded my-whoop.

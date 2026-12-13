@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">Tagesempfehlung</string>
+    <string name="daily_guidance_insufficient">Zu wenige aktuelle Daten für die Tagesempfehlung</string>
+    <string name="daily_guidance_sleep_action">Plane heute Abend gegebenenfalls mehr Zeit zum Schlafen ein.</string>
+    <string name="daily_guidance_sleep_evidence">Schlaf bis %1$s · %2$s Schlaf · geschätzter Schlafbedarf %3$s (WHOOP-Export)</string>
+    <string name="daily_guidance_sleep_limit">Beides sind Schätzungen. Einzelne Nächte können abweichen.</string>
+    <string name="daily_guidance_open_sleep">Schlaf öffnen</string>
+    <string name="daily_guidance_activity_action">Überlege, wie du dich fühlst, bevor du die Intensität deines heutigen Trainings wählst.</string>
+    <string name="daily_guidance_activity_evidence">Nacht bis %1$s (WHOOP-Export) · Persönlicher Vergleich vom %2$s bis %3$s\nHRV %4$s ms gegenüber %5$s ms · Ruhepuls %6$s bpm gegenüber %7$s bpm</string>
+    <string name="daily_guidance_activity_limit">Wearable-Messwerte können schwanken. Berücksichtige, wie du dich fühlst und was du vorhast.</string>
+    <string name="daily_guidance_open_readiness">Charge-Aufschlüsselung öffnen</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>

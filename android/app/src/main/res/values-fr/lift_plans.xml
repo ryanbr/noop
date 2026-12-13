@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Plans de musculation</string>
+    <string name="lift_plans_template">Modèle de séance</string>
+    <string name="lift_plans_completed">Séances de musculation terminées</string>
+    <string name="lift_plans_error">Impossible de terminer cette action de musculation.</string>
+    <string name="lift_plans_resume">Reprendre la séance de musculation</string>
+    <string name="lift_plans_new">Nouveau plan</string>
+    <string name="lift_plans_add_template">Ajouter un modèle de séance</string>
+    <string name="lift_plans_delete_confirm">Supprimer ce plan ?</string>
+    <string name="lift_plans_remove">Retirer</string>
+    <string name="lift_plans_remove_confirm">Retirer cette séance du plan ?</string>
+    <string name="lift_plans_add_exercise">Ajouter un exercice</string>
+    <string name="lift_plans_log_set">Enregistrer la série</string>
+    <string name="lift_plans_discard">Abandonner la séance</string>
+    <string name="lift_plans_discard_confirm">Abandonner cette séance de musculation ?</string>
+    <string name="lift_plans_finish">Terminer la séance</string>
+    <string name="lift_plans_finish_confirm">Terminer et enregistrer cette séance ?</string>
+    <string name="lift_plans_name">Nom du plan</string>
+    <string name="lift_plans_confirm">Confirmer</string>
+    <string name="lift_plans_up">Monter %1$s</string>
+    <string name="lift_plans_down">Descendre %1$s</string>
+    <string name="lift_plans_target_summary">Séries cibles : %1$d · Rép. : %2$s</string>
+    <string name="lift_plans_kg_value">Poids cible : %1$s kg</string>
+    <string name="lift_plans_rest_value">Repos cible : %1$d s</string>
+    <string name="lift_plans_exercise">Nom de l’exercice</string>
+    <string name="lift_plans_sets">Séries cibles</string>
+    <string name="lift_plans_reps_low">Répétitions ou minimum</string>
+    <string name="lift_plans_reps_high">Rép. maximales (facultatif)</string>
+    <string name="lift_plans_weight">Poids en kg (facultatif)</string>
+    <string name="lift_plans_rest">Repos en secondes (facultatif)</string>
+    <string name="lift_plans_actual_reps">Répétitions effectuées</string>
+</resources>

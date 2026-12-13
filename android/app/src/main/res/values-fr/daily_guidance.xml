@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">Conseil du jour</string>
+    <string name="daily_guidance_insufficient">Données récentes insuffisantes pour proposer un conseil</string>
+    <string name="daily_guidance_sleep_action">Envisage de prévoir plus de temps pour dormir ce soir.</string>
+    <string name="daily_guidance_sleep_evidence">Sommeil jusqu’au %1$s · %2$s de sommeil · %3$s de besoin estimé (export WHOOP)</string>
+    <string name="daily_guidance_sleep_limit">Ces deux valeurs sont des estimations. Le sommeil peut varier d’une nuit à l’autre.</string>
+    <string name="daily_guidance_open_sleep">Ouvrir Sommeil</string>
+    <string name="daily_guidance_activity_action">Prends un moment pour voir comment tu te sens avant de choisir l’intensité de ton entraînement.</string>
+    <string name="daily_guidance_activity_evidence">Nuit jusqu’au %1$s (export WHOOP) · Référence personnelle du %2$s au %3$s\nVFC %4$s ms contre %5$s ms · Fréquence cardiaque au repos %6$s bpm contre %7$s bpm</string>
+    <string name="daily_guidance_activity_limit">Les mesures du bracelet peuvent varier. Tiens compte de ton ressenti et de ce que tu as prévu.</string>
+    <string name="daily_guidance_open_readiness">Ouvrir le détail de Charge</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>
