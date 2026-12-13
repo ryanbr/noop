@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">Sugerencia del día</string>
+    <string name="daily_guidance_insufficient">No hay suficientes datos recientes para ofrecer una sugerencia</string>
+    <string name="daily_guidance_sleep_action">Considera reservar más tiempo para dormir esta noche.</string>
+    <string name="daily_guidance_sleep_evidence">Sueño hasta el %1$s · %2$s de sueño · %3$s de necesidad estimada (exportación de WHOOP)</string>
+    <string name="daily_guidance_sleep_limit">Ambos valores son estimaciones. El sueño puede variar de una noche a otra.</string>
+    <string name="daily_guidance_open_sleep">Abrir Sueño</string>
+    <string name="daily_guidance_activity_action">Piensa en cómo te sientes antes de elegir la intensidad del entrenamiento de hoy.</string>
+    <string name="daily_guidance_activity_evidence">Noche hasta el %1$s (exportación de WHOOP) · Referencia personal del %2$s al %3$s\nVFC %4$s ms frente a %5$s ms · Frecuencia cardíaca en reposo %6$s lpm frente a %7$s lpm</string>
+    <string name="daily_guidance_activity_limit">Las lecturas del dispositivo pueden variar. Ten en cuenta cómo te sientes y lo que tienes previsto.</string>
+    <string name="daily_guidance_open_readiness">Abrir desglose de Charge</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>

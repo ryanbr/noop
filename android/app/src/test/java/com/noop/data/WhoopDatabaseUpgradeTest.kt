@@ -159,6 +159,70 @@ class WhoopDatabaseUpgradeTest {
         }
     }
 
+    @Test
+    fun bothVersion43HistoriesUpgradeWithoutLosingTheirRows() {
+        for (goalsOnly in listOf(false, true)) {
+            val name = "noop-v43-reconciliation-$goalsOnly.db"
+            val context = instrumentation.targetContext
+            context.deleteDatabase(name)
+            try {
+                helper.createDatabase(name, if (goalsOnly) 42 else 43).use { db ->
+                    db.execSQL(
+                        "INSERT INTO liftSession (id, deviceId, startTs, endTs, sport) " +
+                            "VALUES ('original', 'local', 60, 120, 'Strength')",
+                    )
+                    if (goalsOnly) {
+                        WhoopDatabase.createWorkoutGoalTables(db)
+                        db.execSQL("INSERT INTO workoutGoal (id, createdAt, zoneId) VALUES (9, 100, 'Europe/Berlin')")
+                        db.execSQL("INSERT INTO workoutGoalTarget VALUES (9, 100, 4)")
+                        db.execSQL("INSERT INTO workoutGoalInterval VALUES (9, 100, 200)")
+                        db.version = 43
+                    } else {
+                        db.execSQL("UPDATE liftSession SET importKey = 'fixture' WHERE id = 'original'")
+                        db.execSQL(
+                            "INSERT INTO liftImportSession VALUES " +
+                                "('original', 'alpha_progression', 'Imported', '2025-02-03 8:05', 'Europe/Berlin', 3600, 0)",
+                        )
+                    }
+                }
+                val migrated = Room.databaseBuilder(context, WhoopDatabase::class.java, name)
+                    .addMigrations(*WhoopDatabase.ALL_MIGRATIONS).build()
+                try {
+                    val db = migrated.openHelper.writableDatabase
+                    db.query("SELECT importKey FROM liftSession WHERE id = 'original'").use {
+                        check(it.moveToFirst())
+                        assertEquals(if (goalsOnly) "" else "fixture", it.getString(0))
+                    }
+                    val checks = mapOf(
+                        "SELECT COUNT(*) FROM liftImportSession" to if (goalsOnly) 0 else 1,
+                        "SELECT COUNT(*) FROM workoutGoal" to if (goalsOnly) 1 else 0,
+                        "SELECT COUNT(*) FROM liftPlan" to 0,
+                    )
+                    for ((sql, expected) in checks) {
+                        db.query(sql).use {
+                            check(it.moveToFirst())
+                            assertEquals(expected, it.getInt(0))
+                        }
+                    }
+                    if (goalsOnly) {
+                        db.query(
+                            "SELECT target.minimum, interval.endedAt FROM workoutGoalTarget target " +
+                                "JOIN workoutGoalInterval interval ON interval.goalId = target.goalId WHERE target.goalId = 9",
+                        ).use {
+                            check(it.moveToFirst())
+                            assertEquals(4, it.getInt(0))
+                            assertEquals(200, it.getInt(1))
+                        }
+                    }
+                } finally {
+                    migrated.close()
+                }
+            } finally {
+                context.deleteDatabase(name)
+            }
+        }
+    }
+
     /** A version bump is not complete until its exact Room export is preserved for the next upgrade. */
     @Test
     fun currentGeneratedSchemaIsCommitted() {

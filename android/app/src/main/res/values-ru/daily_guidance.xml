@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">Совет дня</string>
+    <string name="daily_guidance_insufficient">Недостаточно недавних данных для совета</string>
+    <string name="daily_guidance_sleep_action">Подумайте, можно ли выделить больше времени на сон сегодня ночью.</string>
+    <string name="daily_guidance_sleep_evidence">Сон до %1$s · %2$s сна · %3$s расчётной потребности (экспорт WHOOP)</string>
+    <string name="daily_guidance_sleep_limit">Оба значения приблизительные. Продолжительность сна может меняться от ночи к ночи.</string>
+    <string name="daily_guidance_open_sleep">Открыть «Сон»</string>
+    <string name="daily_guidance_activity_action">Прежде чем выбрать интенсивность сегодняшней тренировки, оцените своё самочувствие.</string>
+    <string name="daily_guidance_activity_evidence">Ночь до %1$s (экспорт WHOOP) · Личные ориентиры с %2$s по %3$s\nВСР %4$s мс и ориентир %5$s мс · Пульс в покое %6$s уд/мин и ориентир %7$s уд/мин</string>
+    <string name="daily_guidance_activity_limit">Показания устройства могут различаться. Учитывайте самочувствие и свои планы.</string>
+    <string name="daily_guidance_open_readiness">Открыть подробности Charge</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>

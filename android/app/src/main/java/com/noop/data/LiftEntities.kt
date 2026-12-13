@@ -247,3 +247,39 @@ data class LiftImportLoadRow(
     val valueText: String,
     val unit: String,
 )
+
+@Entity(
+    tableName = "liftPlan",
+    indices = [Index(name = "idx_liftPlan_device_updated", value = ["deviceId", "updatedAt"])],
+)
+data class LiftPlanRow(
+    @PrimaryKey val id: String,
+    val deviceId: String,
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "liftPlanWorkout",
+    primaryKeys = ["planId", "ord"],
+    foreignKeys = [
+        ForeignKey(
+            entity = LiftPlanRow::class,
+            parentColumns = ["id"],
+            childColumns = ["planId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = LiftProgramRow::class,
+            parentColumns = ["id"],
+            childColumns = ["programId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(name = "idx_liftPlanWorkout_membership", value = ["planId", "programId"], unique = true),
+        Index(name = "idx_liftPlanWorkout_program", value = ["programId"]),
+    ],
+)
+data class LiftPlanWorkoutRow(val planId: String, val ord: Int, val programId: String)

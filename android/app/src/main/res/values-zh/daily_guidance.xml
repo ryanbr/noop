@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">每日建议</string>
+    <string name="daily_guidance_insufficient">近期数据不足，暂时无法提供每日建议</string>
+    <string name="daily_guidance_sleep_action">今晚可以考虑多留一些时间睡觉。</string>
+    <string name="daily_guidance_sleep_evidence">截至 %1$s 的睡眠 · 已睡 %2$s · 估算睡眠需求 %3$s（WHOOP 导出）</string>
+    <string name="daily_guidance_sleep_limit">两个数值均为估算值。每晚的睡眠情况可能不同。</string>
+    <string name="daily_guidance_open_sleep">打开睡眠</string>
+    <string name="daily_guidance_activity_action">选择今天的锻炼强度前，先感受一下自己的状态。</string>
+    <string name="daily_guidance_activity_evidence">截至 %1$s 的夜间数据（WHOOP 导出）· 个人参考期 %2$s 至 %3$s\n心率变异性 %4$s 毫秒，参考值 %5$s 毫秒 · 静息心率 %6$s 次/分，参考值 %7$s 次/分</string>
+    <string name="daily_guidance_activity_limit">穿戴设备的读数可能波动。请结合自己的感受与计划。</string>
+    <string name="daily_guidance_open_readiness">打开 Charge 详情</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>

@@ -282,6 +282,9 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
         item {
             AlphaWorkoutImport()
         }
+        item {
+            StrengthPlansAction()
+        }
 
         if (allRows.isEmpty()) {
             item {

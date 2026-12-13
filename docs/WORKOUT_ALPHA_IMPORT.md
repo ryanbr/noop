@@ -85,7 +85,7 @@ Keep existing foreign-backup rejection and settings codec unchanged. Compare
 Swift and Kotlin canonical parser output and import IDs against the same
 synthetic fixture.
 
-## Plans storage for separate approval
+## Approved strength-plan storage
 
 Keep existing Lift Log programs as workout templates and program items as
 ordered exercise targets. Add a `liftPlan` table with stable ID, registry
@@ -95,5 +95,27 @@ membership within a plan. Remove membership when a plan is deleted and
 preserve existing template and session snapshots. The active draft copies
 ordered targets and display names on start and retains its own stable ID.
 The completion transaction writes performed sets and a completed session.
-Draft persistence and deletion behavior must be pinned in migration and
-round-trip tests before implementation.
+Android keeps the active snapshot in private preferences and writes completed
+sessions and actual sets together in Room. The stable local strength owner is
+independent of the active strap. Same-platform database backups carry plans and
+completed history. Active drafts are local to the current installation.
+
+## Android strength plans
+
+From **Workout → Strength plans**, create a named plan and add one or more
+workout templates. Use the up and down controls to order templates and
+exercises. A single rep target uses the minimum field. Fill the optional
+maximum for a range, and add weight in kilograms and rest in seconds if useful.
+The exercise field offers matches from saved local exercise names.
+
+Start a template, choose **Log set** and enter the reps and optional weight
+actually performed. Logged sets persist when you leave and reopen the app.
+**Resume strength workout** reopens the existing draft. **Finish workout**
+confirms the saved session and opens its completed sets. **Discard workout**
+removes the draft. Completed strength workouts can be opened from the plan
+hub, and their sets can be edited independently of the plan targets.
+
+Removing a workout from a plan unlinks its template. Deleting a plan removes
+its memberships and preserves completed history. Renaming or editing a plan
+or template affects future workouts. An already started draft uses its saved
+template snapshot.

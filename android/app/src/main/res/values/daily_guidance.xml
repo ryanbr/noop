@@ -1,0 +1,13 @@
+<resources>
+    <string name="daily_guidance_title">Daily guidance</string>
+    <string name="daily_guidance_insufficient">Not enough recent data for daily guidance</string>
+    <string name="daily_guidance_sleep_action">Consider allowing more time for sleep tonight.</string>
+    <string name="daily_guidance_sleep_evidence">Sleep ending %1$s · %2$s asleep · %3$s estimated sleep need (WHOOP export)</string>
+    <string name="daily_guidance_sleep_limit">Both are estimates. One night can vary.</string>
+    <string name="daily_guidance_open_sleep">Open Sleep</string>
+    <string name="daily_guidance_activity_action">Check how you feel before choosing today’s workout intensity.</string>
+    <string name="daily_guidance_activity_evidence">Night ending %1$s (WHOOP export) · Personal reference from %2$s to %3$s\nHRV %4$s ms vs %5$s ms · Resting heart rate %6$s bpm vs %7$s bpm</string>
+    <string name="daily_guidance_activity_limit">Wearable readings can vary. Consider how you feel and what you have planned.</string>
+    <string name="daily_guidance_open_readiness">Open Charge breakdown</string>
+    <string name="daily_guidance_detail">%1$s\n%2$s</string>
+</resources>

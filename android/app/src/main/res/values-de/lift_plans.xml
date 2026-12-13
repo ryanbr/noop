@@ -1,0 +1,32 @@
+<resources>
+    <string name="lift_plans_title">Krafttrainingspläne</string>
+    <string name="lift_plans_template">Workout-Vorlage</string>
+    <string name="lift_plans_completed">Abgeschlossene Kraftworkouts</string>
+    <string name="lift_plans_error">Die Krafttrainingsaktion konnte nicht abgeschlossen werden.</string>
+    <string name="lift_plans_resume">Kraftworkout fortsetzen</string>
+    <string name="lift_plans_new">Neuer Plan</string>
+    <string name="lift_plans_add_template">Workout-Vorlage hinzufügen</string>
+    <string name="lift_plans_delete_confirm">Diesen Plan löschen?</string>
+    <string name="lift_plans_remove">Entfernen</string>
+    <string name="lift_plans_remove_confirm">Dieses Workout aus dem Plan entfernen?</string>
+    <string name="lift_plans_add_exercise">Übung hinzufügen</string>
+    <string name="lift_plans_log_set">Satz erfassen</string>
+    <string name="lift_plans_discard">Workout verwerfen</string>
+    <string name="lift_plans_discard_confirm">Dieses Kraftworkout verwerfen?</string>
+    <string name="lift_plans_finish">Workout abschließen</string>
+    <string name="lift_plans_finish_confirm">Dieses Workout abschließen und speichern?</string>
+    <string name="lift_plans_name">Planname</string>
+    <string name="lift_plans_confirm">Bestätigen</string>
+    <string name="lift_plans_up">%1$s nach oben</string>
+    <string name="lift_plans_down">%1$s nach unten</string>
+    <string name="lift_plans_target_summary">Zielsätze: %1$d · Wdh.: %2$s</string>
+    <string name="lift_plans_kg_value">Zielgewicht: %1$s kg</string>
+    <string name="lift_plans_rest_value">Zielpause: %1$d s</string>
+    <string name="lift_plans_exercise">Übungsname</string>
+    <string name="lift_plans_sets">Zielsätze</string>
+    <string name="lift_plans_reps_low">Wiederholungen oder Minimum</string>
+    <string name="lift_plans_reps_high">Maximale Wdh. (optional)</string>
+    <string name="lift_plans_weight">Gewicht in kg (optional)</string>
+    <string name="lift_plans_rest">Pause in Sekunden (optional)</string>
+    <string name="lift_plans_actual_reps">Absolvierte Wiederholungen</string>
+</resources>

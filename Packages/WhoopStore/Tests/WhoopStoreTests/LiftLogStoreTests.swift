@@ -4,6 +4,38 @@ import GRDB
 
 final class LiftLogStoreTests: XCTestCase {
 
+    func testPlanMigrationPreservesProgramsAndCascadesMemberships() throws {
+        let queue = try DatabaseQueue()
+        let migrator = WhoopStore.makeMigrator()
+        try migrator.migrate(queue, upTo: "v49-lift-workout-import")
+        try queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO liftProgram (id, deviceId, name, createdAt, updatedAt)
+                VALUES ('upper', 'local-strength', 'Upper A', 1, 1),
+                       ('lower', 'local-strength', 'Lower A', 1, 1);
+                INSERT INTO liftSession (id, deviceId, startTs, endTs, sport, programId, programName)
+                VALUES ('saved', 'local-strength', 10, 20, 'Strength', 'upper', 'Upper A');
+                """)
+        }
+        try migrator.migrate(queue)
+        try queue.write { db in
+            try db.execute(sql: """
+                INSERT INTO liftPlan (id, deviceId, name, createdAt, updatedAt)
+                VALUES ('plan', 'local-strength', 'Plan', 1, 1);
+                INSERT INTO liftPlanWorkout (planId, ord, programId)
+                VALUES ('plan', 0, 'lower'), ('plan', 1, 'upper');
+                INSERT OR IGNORE INTO liftPlanWorkout (planId, ord, programId)
+                VALUES ('plan', 2, 'upper');
+                """)
+            XCTAssertEqual(try String.fetchAll(db, sql:
+                "SELECT programId FROM liftPlanWorkout ORDER BY ord"), ["lower", "upper"])
+            try db.execute(sql: "DELETE FROM liftPlan WHERE id = 'plan'")
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftPlanWorkout"), 0)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM liftProgram"), 2)
+            XCTAssertEqual(try String.fetchOne(db, sql: "SELECT programName FROM liftSession"), "Upper A")
+        }
+    }
+
     func testImportMigrationKeepsNativeHistoryAndAllowsSameMinuteImports() throws {
         let queue = try DatabaseQueue()
         let migrator = WhoopStore.makeMigrator()
