@@ -12,7 +12,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker and import merged. Strength plans and integration repair tested on Android. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. Swift XCTest execution pending. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Review the uncommitted strength plans and integration repair. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
@@ -118,7 +118,7 @@ The user approved plan storage. Fast-forwarded the Feature 007 checkout to
 merged main at `daa2d041` and implemented local plans, ordered templates and
 exercises, persisted drafts, and transactional completed-session writes.
 Completed sets use actual reps and weight. Their history and draft snapshots
-are independent of later plan edits and deletion. Changes are uncommitted.
+are independent of later plan edits and deletion. The strength plans and integration repair merged in PR #13 at `e818708c`.
 
 Room and GRDB use the same plan migration SQL. SQLite checks passed for
 ordering, membership uniqueness, cascade behavior and existing completed
@@ -154,6 +154,28 @@ Swift-capable host.
 - Physical verification used the separate Demo package. The completed
   synthetic session remains there. Capture
   `android/captures/007/phone-strength-completed.png` is local evidence.
+
+## 007 post-merge verification on 2026-12-13
+
+[PR #13](https://github.com/kravalli/proactive_noop/pull/13) merged into main at
+`e818708c`. [The Swift packages workflow](https://github.com/kravalli/proactive_noop/actions/runs/49126152979)
+was dispatched against that revision. GitHub blocked every job before runner
+startup due to an account billing lock. The WhoopStore XCTest suite remains
+unverified. Rerun the workflow after the account lock is cleared.
+
+Both Android debug APKs assembled on JDK 17 at the merged revision.
+`testFullDebugUnitTest` and `testDemoDebugUnitTest` each reported 6,787
+tests, one failure and six skipped. Both failed
+`GermanLocalizationTest.germanResourcesResolveForEveryLocalizedKey`
+because the German catalog lacked `alpha_import_timestamp` and
+`alpha_import_source`.
+
+The local follow-up adds the German timestamp and source strings while
+preserving timestamp argument order and the Alpha Progression name.
+Both Android JVM suites passed on JDK 17. Full reported 6,787 tests,
+with 6 skipped, and Demo reported 6,787 tests, with 6 skipped.
+Both debug APKs assembled again. Feature 007 acceptance still requires
+Swift verification.
 
 ## 001 validation
 

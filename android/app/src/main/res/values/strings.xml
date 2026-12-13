@@ -2934,10 +2934,10 @@
     <string name="alpha_import_bad_set">Invalid or unsupported set</string>
     <string name="alpha_import_bad_record">Unrecognized record</string>
     <string name="alpha_import_empty_workout">No usable sets in this workout</string>
-    <string name="alpha_import_timestamp" translatable="false">%1$s · %2$s</string>
+    <string name="alpha_import_timestamp">%1$s · %2$s</string>
     <string name="alpha_import_duration">Duration: %1$s</string>
     <string name="alpha_import_set">Set %1$d · Reps: %2$d</string>
     <string name="alpha_import_loaded_set">Set %1$d · Reps: %2$d · %3$s %4$s</string>
-    <string name="alpha_import_source" translatable="false">Alpha Progression</string>
+    <string name="alpha_import_source">Alpha Progression</string>
     <string name="alpha_import_history_error">Could not read the saved workout.</string>
 </resources>
