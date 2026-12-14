@@ -878,14 +878,14 @@ private struct FitnessAgeSection: View {
         Button { fitnessSheet = .settings } label: {
             HStack(spacing: 8) {
                 Image(systemName: "lungs.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(StrandFont.glyph(13, weight: .semibold))
                     .foregroundStyle(StrandPalette.metricCyan)
                 Text("Add your waist for a more accurate VO₂max")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(StrandFont.glyph(12, weight: .semibold))
                     .foregroundStyle(StrandPalette.textTertiary)
             }
             .contentShape(Rectangle())
@@ -939,7 +939,7 @@ private struct FitnessAgeSection: View {
                         }
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(StrandFont.glyph(13, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                 }
@@ -985,7 +985,7 @@ private struct FitnessAgeSection: View {
                         .foregroundStyle(StrandPalette.textPrimary)
                     Spacer()
                     Image(systemName: showReadiness ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(StrandFont.glyph(12, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                 }
@@ -1134,7 +1134,7 @@ private struct ReadinessChecklistCard: View {
             && (item.key == "age" || item.key == "sex" || item.key == "bodyMetrics" || item.key == "waist")
         let row = HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: statusIcon(item.status))
-                .font(.system(size: 14, weight: .semibold))
+                .font(StrandFont.glyph(14, weight: .semibold))
                 .foregroundStyle(statusColor(item.status))
                 .frame(width: 18)
                 .accessibilityHidden(true)
@@ -1585,7 +1585,7 @@ private struct HealthHubLinksSection: View {
             NoopCard {
                 HStack(spacing: 12) {
                     Image(systemName: symbol)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(StrandFont.glyph(16, weight: .semibold))
                         .foregroundStyle(tint)
                         .frame(width: 30, height: 30)
                         .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -1598,7 +1598,7 @@ private struct HealthHubLinksSection: View {
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(StrandFont.glyph(12, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                 }

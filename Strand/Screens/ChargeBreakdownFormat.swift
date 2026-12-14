@@ -227,7 +227,7 @@ struct ChargeLegacyRRGapNote: View {
         NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(StrandFont.glyph(16, weight: .semibold))
                     .foregroundStyle(StrandPalette.chargeColor)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
@@ -389,7 +389,7 @@ struct SkinTempDeviationRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "thermometer.medium")
-                .font(.system(size: 12, weight: .semibold))
+                .font(StrandFont.glyph(12, weight: .semibold))
                 .foregroundStyle(StrandPalette.metricAmber)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

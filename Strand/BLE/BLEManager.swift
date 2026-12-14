@@ -2836,6 +2836,8 @@ public final class BLEManager: NSObject, ObservableObject {
         else if consecutiveAutoContinues == 0 { consecutiveEmptyOffloads += 1 }
         if reason == "HISTORY_COMPLETE" {
             state.lastSyncedAt = Date().timeIntervalSince1970
+            state.lastSyncEmpty = !persistedSensorRows
+            if persistedSensorRows { state.lastDataSyncedAt = state.lastSyncedAt }
             // #77 / #91: a sync that COMPLETED but discarded records must not read as a clean
             // "History synced" — the wording distinguishes bytes saved on this Mac from bytes the
             // full archive could not preserve, so "saved" is never claimed falsely.
@@ -5847,7 +5849,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
                 log("Bluetooth is off — cannot scan or connect")
                 radioStateErrorShown = true
             case .unsupported:
-                state.lastSyncError = "This device can't use Bluetooth Low Energy."
+                state.lastSyncError = "This device can't use Bluetooth Low Energy. Use a Mac or iPhone with Bluetooth LE to connect your strap."
                 log("Bluetooth LE unsupported on this device")
                 radioStateErrorShown = true
             default:

@@ -102,7 +102,9 @@ final class BodyClockDialLayoutTests: XCTestCase {
     /// accessibility sizes straight into the ticks, which is the collision this whole change removes.
     func testTheHourNumeralsDoNotScaleWithDynamicType() throws {
         let src = try Self.cardSource()
-        XCTAssertTrue(src.contains(".font(.system(size: 10, design: .rounded))"),
+        // Board UI fix 7 moved the literal behind `StrandFont.glyph`, which IS `Font.system(size:design:)`:
+        // a fixed point size, same pixels. The claim (fixed, not a text style) is unchanged.
+        XCTAssertTrue(src.contains(".font(StrandFont.glyph(10, design: .rounded))"),
                       "dial numerals need a fixed point size, not a Dynamic Type text style")
         // CODE only. The first cut scanned the whole file, so the comment ABOVE the numerals, which
         // names `StrandFont.caption` to explain why it is not used, failed the assertion that it is not

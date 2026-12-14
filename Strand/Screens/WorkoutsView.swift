@@ -425,7 +425,7 @@ struct WorkoutsView: View {
     private func postLogBanner(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 14, weight: .semibold))
+                .font(StrandFont.glyph(14, weight: .semibold))
                 .foregroundStyle(StrandPalette.effortColor)
                 .accessibilityHidden(true)
             Text(text)
@@ -572,7 +572,7 @@ struct WorkoutsView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(title).font(StrandFont.footnote).lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                Image(systemName: "chevron.down").font(StrandFont.glyph(9, weight: .semibold))
             }
             .frame(maxWidth: .infinity)
             .foregroundStyle(active ? StrandPalette.effortColor : StrandPalette.textSecondary)
@@ -1065,7 +1065,7 @@ struct WorkoutsView: View {
                 // Identical header for every card.
                 HStack(spacing: 10) {
                     Image(systemName: sportIcon(g.sport))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(StrandFont.glyph(15, weight: .semibold))
                         .foregroundStyle(StrandPalette.effortColor)
                         .frame(width: 22, alignment: .center)
                     Text(WorkoutSource.displaySport(g.sport))
@@ -1425,7 +1425,7 @@ struct WorkoutsView: View {
             // Sport ("detected" reads as "Activity")
             HStack(spacing: 7) {
                 Image(systemName: sportIcon(row.sport))
-                    .font(.system(size: 12, weight: .medium))
+                    .font(StrandFont.glyph(12, weight: .medium))
                     .foregroundStyle(StrandPalette.textSecondary)
                     .frame(width: 16)
                 Text(WorkoutSource.displaySport(row.sport))
@@ -1504,7 +1504,7 @@ struct WorkoutsView: View {
                     compactSelectionGlyph(selectable: selectable, isSelected: isSelected)
                 }
                 Image(systemName: sportIcon(row.sport))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(StrandFont.glyph(15, weight: .medium))
                     .foregroundStyle(StrandPalette.textSecondary)
                     .frame(width: 22)
                     .accessibilityHidden(true)
@@ -1560,12 +1560,12 @@ struct WorkoutsView: View {
     private func compactSelectionGlyph(selectable: Bool, isSelected: Bool) -> some View {
         if selectable {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 20, weight: .regular))
+                .font(StrandFont.glyph(20, weight: .regular))
                 .foregroundStyle(isSelected ? StrandPalette.effortColor : StrandPalette.textTertiary)
                 .accessibilityHidden(true)
         } else {
             Image(systemName: "lock.fill")
-                .font(.system(size: 14, weight: .regular))
+                .font(StrandFont.glyph(14, weight: .regular))
                 .foregroundStyle(StrandPalette.textTertiary.opacity(0.6))
                 .frame(width: 20)
                 .accessibilityHidden(true)
@@ -1607,7 +1607,7 @@ struct WorkoutsView: View {
             rowMenu(row)
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 13, weight: .semibold))
+                .font(StrandFont.glyph(13, weight: .semibold))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .frame(width: ColWidth.action, height: RowMetrics.rowHeight)
                 .contentShape(Rectangle())

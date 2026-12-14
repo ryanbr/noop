@@ -1302,7 +1302,7 @@ struct TodayView: View {
                 // they can change the day by swiping across or tapping here. fixedSize makes it claim its own
                 // width so a tight top bar never compresses it, and the trailing icon cluster keeps its room.
                 Text(dayNavHint ?? dayNavDateText)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(StrandFont.subhead.weight(.semibold))   // Dynamic Type (board fix 7)
                     .foregroundStyle(dayNavHint != nil ? StrandPalette.accent : StrandPalette.textPrimary)
                     .lineLimit(1)
                     .fixedSize()
@@ -1337,7 +1337,7 @@ struct TodayView: View {
                 // Updates bell.
                 Button { showUpdatesInbox = true } label: {
                     Image(systemName: updateStore.unreadCount > 0 ? "bell.badge" : "bell")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(StrandFont.glyph(15, weight: .medium))
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(StrandPalette.textSecondary)
                         .frame(width: 36, height: 36)
@@ -1345,7 +1345,7 @@ struct TodayView: View {
                         .overlay(alignment: .topTrailing) {
                             if updateStore.unreadCount > 0 {
                                 Text("\(min(updateStore.unreadCount, 99))")
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                                    .font(StrandFont.glyph(9, weight: .bold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(StrandPalette.goldDeepText)
                                     .padding(.horizontal, 3.5).padding(.vertical, 1)
@@ -1361,7 +1361,7 @@ struct TodayView: View {
                 // Quick-action + (the accented primary, gold, same 36 size as the rest).
                 Button { router.requestQuickActions() } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .bold))
+                        .font(StrandFont.glyph(17, weight: .bold))
                         .foregroundStyle(StrandPalette.goldDeepText)
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(StrandPalette.accent))
@@ -1416,14 +1416,14 @@ struct TodayView: View {
     private var updateBell: some View {
         Button { showUpdatesInbox = true } label: {
             Image(systemName: updateStore.unreadCount > 0 ? "bell.badge" : "bell")
-                .font(.system(size: 18))
+                .font(StrandFont.glyph(18))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(StrandPalette.textSecondary)
                 .frame(width: 34, height: 34)
                 .overlay(alignment: .topTrailing) {
                     if updateStore.unreadCount > 0 {
                         Text("\(min(updateStore.unreadCount, 99))")
-                            .font(.system(size: 9, weight: .bold, design: .rounded))
+                            .font(StrandFont.glyph(9, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(StrandPalette.goldDeepText)
                             // Fixed 14pt square + Circle() = a true CIRCLE on both platforms, kept INSIDE
@@ -1706,7 +1706,7 @@ struct TodayView: View {
     private func todayCardDismissButton(_ action: @escaping () -> Void) -> some View {
         Button { withAnimation(StrandMotion.interactive) { action() } } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 12, weight: .semibold))
+                .font(StrandFont.glyph(12, weight: .semibold))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .padding(8)
                 .contentShape(Rectangle())
@@ -1768,7 +1768,7 @@ struct TodayView: View {
                                     // for colour-blind users; hidden from VoiceOver since the
                                     // flag word is folded into the row's combined label below.
                                     Image(systemName: flagSymbol(s.flag))
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(StrandFont.glyph(9, weight: .semibold))
                                         .foregroundStyle(flagColor(s.flag))
                                         .padding(.top, 4)
                                         .accessibilityHidden(true)
@@ -2093,7 +2093,7 @@ struct TodayView: View {
         NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "moon.zzz")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(StrandFont.glyph(16, weight: .semibold))
                     .foregroundStyle(StrandPalette.chargeColor)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
@@ -2124,7 +2124,7 @@ struct TodayView: View {
         NoopCard(padding: 14, tint: StrandPalette.chargeColor) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(StrandFont.glyph(16, weight: .semibold))
                     .foregroundStyle(StrandPalette.chargeColor)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
@@ -2208,7 +2208,7 @@ struct TodayView: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "function")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(StrandFont.glyph(14, weight: .semibold))
                                 .foregroundStyle(StrandPalette.chargeColor)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("How Charge is calculated")
@@ -2218,7 +2218,7 @@ struct TodayView: View {
                             }
                             Spacer(minLength: 8)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(StrandFont.glyph(12, weight: .semibold))
                                 .foregroundStyle(StrandPalette.textTertiary)
                         }
                         .padding(14)
@@ -2390,7 +2390,7 @@ struct TodayView: View {
                         }
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(StrandFont.glyph(12, weight: .bold))
                             .foregroundStyle(StrandPalette.textTertiary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2828,7 +2828,7 @@ struct TodayView: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(tint.opacity(0.14))
                 .frame(width: 34, height: 34)
-                .overlay(Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint))
+                .overlay(Image(systemName: icon).font(StrandFont.glyph(15, weight: .semibold)).foregroundStyle(tint))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title.uppercased())
                     .font(StrandFont.overline)
@@ -2846,7 +2846,7 @@ struct TodayView: View {
             let isPlaceholder = (value == "—" || value == Self.calibratingPlaceholder)
             Text(value).font(StrandFont.rounded(18, weight: .semibold))
                 .foregroundStyle(isPlaceholder ? StrandPalette.textTertiary : StrandPalette.textPrimary)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+            Image(systemName: "chevron.right").font(StrandFont.glyph(13, weight: .semibold))
                 .foregroundStyle(StrandPalette.textTertiary)
         }
         .padding(.horizontal, 13).padding(.vertical, 11)
@@ -2997,7 +2997,7 @@ struct TodayView: View {
                 if let prior = provenance {
                     HStack(spacing: 4) {
                         Image(systemName: "clock.arrow.circlepath")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(StrandFont.glyph(10, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                         Text(carriedCaption(prior))
@@ -3038,7 +3038,7 @@ struct TodayView: View {
                                _ unit: String, _ tint: Color, linked: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
+                .font(StrandFont.glyph(15, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 22)
                 .accessibilityHidden(true)
@@ -3061,7 +3061,7 @@ struct TodayView: View {
             }
             // Only when the row goes somewhere: a row that cannot navigate must not imply it can.
             if linked {
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.right").font(StrandFont.glyph(12, weight: .semibold))
                     .foregroundStyle(StrandPalette.textTertiary)
                     .accessibilityHidden(true)
             }
@@ -3330,7 +3330,7 @@ struct TodayView: View {
                     // plain leading-to-trailing content with no alignment-guide math, so LTR and RTL mirror
                     // identically. Hidden from VoiceOver: it is a spacer, not content.
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(StrandFont.glyph(9, weight: .bold))
                         .opacity(0)
                         .accessibilityHidden(true)
                     // The CHARGE/EFFORT/REST hero label is localized: the catalog key is the natural-case
@@ -3341,7 +3341,7 @@ struct TodayView: View {
                         .font(StrandFont.overline)
                         .tracking(StrandFont.overlineTracking)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(StrandFont.glyph(9, weight: .bold))
                         .opacity(0.6)
                 }
                 .foregroundStyle(StrandPalette.textSecondary)
@@ -3874,7 +3874,7 @@ struct TodayView: View {
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
                 Image(systemName: metricsExpanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(StrandFont.glyph(11, weight: .bold))
             }
             .foregroundStyle(StrandPalette.accent)
             .frame(maxWidth: .infinity)
@@ -4226,7 +4226,7 @@ struct TodayView: View {
                                 Text("Synced from").strandOverline()
                                 Spacer()
                                 Image(systemName: "chevron.up")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(StrandFont.glyph(11, weight: .bold))
                                     .foregroundStyle(StrandPalette.textTertiary)
                             }
                             .contentShape(Rectangle())
@@ -4305,7 +4305,7 @@ struct TodayView: View {
                         .minimumScaleFactor(0.85)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(StrandFont.glyph(11, weight: .bold))
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -4359,7 +4359,7 @@ struct TodayView: View {
             guideSection = section
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: 13, weight: .regular))
+                .font(StrandFont.glyph(13, weight: .regular))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .padding(8)
                 .contentShape(Rectangle())
@@ -4377,7 +4377,7 @@ struct TodayView: View {
             showStepsCalibration = true
         } label: {
             Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 12, weight: .regular))
+                .font(StrandFont.glyph(12, weight: .regular))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .padding(8)
                 .contentShape(Rectangle())
@@ -4401,7 +4401,7 @@ struct TodayView: View {
         default: symbol = "figure.stand"; label = String(localized: "Still")   // 0 = still
         }
         return Image(systemName: symbol)
-            .font(.system(size: 12, weight: .regular))
+            .font(StrandFont.glyph(12, weight: .regular))
             .foregroundStyle(StrandPalette.metricCyan)
             .accessibilityLabel(label)
             .help(label)
@@ -5509,31 +5509,39 @@ enum SyncChipState: Equatable {
     /// `SyncChipState.Syncing`.
     case syncing(chunks: Int, pagesBehind: Int?)
     case synced(agoText: String)
+    case noNewData(checkedAgoText: String)
     case experimentalLive
     case hidden
 
     @MainActor
     static func resolve(live: LiveState) -> SyncChipState {
-        if live.backfilling {
+        resolve(backfilling: live.backfilling, chunks: live.syncChunksThisSession,
+                pagesBehindAtConnect: live.pagesBehindAtConnect, lastSyncedAt: live.lastSyncedAt,
+                lastSyncEmpty: live.lastSyncEmpty, lastDataSyncedAt: live.lastDataSyncedAt,
+                historySyncExperimental: live.historySyncExperimental,
+                now: Date().timeIntervalSince1970)
+    }
+
+    /// Plain-value core of `resolve(live:)`, checked standalone. An empty offload never reads `.synced`.
+    static func resolve(backfilling: Bool, chunks: Int, pagesBehindAtConnect: Int?, lastSyncedAt: TimeInterval?,
+                        lastSyncEmpty: Bool, lastDataSyncedAt: TimeInterval?, historySyncExperimental: Bool,
+                        now: TimeInterval) -> SyncChipState {
+        if backfilling {
             // The zero rule above. Negative cannot come off the wire (the decoder returns a ring delta),
             // but the bound reads the same either way. Android spells this `?.takeIf { it > 0 }`.
-            return .syncing(chunks: live.syncChunksThisSession,
-                            pagesBehind: live.pagesBehindAtConnect.flatMap { $0 > 0 ? $0 : nil })
+            return .syncing(chunks: chunks, pagesBehind: pagesBehindAtConnect.flatMap { $0 > 0 ? $0 : nil })
         }
-        if let ts = live.lastSyncedAt { return .synced(agoText: shortAgo(ts)) }
-        if live.historySyncExperimental { return .experimentalLive }
+        if let ts = lastSyncedAt {
+            // A completed offload that persisted 0 rows is a check, not a sync: never green "Synced" for it.
+            if lastSyncEmpty { return .noNewData(checkedAgoText: shortAgo(ts, now: now)) }
+            return .synced(agoText: shortAgo(lastDataSyncedAt ?? ts, now: now))
+        }
+        if historySyncExperimental { return .experimentalLive }
         return .hidden
     }
 
-    /// Compact relative age for the status card ("<1m" / "Nm" / "Nh" / "Nd") — deliberately terse.
-    ///
-    /// EVERY branch must read correctly with a trailing "ago", because that is the only way this value is
-    /// ever consumed (`DevicesView` wraps it in "Synced %@ ago" and "Strap history synced %@ ago"). The
-    /// sub-minute branch used to return the word "now", which produced the user-visible "Synced now ago"
-    /// for the first minute after any sync (#1472). "<1m" composes; it also needs no catalog entry, being
-    /// digits and symbols in every language.
-    private static func shortAgo(_ ts: TimeInterval) -> String {
-        let secs = max(0, Int(Date().timeIntervalSince1970 - ts))
+    private static func shortAgo(_ ts: TimeInterval, now: TimeInterval) -> String {
+        let secs = max(0, Int(now - ts))
         if secs < 60 { return "<1m" }
         let mins = secs / 60
         if mins < 60 { return "\(mins)m" }
@@ -5547,6 +5555,11 @@ enum SyncChipState: Equatable {
 /// amber last-synced, red not recording, accent for experimental 5.0 history). Taps to Devices. Owns
 /// the `LiveState` observation so a live-HR tick refreshes only this dot.
 private struct RecordingStatusLight: View {
+    @Environment(\.scenePhase) private var scenePhase
+    /// #2393: on macOS scenePhase stays .active while the window is fully covered, so also gate on
+    /// occlusion. App-level: true while ANY NOOP window is at least partly visible.
+    /// ponytail: app-level occlusion; per-window NSWindow.didChangeOcclusionState if multi-window CPU shows.
+    @State private var appVisible = true
     @EnvironmentObject private var live: LiveState
     let selectedDayOffset: Int
     let onTap: () -> Void
@@ -5567,7 +5580,7 @@ private struct RecordingStatusLight: View {
         switch state {
         case .recording:           return StrandPalette.statusPositive
         case .lastSynced:          return StrandPalette.statusWarning
-        case .notRecording:        return Color(red: 0.98, green: 0.27, blue: 0.23)
+        case .notRecording:        return StrandPalette.recordingOff
         case .historyExperimental: return StrandPalette.accent
         case .connectedNoData:     return StrandPalette.accent
         }
@@ -5612,8 +5625,15 @@ private struct RecordingStatusLight: View {
         // `.task(id:)` auto-cancels when the flag flips, so there is no timer left running once the
         // offload ends (or Today goes away). Without the pulse the steady accent dot still says
         // "syncing" — the information survives, only the loop stops.
-        .task(id: syncing) {
-            guard syncing, !motion.poseStill(reduceMotion) else { pulsing = false; return }
+        // #2393: also stop the loop while the scene is not active (window hidden/minimised, app in the
+        // background): a repeatForever keeps the render loop hot even when nobody can see it.
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeOcclusionStateNotification)) { _ in
+            appVisible = NSApp.occlusionState.contains(.visible)
+        }
+        #endif
+        .task(id: [syncing, scenePhase == .active, appVisible, motion.poseStill(reduceMotion)]) {   // re-run when any gate flips
+            guard syncing, scenePhase == .active, appVisible, !motion.poseStill(reduceMotion) else { pulsing = false; return }
             withAnimation(.easeOut(duration: 1.1).repeatForever(autoreverses: false)) { pulsing = true }
         }
     }
@@ -5751,7 +5771,7 @@ private struct StrapBatteryRow: View {
                 Spacer()
                 HStack(spacing: 5) {
                     Image(systemName: symbol(pct))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(StrandFont.glyph(11, weight: .medium))
                         .foregroundStyle(tint(pct))
                     Text("\(Int(pct.rounded()))%")
                         .font(StrandFont.captionNumber)

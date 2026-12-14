@@ -700,7 +700,7 @@ private struct FlowChips: View {
                         onRemove(metric)
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(StrandFont.glyph(9, weight: .bold))
                             .foregroundStyle(StrandPalette.textTertiary)
                     }
                     .buttonStyle(.plain)
@@ -944,7 +944,7 @@ private struct OverlayChart: View {
                         ZStack {
                             Circle().fill(color.opacity(0.30)).frame(width: 16, height: 16)
                             Circle().fill(color.opacity(0.65)).frame(width: 10, height: 10)
-                            Circle().fill(Color.white).frame(width: 4, height: 4)
+                            Circle().fill(StrandPalette.onDark).frame(width: 4, height: 4)
                         }
                         .position(x: px + plot.minX, y: py + plot.minY)
                         .allowsHitTesting(false)

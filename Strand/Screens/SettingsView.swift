@@ -537,7 +537,7 @@ struct SettingsView: View {
                                 .foregroundStyle(profile.stepsManualCoefficient > 0
                                                  ? StrandPalette.accent : StrandPalette.textTertiary)
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(StrandFont.glyph(12, weight: .semibold))
                                 .foregroundStyle(StrandPalette.textTertiary)
                         }
                     }
@@ -1492,7 +1492,8 @@ struct SettingsView: View {
                         .strokeBorder(StrandPalette.hairline, lineWidth: 1))
                     .disableAutocorrection(true)
                     .accessibilityLabel("New strap name")
-                NoopButton("Rename", systemImage: "pencil", kind: .primary) {
+                // Board UI fix 5: secondary, so the strap card keeps one primary (Re-scan).
+                NoopButton("Rename", systemImage: "pencil", kind: .secondary) {
                     model.ble.renameStrap(strapNameDraft)
                 }
                 .disabled(strapNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1654,7 +1655,7 @@ struct SettingsView: View {
                         .foregroundStyle(StrandPalette.textPrimary)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(StrandFont.glyph(12, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
                 .contentShape(Rectangle())
@@ -2196,7 +2197,7 @@ struct SettingsView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "info.circle.fill")
                         .foregroundStyle(StrandPalette.textTertiary)
-                        .font(.system(size: 13))
+                        .font(StrandFont.glyph(13))
                         .accessibilityHidden(true)
                     Text("Importing overwrites everything currently on \(Platform.deviceNounPhrase). Your old data is kept in a side file just in case. NOOP needs a relaunch for an import to take effect. Export CSV writes a WHOOP-format zip of your days, sleeps, workouts and journal that re-imports into NOOP on Mac, iPhone, or Android. On-device computed rows are marked APPROXIMATE in its Source column; the full backup stays the lossless restore path.")
                         .font(StrandFont.footnote)
@@ -2211,7 +2212,7 @@ struct SettingsView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(StrandPalette.statusWarning)
-                        .font(.system(size: 13))
+                        .font(StrandFont.glyph(13))
                         .accessibilityHidden(true)
                     Text("This is a plain, unencrypted archive — anyone who gets the file can open it with any zip tool. Store it somewhere you trust.")
                         .font(StrandFont.footnote)
@@ -2375,7 +2376,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(StrandFont.glyph(12, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -2404,7 +2405,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(StrandFont.glyph(12, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -2436,7 +2437,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(StrandFont.glyph(12, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -2466,7 +2467,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(StrandFont.glyph(12, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -2592,7 +2593,7 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(StrandFont.glyph(12, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .accessibilityHidden(true)
                     }
@@ -2609,7 +2610,7 @@ struct SettingsView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(StrandPalette.statusWarning)
-                        .font(.system(size: 13))
+                        .font(StrandFont.glyph(13))
                         .accessibilityHidden(true)
                     Text("NOOP is not a medical device. It is for informational and personal-insight purposes only and is not intended to diagnose, treat, cure or prevent any condition. Talk to a clinician for medical advice.")
                         .font(StrandFont.footnote)
@@ -2643,7 +2644,7 @@ struct SettingsView: View {
     private func attribution(repo: String, note: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
+                .font(StrandFont.glyph(9, weight: .semibold))
                 .foregroundStyle(StrandPalette.accent)
                 .accessibilityHidden(true)
             Text(repo)
@@ -2679,7 +2680,7 @@ struct SettingsView: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(StrandFont.glyph(12, weight: .semibold))
                     .foregroundStyle(StrandPalette.textTertiary)
                     .accessibilityHidden(true)
             }
@@ -2714,7 +2715,7 @@ struct SettingsView: View {
                 let warning = days <= 3
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: warning ? "exclamationmark.triangle.fill" : "clock.badge.checkmark")
-                        .font(.system(size: 13))
+                        .font(StrandFont.glyph(13))
                         .foregroundStyle(warning ? StrandPalette.statusWarning : StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                     Text(expiryMessage(days))
@@ -2750,7 +2751,7 @@ struct SettingsView: View {
     private func iphoneExpectationLine(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "circle.fill")
-                .font(.system(size: 4))
+                .font(StrandFont.glyph(4))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .padding(.top, 6)
                 .accessibilityHidden(true)
@@ -2812,7 +2813,7 @@ private struct SettingsDisclosureGroup<Content: View>: View {
                     }
                     Spacer(minLength: NoopMetrics.space2)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(StrandFont.glyph(14, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .rotationEffect(.degrees(isExpanded ? 0 : -90))
                         .accessibilityHidden(true)
@@ -2889,7 +2890,7 @@ private struct DiagnosticsSheet: View {
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 20))
+                        .font(StrandFont.glyph(20))
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
                 .buttonStyle(.plain)
@@ -3065,7 +3066,7 @@ struct StepsCalibrationSheet: View {
             Spacer()
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 22))
+                    .font(StrandFont.glyph(22))
                     .foregroundStyle(StrandPalette.textTertiary)
             }
             .buttonStyle(.plain)

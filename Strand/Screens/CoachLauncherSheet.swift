@@ -87,7 +87,7 @@ struct CoachLauncherSheet: View {
                 submitDraft()
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(StrandFont.glyph(26, weight: .semibold))
                     .foregroundStyle(StrandPalette.accent)
             }
             .buttonStyle(.plain)

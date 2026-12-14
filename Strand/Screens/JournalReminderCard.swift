@@ -60,7 +60,7 @@ struct JournalReminderCard: View {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 HStack(spacing: NoopMetrics.space2) {
                     Image(systemName: "book.closed")
-                        .font(.system(size: 18))
+                        .font(StrandFont.glyph(18))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text(String(localized: "Journal"))
@@ -68,7 +68,7 @@ struct JournalReminderCard: View {
                         .foregroundStyle(StrandPalette.textPrimary)
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(StrandFont.glyph(14, weight: .semibold))
                         .foregroundStyle(StrandPalette.textTertiary)
                         .accessibilityHidden(true)
                 }

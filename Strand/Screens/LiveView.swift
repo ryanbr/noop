@@ -87,6 +87,17 @@ struct LiveView: View {
     /// bond-only feature gates (buzz, alarm, HRV snapshot) keep keying off `activeConnection`. (#69 twin.)
     private var ringStreaming: Bool { live.connected && live.streamingLiveHR }
 
+    /// Single source for the pill and the offline Connect callout, so they cannot contradict.
+    /// Same resolver as `LiveState.connectionStatus`, but with this view's registry-derived `activeIsWhoop`
+    /// (#2075), which can lead the published `live.activeIsWhoop` for a frame on a device switch.
+    /// One gate for the offline Connect callout and the controls row that defers to it (fix 5).
+    private var offlineCalloutShown: Bool { activeIsWhoop && connectionStatus.offersConnect }
+
+    private var connectionStatus: ConnectionStatus {
+        .resolve(activeIsWhoop: activeIsWhoop, connected: live.connected, bonded: live.bonded,
+                 encryptedBond: live.encryptedBond, streamingLiveHR: live.streamingLiveHR)
+    }
+
     /// The display name of the active device from the registry ("WHOOP", a strap's nickname, …) — what
     /// the user is connected to, or would connect to. Falls back to "WHOOP" before the registry opens or
     /// when none is resolvable, keeping the WHOOP-first tone. Drives the active-device readout + copy.
@@ -128,7 +139,7 @@ struct LiveView: View {
                 // which the wide layout already renders in `controls`.
                 // WHOOP only (#2305): under a ring this card named the ring over a button that ran a
                 // WHOOP scan — the #2303 reporter's Re-scan ran a full 5/MG handshake with the ring active.
-                if activeIsWhoop, !live.connected { offlineConnectCallout }
+                if offlineCalloutShown { offlineConnectCallout }
                 // The ring's own above-the-fold affordance: its link phase and a reconnect, shown until
                 // `auth OK` — the same "no link yet" slot the WHOOP callout fills.
                 if activeIsOura, ringPhase != .authenticated { ringConnectCallout }
@@ -276,13 +287,12 @@ struct LiveView: View {
         // Distinguish a GENUINE encrypted bond from the 5/MG live-HR shortcut that flips `bonded` true
         // over the unbonded standard profile (#69): green "Bonded · streaming" only when encryptedBond,
         // amber "Live HR (not fully paired)" otherwise. The pairingHintBanner below gives the how-to.
-        let (label, color): (String, Color) =
-            (activeConnection && live.encryptedBond) ? (String(localized: "Bonded · streaming"), StrandPalette.accent)
-            : activeConnection ? (String(localized: "Live HR (not fully paired)"), StrandPalette.statusWarning)
-            : ringStreaming ? (String(localized: "Streaming"), StrandPalette.accent)
-            : live.connected ? (String(localized: "Connected"), StrandPalette.statusWarning)
-            : live.encryptedBond ? (String(localized: "Paired · idle"), StrandPalette.statusWarning)
-            : (String(localized: "Disconnected"), StrandPalette.metricRose)
+        let label = connectionStatus.label
+        let color: Color = switch connectionStatus {
+        case .bondedStreaming, .ringStreaming: StrandPalette.accent
+        case .liveNotPaired, .connected, .pairedIdle: StrandPalette.statusWarning
+        case .disconnected: StrandPalette.metricRose
+        }
         return HStack(spacing: 8) {
             Circle().fill(color).frame(width: 9, height: 9)
             Text(label).font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
@@ -669,9 +679,11 @@ struct LiveView: View {
         // ("Scan & Connect") truncates to "Scan &…" even after shrink-to-fit (#175). So on iOS the
         // primary action takes a full-width row and the two secondary actions share the row beneath;
         // macOS keeps the single three-up row, where the window is always wide enough. (#175)
+        // Board UI fix 5: while the offline callout above the fold carries Scan & connect, this row
+        // drops its copy, so the panel state has exactly one primary.
         #if os(iOS)
         VStack(spacing: NoopMetrics.rowSpacing) {
-            scanButton
+            if !offlineCalloutShown { scanButton }
             HStack(spacing: NoopMetrics.rowSpacing) {
                 buzzButton
                 disconnectButton
@@ -679,7 +691,7 @@ struct LiveView: View {
         }
         #else
         HStack(spacing: NoopMetrics.rowSpacing) {
-            scanButton
+            if !offlineCalloutShown { scanButton }
             buzzButton
             disconnectButton
         }

@@ -709,3 +709,23 @@ private func swatchRow(_ title: String, _ items: [(String, Color)]) -> some View
     }
 }
 #endif
+
+// MARK: - Fixed-hue tokens (board UI fix 7)
+// Values moved verbatim out of Strand/Screens so screens hold no literal colours. Zero visual change.
+public extension StrandPalette {
+    /// Pure white for marks drawn on the always-dark sleep sky / photo scrims. Use with `.opacity`.
+    static let onDark = Color.white
+    /// Pure black for scrims and shadows over the sleep sky. Use with `.opacity`.
+    static let scrimDark = Color.black
+    /// Recording light: not recording (was TodayView literal).
+    static let recordingOff = Color(red: 0.98, green: 0.27, blue: 0.23)
+    /// Workout route stroke, Effort amber (MapKit needs a platform colour: wrap with UIColor/NSColor).
+    static let routeEffort = Color(red: 0.98, green: 0.62, blue: 0.16)
+    /// Sleep night-sky gradient stops, top → bottom.
+    static let nightSkyTop = Color(red: 0.04, green: 0.06, blue: 0.14)
+    static let nightSkyMid = Color(red: 0.06, green: 0.09, blue: 0.18)
+    static let nightSkyLow = Color(red: 0.03, green: 0.05, blue: 0.10)
+    /// Sleep veil gradient stops (the panel over the sky).
+    static let nightVeilTop = Color(red: 0.05, green: 0.08, blue: 0.16)
+    static let nightVeilMid = Color(red: 0.08, green: 0.12, blue: 0.22)
+}
