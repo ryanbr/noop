@@ -222,6 +222,7 @@ final class DecoderOracleTests: XCTestCase {
             "ppg_waveform": s.ppgWaveform.count, "ecg_waveform": s.ecgWaveform.count,
             "v18_aux": s.v18Aux.count,
             "events": s.events.count, "battery": s.battery.count,
+            "step_counter_raw": s.stepCounterRaw.count,
         ]
     }
 
@@ -256,6 +257,7 @@ final class DecoderOracleTests: XCTestCase {
             "v18_aux": Streams(v18Aux: [V18AuxSample(ts: 1, recordIndex: 1)]),
             "events": Streams(events: [WhoopEvent(ts: 1, kind: "BOOT", payload: [:])]),
             "battery": Streams(battery: [BatterySample(ts: 1, soc: 50, mv: 3900)]),
+            "step_counter_raw": Streams(stepCounterRaw: [StepCounterRawSample(ts: 1, raw: 3153)]),
         ]
         XCTAssertEqual(Set(oneOf.keys), Set(oracle.coverage.streams),
                        "one-stream cases and the oracle's stream manifest disagree")

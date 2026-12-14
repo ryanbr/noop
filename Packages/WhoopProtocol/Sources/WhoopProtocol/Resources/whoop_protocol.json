@@ -135,7 +135,8 @@
             {"off": 76, "len": 2, "dtype": "u16", "name": "led_drive_1", "cat": "optical"},
             {"off": 78, "len": 2, "dtype": "u16", "name": "led_drive_2", "cat": "optical"},
             {"off": 80, "len": 2, "dtype": "u16", "name": "resp_rate_raw", "cat": "resp", "note": "raw; resp rate computed server-side"},
-            {"off": 82, "len": 2, "dtype": "u16", "name": "signal_quality", "cat": "quality"}
+            {"off": 82, "len": 2, "dtype": "u16", "name": "signal_quality", "cat": "quality"},
+            {"off": 92, "len": 4, "dtype": "u32", "name": "step_counter_raw", "cat": "instrumentation", "note": "#2945 cumulative step-like counter, never decreases; ~21% high vs hand counts and counts arm shaking. Instrumentation only — NOT steps; see StepCounterProbe"}
           ],
           "rr_first_off": 23,
           "note": "V24 (this WHOOP 4.0). Verified on 762 device records: HR 57-70, |gravity|~1g. Raw ADCs (SpO2/temp/resp) are NOT converted client-side; WHOOP computes them in cloud."

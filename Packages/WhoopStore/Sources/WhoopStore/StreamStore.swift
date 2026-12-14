@@ -170,6 +170,9 @@ extension WhoopStore {
     /// than the window is gone again. That is the deliberate trade — a census needs weeks of records, not
     /// years, and the alternative is an invisible table that can outgrow everything a user actually reads.
     public static let v18AuxRetentionRows = 604_800
+    /// #2945 instrumentation flag: store the WHOOP 4.0 frame-92 counter. Default ON (storage only, never
+    /// displayed). ponytail: a static, not a setting; promote to Settings if anyone needs to turn it off.
+    nonisolated(unsafe) public static var recordStepCounterRaw = true
 
     /// Rows to bank before running the retention sweep again. The sweep walks up to
     /// `v18AuxRetentionRows` index entries, so running it per insert batch was the cost; the table may sit
@@ -497,6 +500,14 @@ extension WhoopStore {
                     try stmt.execute(arguments: [deviceId, s.ts, blob])
                     v18Written += 1
                 }
+            }
+            // #2945: WHOOP 4.0 frame-92 counter, persist-only instrumentation (default ON; storage only).
+            if WhoopStore.recordStepCounterRaw, !streams.stepCounterRaw.isEmpty {
+                let stmt = try db.cachedStatement(sql: """
+                    INSERT INTO stepCounterRawSample (deviceId, ts, raw) VALUES (?, ?, ?)
+                    ON CONFLICT(deviceId, ts) DO NOTHING
+                    """)
+                for s in streams.stepCounterRaw { try stmt.execute(arguments: [deviceId, s.ts, s.raw]) }
             }
             return (hr, rr, ev, bat, spo2, skin, resp, grav)
         }
