@@ -200,6 +200,44 @@ Copy the bundle wherever you like (e.g. `~/Desktop/NOOP.app`) and double-click t
 run macOS prompts for Bluetooth permission — the prompt text comes from
 `NSBluetoothAlwaysUsageDescription` in the Info.plist and explains that data stays on-device.
 
+#### Stable signing (keeps the Bluetooth permission across rebuilds)
+
+An ad-hoc signature's designated requirement is the build's own code hash, so every rebuild looks
+like a new app to macOS and the Bluetooth permission (TCC) is asked for again. Signing with a stable
+certificate anchors the requirement to the certificate plus the bundle identifier instead, so the
+grant survives rebuilds. Ad-hoc stays the default; this is opt-in for local installs. (Refs #309)
+
+**Option A (preferred): a free Apple Development certificate.** In Xcode → Settings → Accounts, add
+an Apple ID (a personal team is enough), select the team → Manage Certificates → + → Apple
+Development. Xcode creates and renews the certificate; no keychain trust edits are needed. Build with
+`CODE_SIGN_IDENTITY="Apple Development"` and `DEVELOPMENT_TEAM=<your team id>` in place of
+`CODE_SIGN_IDENTITY="-"`.
+
+**Option B (no Apple ID): a self-signed certificate.** In Keychain Access → Certificate Assistant →
+Create a Certificate…, enter the name `NOOP Local Signing`, Identity Type *Self Signed Root*,
+Certificate Type *Code Signing*, and create it in the **login** keychain. Build with
+`CODE_SIGN_IDENTITY="NOOP Local Signing"`.
+
+Either identity can also be set once in `Config/BundleIdSecrets.xcconfig` (see the example file);
+a `CODE_SIGN_IDENTITY=` on the `xcodebuild` command line overrides it, so drop the `"-"` there.
+
+**Verify it holds.** Build twice, and print the designated requirement after each build:
+
+```bash
+codesign -dr - build/Build/Products/Debug/NOOP.app
+# designated => identifier "com.noopapp.noop" and certificate leaf = H"…"
+```
+
+The two outputs must be identical, and must not mention `cdhash`. After the second build, launch the
+app: the Bluetooth permission prompt must not reappear.
+
+**Once, after switching identity:** the grant recorded for the old ad-hoc signature no longer
+matches, so reset it a single time and accept the prompt on the next launch:
+
+```bash
+tccutil reset Bluetooth com.noopapp.noop   # use your own bundle id if BUNDLE_ID_PREFIX is set
+```
+
 ### 4. Pairing & BLE on macOS
 
 NOOP connects over CoreBluetooth (`Strand/BLE/BLEManager.swift`). The central manager is created
