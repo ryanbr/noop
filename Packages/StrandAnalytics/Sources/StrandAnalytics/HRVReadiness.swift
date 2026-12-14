@@ -83,14 +83,12 @@ public enum HRVReadiness {
     /// constant here, but can differ by a float ULP, which a zero-width band would flip to primed/suppressed).
     public static let longSDFloor: Double = 1e-9
 
-    // MARK: - Evaluate
+    // MARK: - Shared ln-RMSSD band (evaluate + lnZScore)
 
-    /// Compute the Plews/Altini HRV-readiness reading. Returns nil (calibrating) below `minNights` valid
-    /// nights — never a fabricated value.
-    ///
-    /// - Parameter avgHrv: nightly RMSSD (ms), oldest -> newest; nils = missing nights. Out-of-range nights
-    ///   (outside `Baselines.hrvCfg` 5..250 ms) are dropped as decode artefacts.
-    public static func evaluate(avgHrv: [Double?]) -> HRVReadinessResult? {
+    /// The Plews/Altini log-domain statistics both readouts use: valid nights (shared bounds), ln RMSSD,
+    /// the trailing-7 mean, and the long-window (60, else 30) mean and floored SD. nil below `minNights`.
+    static func lnBand(avgHrv: [Double?], minNights: Int)
+        -> (ell: [Double], baseline7: Double, longMean: Double, longSD: Double)? {
         let cfg = Baselines.hrvCfg
         // Drop nils + physiologically implausible nights (shared bounds), keep order oldest -> newest.
         let valid = avgHrv.compactMap { v -> Double? in
@@ -115,6 +113,40 @@ public enum HRVReadiness {
         let longSDraw = longEll.count >= 2 ? RecoveryForecaster.sampleSD(longEll)
                                            : RecoveryForecaster.sampleSD(Array(ell.suffix(rollWindow)))
         let longSD = max(longSDraw, longSDFloor)
+        return (ell, baseline7, longMean, longSD)
+    }
+
+    // MARK: - ln-RMSSD z-score (Phase 3, default OFF)
+
+    /// Opt-in. Nothing reads it unless `lnZScoreEnabled` is set by a caller; the recovery score is unchanged.
+    nonisolated(unsafe) public static var lnZScoreEnabled = false
+    /// Valid prior nights needed before a z-score is given (cold start returns nil).
+    public static let lnZMinNights = 4
+
+    /// z = (ln tonight − trailing-7 mean of ln prior nights) / long-window SD of ln prior nights (Plews
+    /// normal band: 60 nights, else 30, SD falls back to the 7-night SD while history is short).
+    /// `history` is oldest → newest and EXCLUDES tonight. `lowQuality`, when given (LT correction on),
+    /// is aligned with `history` and drops flagged nights; pass nil when LT is off so nothing is excluded.
+    public static func lnZScore(tonight: Double?, history: [Double?], lowQuality: [Bool]? = nil) -> Double? {
+        let cfg = Baselines.hrvCfg
+        guard let t = tonight, cfg.minVal <= t && t <= cfg.maxVal else { return nil }
+        let kept: [Double?] = lowQuality.map { flags in
+            history.enumerated().map { i, v in i < flags.count && flags[i] ? nil : v }
+        } ?? history
+        guard let band = lnBand(avgHrv: kept, minNights: lnZMinNights) else { return nil }
+        return (log(max(t, 1.0)) - band.baseline7) / band.longSD
+    }
+
+    // MARK: - Evaluate
+
+    /// Compute the Plews/Altini HRV-readiness reading. Returns nil (calibrating) below `minNights` valid
+    /// nights — never a fabricated value.
+    ///
+    /// - Parameter avgHrv: nightly RMSSD (ms), oldest -> newest; nils = missing nights. Out-of-range nights
+    ///   (outside `Baselines.hrvCfg` 5..250 ms) are dropped as decode artefacts.
+    public static func evaluate(avgHrv: [Double?]) -> HRVReadinessResult? {
+        guard let band = lnBand(avgHrv: avgHrv, minNights: minNights) else { return nil }
+        let ell = band.ell, baseline7 = band.baseline7, longMean = band.longMean, longSD = band.longSD
 
         // Smallest-worthwhile-change band (±0.5 SD in the log domain).
         let swcHalf = swcK * longSD
