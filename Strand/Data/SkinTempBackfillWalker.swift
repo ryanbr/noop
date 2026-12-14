@@ -9,7 +9,7 @@ import WhoopProtocol
 /// `WhoopStore`.
 ///
 /// The walker mirrors the scoring pass's per-night reads (same window, same stream limits, same
-/// device-family / anchor / tolerance resolution) and calls the SAME `skinTempFunnel` the engine
+/// device-family / 4.0 gate / tolerance resolution) and calls the SAME `skinTempFunnel` the engine
 /// uses, so a backfilled absolute is byte-identical to what the scoring pass would have stored.
 ///
 /// Trigger: ON-DEMAND from the Test Centre (the issue's "diagnostic first" + safest trigger). Doing
@@ -65,12 +65,11 @@ actor SkinTempBackfillWalker {
     ///   - page: 0-based page index (rule 2: page the candidates so the sweep doesn't latch on the
     ///     oldest N).
     ///   - pageSize: nights per page (default 50).
-    ///   - windowAnchorRaw: the per-device WHOOP 4.0 anchor learned from the CURRENT scoring window
-    ///     (rule 3). The caller obtains this from the same window-wide scan the scoring pass uses.
-    ///     nil for a 5/MG or when the current window couldn't learn one.
+    ///   - whoop4DeclineReason: rule 3's WHOOP 4.0 verdict (#2945) from the CURRENT scoring window's
+    ///     `src == 76` raws; nil = proceed (always nil for a 5/MG).
     ///   - tzOffsetSeconds: seconds east of UTC, for local-day → unix-seconds conversion.
     func runPage(page: Int, pageSize: Int = 50,
-                 windowAnchorRaw: Double?,
+                 whoop4DeclineReason: String?,
                  tzOffsetSeconds: Int) async -> PassResult {
         // 1. Find candidate nights: computed rows with a deviation but no absolute.
         let candidates = await candidateNights()
@@ -129,7 +128,7 @@ actor SkinTempBackfillWalker {
                 hr: hr,
                 skinTemp: skin,
                 family: family,
-                windowAnchorRaw: windowAnchorRaw,
+                whoop4DeclineReason: family == .whoop4 ? whoop4DeclineReason : nil,
                 dayStart: dayStart,
                 wornToleranceSec: tolerance)
 
@@ -194,8 +193,8 @@ actor SkinTempBackfillWalker {
         let filled: [FilledNight]
         let declined: [DeclinedNight]
         let noRawData: [String]
-        /// The window anchor that was used (nil for a 5/MG or when the current window couldn't learn one).
-        let windowAnchorRaw: Double?
+        /// Why WHOOP 4.0 nights declined wholesale (#2945: off or implausible), nil when they could proceed.
+        let whoop4DeclineReason: String?
         /// Whether the pass reached the end (false when a page was empty) or hit the page budget.
         let reachedEnd: Bool
         var filledCount: Int { filled.count }
@@ -203,10 +202,10 @@ actor SkinTempBackfillWalker {
         var noRawDataCount: Int { noRawData.count }
     }
 
-    /// Run the full backfill: resolve the WHOOP 4.0 window anchor from the CURRENT scoring window
-    /// (rule 3 — the same window-wide scan the engine uses), then page through the candidate nights
-    /// until a page is empty or `maxPages` is reached. This is the single entry point the Test Centre
-    /// action calls; it owns the anchor scan so the call site does not duplicate engine internals.
+    /// Run the full backfill: resolve the WHOOP 4.0 gate from the CURRENT scoring window (rule 3 — the
+    /// same window-wide scan the engine uses), then page through the candidate nights until a page is
+    /// empty or `maxPages` is reached. This is the single entry point the Test Centre action calls; it
+    /// owns the window scan so the call site does not duplicate engine internals.
     ///
     /// `maxDays` mirrors the scoring pass's window (default 21). `maxPages` caps the per-pass cost
     /// (default 10 pages × 50 nights = 500 nights, plenty for any install).
@@ -215,30 +214,31 @@ actor SkinTempBackfillWalker {
         let now = Int(Date().timeIntervalSince1970)
         let nowLocalMidnight = Self.localMidnightUnix(
             forDay: Self.dayKey(now: now, tzOffsetSeconds: tzOffset), tzOffsetSeconds: tzOffset)
-        // Rule 3: the anchor comes from the CURRENT scoring window, learned window-wide (not per-night).
-        // Same window bounds the engine's `analyzeRecent` uses for `skinAnchorScanFrom`/`skinAnchorScanTo`.
+        // Rule 3: the 4.0 gate is judged on the CURRENT scoring window, window-wide (not per-night).
+        // Same window bounds the engine's `analyzeRecent` uses for its skin-temp scan.
         let scanFrom = nowLocalMidnight - (maxDays - 1) * 86_400 - StreamReadCap.lookbackSeconds
         let scanTo = nowLocalMidnight + 18 * 3_600
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
         let activeId = (try? registry.activeDeviceId()) ?? Repository.whoopSource
         let regDevices = (try? registry.all()) ?? []
         let family = IntelligenceEngine.skinTempFamily(forOwner: activeId, devices: regDevices)
-        // Only a 4.0 needs the anchor; a 5/MG (centidegree path) passes nil and proceeds.
-        let windowAnchorRaw: Double?
+        // Only a 4.0 is gated (#2945); a 5/MG (centidegree path) passes nil and proceeds.
+        let whoop4DeclineReason: String?
         if family == .whoop4 {
             let windowSkin = (try? await store.skinTempSamples(
                 deviceId: activeId, from: scanFrom, to: scanTo,
                 limit: StreamReadCap.skin)) ?? []
-            windowAnchorRaw = Whoop4SkinTemp.deviceAnchorRaw(windowSkin.map { $0.raw })
+            whoop4DeclineReason = SkinTempBackfill.whoop4DeclineReason(
+                family: family, windowRaws: windowSkin.filter { $0.src == 76 }.map { $0.raw })
         } else {
-            windowAnchorRaw = nil
+            whoop4DeclineReason = nil
         }
         var filled: [FilledNight] = []
         var declined: [DeclinedNight] = []
         var noRawData: [String] = []
         var reachedEnd = false
         for page in 0..<maxPages {
-            let r = await runPage(page: page, windowAnchorRaw: windowAnchorRaw,
+            let r = await runPage(page: page, whoop4DeclineReason: whoop4DeclineReason,
                                   tzOffsetSeconds: tzOffset)
             filled.append(contentsOf: r.filled)
             declined.append(contentsOf: r.declined)
@@ -249,7 +249,7 @@ actor SkinTempBackfillWalker {
             }
         }
         return BackfillResult(filled: filled, declined: declined, noRawData: noRawData,
-                              windowAnchorRaw: windowAnchorRaw, reachedEnd: reachedEnd)
+                              whoop4DeclineReason: whoop4DeclineReason, reachedEnd: reachedEnd)
     }
 
     /// Local-day key (yyyy-MM-dd) for a unix timestamp, matching the engine's `dayString(ts,offsetSec:)`.

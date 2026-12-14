@@ -1153,6 +1153,25 @@ extension WhoopStore {
                 t.primaryKey(["deviceId", "ts", "sequence"])
             }
         }
+        // v49 (#2945): WHOOP 4.0 v24 frame-92 cumulative u32 step-like counter, stored RAW. Additive new
+        // table, no existing row touched. INSTRUMENTATION ONLY: nothing reads it (no steps, no score, no UI);
+        // it exists so a per-user fit has data later. Kept out of `stepSample`, which feeds 5/MG steps.
+        migrator.registerMigration("v49-step-counter-raw") { db in
+            try db.create(table: "stepCounterRawSample") { t in
+                t.column("deviceId", .text).notNull()
+                t.column("ts", .integer).notNull()
+                t.column("raw", .integer).notNull()
+                t.primaryKey(["deviceId", "ts"])
+            }
+        }
+        // v50 (#2945): WHOOP 4.0 skin temp is v24 byte @76 (°C = raw/10), not @72. Additive version tag only:
+        // `src` = 76 on rows banked from the real field; NULL = legacy rows (5/MG, and 4.0 rows from @72,
+        // which analytics excludes). No rows are deleted or moved.
+        migrator.registerMigration("v50-skintemp-src") { db in
+            try db.alter(table: "skinTempSample") { t in
+                t.add(column: "src", .integer)
+            }
+        }
         return migrator
     }
 }

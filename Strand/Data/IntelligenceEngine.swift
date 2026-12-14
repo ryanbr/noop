@@ -956,7 +956,7 @@ final class IntelligenceEngine: ObservableObject {
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
         // #1567: `try?` used to swallow this read, and an empty device list is NOT a neutral outcome —
         // every day then resolves to `.whoop5` (see `skinTempFamily(forOwner:devices:)`), so a WHOOP 4.0's
-        // raw skin-temp ADC is read as centidegrees, misses the 28–42 °C worn gate, and the night yields
+        // raw skin temp is read on the wrong scale and dropped by the 4.0 src gate, and the night yields
         // nothing. `regDevices` also supplies the owner's model/brand below, so a failed read degrades more
         // than skin temp alone. Still non-fatal — the pass proceeds on exactly the fallbacks it always did
         // — but it no longer does so in silence. The Kotlin twin reaches this state by a different route (a
@@ -1138,12 +1138,11 @@ final class IntelligenceEngine: ObservableObject {
             // suspension point. No such constraint applies here, and the emitted line is identical either
             // way — do not "align" the two shapes.
             var skippedSleepDays: [(day: String, hrSamples: Int)] = []
-            // #938: the WHOOP 4.0 ADC offset is per-device, not per-night. Learn one anchor per owner
-            // from the whole scan window and reuse it for every night so cross-night deviations survive.
-            let skinAnchorScanFrom = nowLocalMidnight - (maxDays - 1) * 86_400 - StreamReadCap.lookbackSeconds
-            let skinAnchorScanTo = nowLocalMidnight + 18 * 3_600
-            var skinAnchorByOwner: [String: Double] = [:]
-            var skinAnchorResolvedOwners = Set<String>()
+            // #2945: WHOOP 4.0 skin temp (@76, °C = raw/10) is gated once per owner over the whole scan
+            // window: default-off switch + per-device plausibility. A blocked owner gets NO 4.0 skin temp.
+            let skinScanFrom = nowLocalMidnight - (maxDays - 1) * 86_400 - StreamReadCap.lookbackSeconds
+            let skinScanTo = nowLocalMidnight + 18 * 3_600
+            var whoop4SkinAllowedByOwner: [String: Bool] = [:]
             // #1005: the reuse cache, snapshotted in from the main-actor stored property; mutated here and
             // returned so it can be written back after `.value`. `dayCacheReused` counts hits for a one-line
             // diagnostic carried on `skippedDayLines`.
@@ -1227,36 +1226,19 @@ final class IntelligenceEngine: ObservableObject {
                 // its `providedSleep` is empty and the reuse is byte-identical — and since #1801 a WHOOP with
                 // NO gravity gets an HR-only `providedSleep` instead, which is derived from the very HR the
                 // key already fingerprints, so the reuse stays sound by a different route). The per-day key folds the
-                // night's HR fingerprint (a narrower per-day witness than the whole-pass raw-input gate) and, for a
-                // 4.0, the window-wide skin anchor (a re-anchor from another night shifts that night's skin
-                // conversion without moving its HR). A 5/MG banks skin-temp centidegrees directly — no
-                // per-device raw anchor — so its anchor slot stays nil. Pass-global inputs (profile/
+                // night's HR fingerprint (a narrower per-day witness than the whole-pass raw-input gate).
+                // Pass-global inputs (profile/
                 // baselines1/toggles) already dropped the whole cache above on change. A miss falls straight
                 // through to the identical full path.
                 var dayCacheKey: String? = nil
                 if dayCacheEligible,
-                   let ownerFamily = DeviceFamily.forRegistryDevice(
+                   DeviceFamily.forRegistryDevice(
                         model: regDevices.first(where: { $0.id == owner })?.model,
-                        brand: regDevices.first(where: { $0.id == owner })?.brand) {
-                    // Resolve the 4.0 window-wide anchor BEFORE the gate (it's a key input); once per owner,
-                    // reads the sparse skin stream — not the big HR one. This pre-populates `skinAnchorByOwner`,
-                    // so the existing per-day anchor block below sees the owner already resolved and is a
-                    // no-op — byte-identical anchor either way. Skipped for a 5/MG (anchor stays nil).
-                    if ownerFamily == .whoop4, !skinAnchorResolvedOwners.contains(owner) {
-                        let windowSkin = (try? await store.skinTempSamples(deviceId: owner,
-                                                                           from: skinAnchorScanFrom,
-                                                                           to: skinAnchorScanTo,
-                                                                           limit: StreamReadCap.skin)) ?? []
-                        if let anchor = Whoop4SkinTemp.deviceAnchorRaw(windowSkin.map { $0.raw }) {
-                            skinAnchorByOwner[owner] = anchor
-                        }
-                        skinAnchorResolvedOwners.insert(owner)
-                    }
+                        brand: regDevices.first(where: { $0.id == owner })?.brand) != nil {
                     if let fp = try? await store.hrFingerprint(deviceId: owner, from: from, to: to),
                        let streamFp = try? await store.dayStreamFingerprint(deviceId: owner, from: from, to: to) {
                         let key = AnalyzeRecentDayCache.cacheKey(
                             owner: owner, hrCount: fp.count, hrMaxTs: fp.maxTs,
-                            skinAnchorRaw: skinAnchorByOwner[owner],
                             // #29: the OTHER scored streams for this night. Without it a night whose R-R
                             // (or resp/SpO2) landed after its HR keys identically to the HR-only scan it
                             // was scored from, and the HRV-less result is re-served for the rest of the
@@ -1331,38 +1313,37 @@ final class IntelligenceEngine: ObservableObject {
                 // means on the DailyMetric. Empty on a 5/MG (no v24 spo2 channels) → the raw means stay nil.
                 let spo2 = (try? await store.spo2Samples(deviceId: owner, from: from, to: to, limit: 200_000)) ?? []
                 // #938: the strap family that WROTE this owner's skin-temp rows, so analyzeDay converts the raw
-                // register on the right scale (5/MG banks centidegrees, a WHOOP 4.0 v24 banks a raw ADC). The
+                // register on the right scale (5/MG banks centidegrees, a WHOOP 4.0 v24 @76 banks decidegrees). The
                 // registry knows each device's model; unknown/non-WHOOP owners fall back to `.whoop5` (the prior
                 // /100 behaviour), so this only changes the mapping for a device positively identified as a 4.0.
                 let skinFamily = Self.skinTempFamily(forOwner: owner, devices: regDevices)
                 // #1467: the worn-gate timestamp tolerance for this owner (0 for WHOOP, byte-identical).
                 let skinWornToleranceSec = Self.skinTempWornToleranceSec(forOwner: owner, devices: regDevices)
-                // #938 (second capture): learn THIS device's worn skin-temp anchor raw ONCE, WINDOW-WIDE (the
-                // whole scan window's skin samples), not per-night. The @72 skin-temp ADC's register offset is
-                // per-device — a second real 4.0 strap shares the no-contact floor (~509) + 11-bit saturation
-                // (2047) but a worn band ~1100–1600 (nightly mean raw ~1290), which the global 826 anchor maps
-                // to 47–72 °C, so 100% of its worn samples fail the 28–42 °C gate (kept=0, no baseline, no
-                // signal). WINDOW-WIDE, not per-night: a per-night re-centre would subtract each night's own
-                // mean and ERASE the cross-night deviation the skinTempDevC signal exists to carry.
-                // Deterministic per run; SAFE because the skin baseline is re-folded from the SAME window's
-                // nightly means every run, so this constant offset cancels in the deviation. nil for a non-4.0
-                // owner (`.whoop5` ignores the anchor) or when <100 in-band samples exist → the conversion
-                // falls back to the global anchor (byte-identical to today).
-                let skinAnchorRaw: Double?
+                // #2945: WHOOP 4.0 skin temp is @76 (°C = raw/10). Resolved ONCE per owner, WINDOW-WIDE: only
+                // `src == 76` rows count, and the owner gets NO 4.0 skin temp while the switch is off or the
+                // window's @76 raws are implausible on this device. Legacy @72 rows are dropped by the funnel.
+                var skinForScoring = skin
                 if skinFamily == .whoop4 {
-                    if !skinAnchorResolvedOwners.contains(owner) {
+                    if whoop4SkinAllowedByOwner[owner] == nil {
                         let windowSkin = (try? await store.skinTempSamples(deviceId: owner,
-                                                                           from: skinAnchorScanFrom,
-                                                                           to: skinAnchorScanTo,
+                                                                           from: skinScanFrom,
+                                                                           to: skinScanTo,
                                                                            limit: StreamReadCap.skin)) ?? []
-                        if let anchor = Whoop4SkinTemp.deviceAnchorRaw(windowSkin.map { $0.raw }) {
-                            skinAnchorByOwner[owner] = anchor
+                        let plausible = Whoop4SkinTemp.devicePlausible(
+                            windowSkin.filter { $0.src == 76 }.map { $0.raw })
+                        if !plausible {
+                            let fw = FirmwareAttribution.resolve(
+                                live: nil,
+                                perDevice: FirmwareAttribution.prefKey(
+                                    peripheralId: regDevices.first(where: { $0.id == owner })?.peripheralId)
+                                    .flatMap { UserDefaults.standard.string(forKey: $0) },
+                                legacyGlobal: UserDefaults.standard.string(forKey: "noop.lastFirmware"),
+                                pairedCount: regDevices.count) ?? "unknown"
+                            skippedDayLines.append("skin temp @76 implausible on fw \(fw)")
                         }
-                        skinAnchorResolvedOwners.insert(owner)
+                        whoop4SkinAllowedByOwner[owner] = Whoop4SkinTemp.enabled && plausible
                     }
-                    skinAnchorRaw = skinAnchorByOwner[owner]
-                } else {
-                    skinAnchorRaw = nil
+                    if whoop4SkinAllowedByOwner[owner] != true { skinForScoring = [] }
                 }
                 // Wrist-wear events in the night window, paired into off-wrist [start, end) intervals for the
                 // off-wrist sleep backstop (#500). The HR-gap proxy in the stager is the always-on guard;
@@ -1526,9 +1507,8 @@ final class IntelligenceEngine: ObservableObject {
                                                      vendorResp: vendorResp, gravity: grav,
                                                      steps: steps, dayHr: dayHr, daySteps: daySteps,
                                                      dayGravity: dayGrav,
-                                                     skinTemp: skin,
+                                                     skinTemp: skinForScoring,
                                                      skinTempFamily: skinFamily,   // #938
-                                                     skinTempAnchorRaw: skinAnchorRaw,   // #938 second capture
                                                      skinTempWornToleranceSec: skinWornToleranceSec,   // #1467
                                                      spo2: spo2,                   // #93
                                                      profile: up, baselines: baselines1, maxHROverride: maxHR,

@@ -130,12 +130,13 @@
             {"off": 64, "len": 4, "dtype": "f32", "name": "gravity2_z", "cat": "accel", "note": "2nd accel/gravity triplet (g)"},
             {"off": 68, "len": 2, "dtype": "u16", "name": "spo2_red", "cat": "spo2", "note": "raw ADC; SpO2 % computed server-side"},
             {"off": 70, "len": 2, "dtype": "u16", "name": "spo2_ir", "cat": "spo2", "note": "raw ADC; SpO2 % computed server-side"},
-            {"off": 72, "len": 2, "dtype": "u16", "name": "skin_temp_raw", "cat": "temp", "note": "raw ADC; NOT centidegrees (that is the 5/MG v18 @73 scale). Convert family-aware via skinTempCelsius(raw:.whoop4) (#938); worn ~826, no-contact floor ~510"},
+            {"off": 72, "len": 2, "dtype": "u16", "name": "raw_72", "cat": "raw", "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"},
             {"off": 74, "len": 2, "dtype": "u16", "name": "ambient", "cat": "optical", "note": "ambient light ADC"},
-            {"off": 76, "len": 2, "dtype": "u16", "name": "led_drive_1", "cat": "optical"},
+            {"off": 76, "len": 2, "dtype": "u16", "name": "skin_temp_raw", "cat": "temp", "note": "°C = raw/10 (#2945): thermal warm-up curve after donning; baseline-relative use only"},
             {"off": 78, "len": 2, "dtype": "u16", "name": "led_drive_2", "cat": "optical"},
             {"off": 80, "len": 2, "dtype": "u16", "name": "resp_rate_raw", "cat": "resp", "note": "raw; resp rate computed server-side"},
-            {"off": 82, "len": 2, "dtype": "u16", "name": "signal_quality", "cat": "quality"}
+            {"off": 82, "len": 2, "dtype": "u16", "name": "signal_quality", "cat": "quality"},
+            {"off": 92, "len": 4, "dtype": "u32", "name": "step_counter_raw", "cat": "instrumentation", "note": "#2945 cumulative step-like counter, never decreases; ~21% high vs hand counts and counts arm shaking. Instrumentation only — NOT steps; see StepCounterProbe"}
           ],
           "rr_first_off": 23,
           "note": "V24 (this WHOOP 4.0). Verified on 762 device records: HR 57-70, |gravity|~1g. Raw ADCs (SpO2/temp/resp) are NOT converted client-side; WHOOP computes them in cloud."

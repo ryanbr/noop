@@ -25,11 +25,9 @@ import WhoopProtocol
 ///    are the ones most likely to have lost their raw samples — the sweep latches on page one and never
 ///    reaches the newer nights that can fill.
 ///
-/// 3. **The WHOOP 4.0 anchor comes from the CURRENT window.** It is learned window-wide, and the
-///    engine's note says that is safe because the offset "cancels in the deviation" — true for a delta,
-///    not for an absolute. A re-learned anchor puts backfilled nights on a different offset from the
-///    stored ones and the chart plots two scales as one line. **No anchor ⇒ decline, never the global
-///    default.**
+/// 3. **WHOOP 4.0 skin temp must be enabled and plausible (#2945).** The @76 field (°C = raw/10) is
+///    default-off behind `Whoop4SkinTemp.enabled`, and a device whose CURRENT-window @76 raws fail
+///    `Whoop4SkinTemp.devicePlausible` gets no 4.0 skin temp. **Off or implausible ⇒ decline.**
 public enum SkinTempBackfill {
 
     /// One night the backfill is considering: the day key, the night's read window (from/to in unix
@@ -49,7 +47,7 @@ public enum SkinTempBackfill {
     /// The result of attempting one night's backfill.
     public struct NightResult: Equatable, Sendable {
         public let day: String
-        /// The re-derived absolute (°C), or nil when the night declined (no anchor, too few worn
+        /// The re-derived absolute (°C), or nil when the night declined (4.0 off/implausible, too few worn
         /// samples, no sessions, etc.). The walker writes `skinTempC` ONLY when this is non-nil.
         public let skinTempC: Double?
         /// Why the night declined, for the diagnostic report. nil when it filled.
@@ -72,22 +70,14 @@ public enum SkinTempBackfill {
         return sessions.filter { $0.end >= dayStart && $0.end < dayEnd }
     }
 
-    /// Rule 3: the WHOOP 4.0 anchor MUST come from the current scoring window. If no per-device anchor
-    /// could be learned (too few in-band samples), DECLINE the night — do NOT fall back to the global
-    /// 826 anchor. A re-learned anchor puts backfilled nights on a different offset from the stored
-    /// ones and the chart plots two scales as one line.
-    ///
-    /// Returns the anchor to use, or nil to decline. For a 5/MG (`.whoop5`) the anchor is always nil
-    /// and the night proceeds (centidegree path, no anchor).
-    public static func resolveAnchor(family: DeviceFamily, windowAnchorRaw: Double?) -> Double? {
-        switch family {
-        case .whoop4:
-            // No anchor ⇒ decline. The global 826 is NOT a fallback here (rule 3).
-            return windowAnchorRaw
-        case .whoop5:
-            // Centidegree path: no anchor, no decline on anchor grounds.
-            return nil
-        }
+    /// Rule 3 (#2945): the WHOOP 4.0 decline reason, or nil when the night may proceed. `windowRaws` are
+    /// the owner's CURRENT-window `src == 76` raws. A 5/MG never declines on these grounds.
+    public static func whoop4DeclineReason(family: DeviceFamily, windowRaws: [Int],
+                                           enabled: Bool = Whoop4SkinTemp.enabled) -> String? {
+        guard family == .whoop4 else { return nil }
+        if !enabled { return "4.0 skin temp off (#2945)" }
+        if !Whoop4SkinTemp.devicePlausible(windowRaws) { return "skin temp @76 implausible on this device" }
+        return nil
     }
 
     /// Compute one night's backfill absolute, applying all three rules. Pure + deterministic; the
@@ -100,8 +90,8 @@ public enum SkinTempBackfill {
     ///   - hr: HR samples for the night's window.
     ///   - skinTemp: raw skin-temp samples for the night's window.
     ///   - family: the device family that wrote the owner's skin-temp rows (`.whoop4` vs `.whoop5`).
-    ///   - windowAnchorRaw: the per-device WHOOP 4.0 anchor learned from the CURRENT scoring window
-    ///     (rule 3). nil for a 5/MG or when the current window couldn't learn one.
+    ///   - whoop4DeclineReason: rule 3's verdict from `whoop4DeclineReason(family:windowRaws:)`, computed
+    ///     once per window by the walker. nil = proceed (always nil for a 5/MG).
     ///   - dayStart: the LOCAL-midnight unix seconds for `candidate.day`.
     ///   - wornToleranceSec: the worn-gate timestamp tolerance (0 for WHOOP, >0 for Oura).
     /// - Returns: the nightly mean (°C) or nil with a decline reason.
@@ -111,7 +101,7 @@ public enum SkinTempBackfill {
         hr: [HRSample],
         skinTemp: [SkinTempSample],
         family: DeviceFamily,
-        windowAnchorRaw: Double?,
+        whoop4DeclineReason: String?,
         dayStart: Int,
         wornToleranceSec: Int = 0
     ) -> NightResult {
@@ -121,17 +111,15 @@ public enum SkinTempBackfill {
             return NightResult(day: candidate.day, skinTempC: nil,
                                declineReason: "no sleep session ends on this day")
         }
-        // Rule 3: the WHOOP 4.0 anchor comes from the current window. No anchor ⇒ decline.
-        let anchor = resolveAnchor(family: family, windowAnchorRaw: windowAnchorRaw)
-        if family == .whoop4 && anchor == nil {
-            return NightResult(day: candidate.day, skinTempC: nil,
-                               declineReason: "no per-device 4.0 anchor from the current window (rule 3: decline, not global fallback)")
+        // Rule 3: WHOOP 4.0 skin temp off or implausible on this device ⇒ decline.
+        if let reason = whoop4DeclineReason {
+            return NightResult(day: candidate.day, skinTempC: nil, declineReason: reason)
         }
         // Run the SAME funnel the scoring pass uses — identical inputs, identical result, no second
         // derivation that could disagree.
         let diag = AnalyticsEngine.skinTempFunnel(
             matched, hr: hr, skinTemp: skinTemp, family: family,
-            anchorRaw: anchor, wornToleranceSec: wornToleranceSec)
+            wornToleranceSec: wornToleranceSec)
         if let mean = diag.mean {
             return NightResult(day: candidate.day, skinTempC: mean)
         }

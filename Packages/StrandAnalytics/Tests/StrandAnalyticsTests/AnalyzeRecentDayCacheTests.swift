@@ -12,36 +12,18 @@ final class AnalyzeRecentDayCacheTests: XCTestCase {
 
     // Unchanged inputs → identical key → the day is reused.
     func testStableInputsReuse() {
-        let a = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
-        let b = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
+        let a = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
+        let b = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
         XCTAssertEqual(a, b)
     }
 
     // A new HR row (count moves) OR a later newest-ts must invalidate — the day changed.
     func testHrChangeInvalidates() {
-        let base = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
-        let moreRows = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_001, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
-        let laterTs = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_060, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
+        let base = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
+        let moreRows = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_001, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
+        let laterTs = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_060, streams: baseStreams, hrvWindowDetail: false)
         XCTAssertNotEqual(base, moreRows)
         XCTAssertNotEqual(base, laterTs)
-    }
-
-    // A shifted window-wide skin anchor (another night's skin changed the 4.0 median) must invalidate even
-    // when this night's HR fingerprint is identical — the skin conversion changed.
-    func testAnchorShiftInvalidates() {
-        let a = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
-        let b = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290.5, streams: baseStreams, hrvWindowDetail: false)
-        XCTAssertNotEqual(a, b)
-    }
-
-    // A 5/MG night (no anchor) is a distinct, self-consistent key: nil reuses nil, and nil ≠ a real anchor
-    // (so a 4.0 and a 5/MG night with the same fingerprint never alias to each other's scan).
-    func testNilAnchorDistinctButStable() {
-        let nilA = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 5_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: nil, streams: baseStreams, hrvWindowDetail: false)
-        let nilB = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 5_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: nil, streams: baseStreams, hrvWindowDetail: false)
-        let real = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 5_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 0, streams: baseStreams, hrvWindowDetail: false)
-        XCTAssertEqual(nilA, nilB)
-        XCTAssertNotEqual(nilA, real)
     }
 
     // Multi-strap (4.0 + 5/MG): if a day's resolved owner flips between straps, the key must invalidate
@@ -49,8 +31,8 @@ final class AnalyzeRecentDayCacheTests: XCTestCase {
     // count+maxTs for the same window. The owner id is part of the key, so it never falsely reuses one
     // strap's scan for the other.
     func testDifferentOwnerInvalidates() {
-        let whoop4 = AnalyzeRecentDayCache.cacheKey(owner: "whoop4-A", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
-        let whoop5 = AnalyzeRecentDayCache.cacheKey(owner: "whoop5-B", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290, streams: baseStreams, hrvWindowDetail: false)
+        let whoop4 = AnalyzeRecentDayCache.cacheKey(owner: "whoop4-A", hrCount: 178_000, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
+        let whoop5 = AnalyzeRecentDayCache.cacheKey(owner: "whoop5-B", hrCount: 178_000, hrMaxTs: 1_700_000_000, streams: baseStreams, hrvWindowDetail: false)
         XCTAssertNotEqual(whoop4, whoop5)
     }
 
@@ -65,10 +47,10 @@ final class AnalyzeRecentDayCacheTests: XCTestCase {
     /// Byte-parity twin of Kotlin `theHrvDetailDayIsNotReusedAsAnOrdinaryNight`.
     func testTheHrvDetailDayIsNotReusedAsAnOrdinaryNight() {
         let detail = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000,
-                                                    hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+                                                    hrMaxTs: 1_700_000_000,
                                                     streams: baseStreams, hrvWindowDetail: true)
         let summary = AnalyzeRecentDayCache.cacheKey(owner: "dev1", hrCount: 178_000,
-                                                     hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+                                                     hrMaxTs: 1_700_000_000,
                                                      streams: baseStreams, hrvWindowDetail: false)
         XCTAssertNotEqual(detail, summary, "the detail day must invalidate when it stops being today")
     }
@@ -83,12 +65,12 @@ final class AnalyzeRecentDayCacheTests: XCTestCase {
     ///
     /// Byte-parity twin of Kotlin `aStreamArrivingAfterHrInvalidatesTheReusedNight`.
     func testAStreamArrivingAfterHrInvalidatesTheReusedNight() {
-        // Same night, same HR rows, same anchor — only the other-stream witness moved.
+        // Same night, same HR rows — only the other-stream witness moved.
         let hrOnly = AnalyzeRecentDayCache.cacheKey(
-            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000,
             streams: "s1|p0:0|r0:0|x0:0|o0:0|g0:0|z0:0|t0:0|e0:0", hrvWindowDetail: false)
         let rrLanded = AnalyzeRecentDayCache.cacheKey(
-            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000,
             streams: "s1|p0:0|r120000:1700000000|x0:0|o0:0|g0:0|z0:0|t0:0|e0:0", hrvWindowDetail: false)
         XCTAssertNotEqual(hrOnly, rrLanded, "the night's R-R arrived — its cached scan has no HRV in it")
     }
@@ -97,10 +79,10 @@ final class AnalyzeRecentDayCacheTests: XCTestCase {
     /// not turn every pass into a full re-score — that is the drain #1005 closed.
     func testUnchangedStreamWitnessStillReuses() {
         let a = AnalyzeRecentDayCache.cacheKey(
-            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000,
             streams: baseStreams, hrvWindowDetail: false)
         let b = AnalyzeRecentDayCache.cacheKey(
-            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000, skinAnchorRaw: 1290,
+            owner: "dev1", hrCount: 178_000, hrMaxTs: 1_700_000_000,
             streams: baseStreams, hrvWindowDetail: false)
         XCTAssertEqual(a, b)
     }

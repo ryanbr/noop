@@ -38,7 +38,8 @@ final class HistoricalV24Tests: XCTestCase {
         XCTAssertEqual(p["skin_contact"]?.intValue, 64)
         XCTAssertEqual(p["spo2_red"]?.intValue, 18000)
         XCTAssertEqual(p["spo2_ir"]?.intValue, 17000)
-        XCTAssertEqual(p["skin_temp_raw"]?.intValue, 900)
+        XCTAssertEqual(p["raw_72"]?.intValue, 900)          // @72: NOT skin temp (#2945)
+        XCTAssertEqual(p["skin_temp_raw"]?.intValue, 100)   // @76: skin temp, °C = raw/10 (#2945)
         XCTAssertEqual(p["resp_rate_raw"]?.intValue, 3000)
         XCTAssertEqual(p["signal_quality"]?.intValue, 3000)
     }
@@ -62,7 +63,7 @@ final class HistoricalV24Tests: XCTestCase {
         XCTAssertEqual(st.hr, [HRSample(ts: 1700000000, bpm: 63)])
         XCTAssertEqual(st.rr, [RRInterval(ts: 1700000000, rrMs: 850)])
         XCTAssertEqual(st.spo2.first, SpO2Sample(ts: 1700000000, red: 18000, ir: 17000))
-        XCTAssertEqual(st.skinTemp.first, SkinTempSample(ts: 1700000000, raw: 900))
+        XCTAssertEqual(st.skinTemp.first, SkinTempSample(ts: 1700000000, raw: 100))
         XCTAssertEqual(st.resp.first?.raw, 3000)
         let g = try! XCTUnwrap(st.gravity.first)
         XCTAssertEqual(g.ts, 1700000000)
