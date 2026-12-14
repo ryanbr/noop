@@ -15,7 +15,15 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
-| [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | [Source audit and plan](NOTIFICATIONS_IMPLEMENTATION_PLAN.md). Quiet hours, Settings, Android channels and delivery for both categories implemented on `codex/010-intelligent-notifications`. | Focused Full debug JVM runs passed 48 policy and alarm tests in slice 1 and 12 Settings and policy tests in slice 2. One focused Demo API 34 Settings Compose test and 21 focused goal-delivery JVM tests passed. The API 34 goal post and tap test, 24 daily-slice JVM cases, and one API 34 daily post and tap test passed. Full JVM, both APKs, focused Demo and independent review passed. See the acceptance evidence below. | 008 and 009 are integrated. Follow sleep schedule policy approved as PD-10. | Combined offline Samsung recovery passed. Publish the feature branch. |
+| [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
+
+## 010 main integration on 2026-12-14
+
+Fetched and verified `origin/main` at merge commit `ea43096b` ([PR #15](https://github.com/kravalli/proactive_noop/pull/15)).
+The validated implementation commit `33428dff` is an ancestor of main.
+The acceptance evidence below is for that implementation. The roadmap has no
+Feature 011. The next unfinished dependency is Feature 003, starting with the
+Today and Health explanation bindings and the feature-wide acceptance checks.
 
 ## 010 acceptance verification on 2026-12-14
 
