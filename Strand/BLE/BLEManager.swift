@@ -1125,6 +1125,8 @@ public final class BLEManager: NSObject, ObservableObject {
     private var clockRequested = false
     /// #2869: the GET_CLOCK reply line is logged once per connect; reset on disconnect.
     private var clockReplyLogged = false
+    /// #1754: this connect's clock was correlated from a real GET_CLOCK reply (not the #700 fallback).
+    private var clockCorrelatedByReply = false
     /// #2869 test hook state: the first GET_CLOCK reply was already dropped on this connect.
     private var debugDroppedClockReply = false
     /// #700: retry count for GET_CLOCK when no correlation establishes before backfill. Capped at 3.
@@ -2957,10 +2959,9 @@ public final class BLEManager: NSObject, ObservableObject {
                 // not the clock — and telling the user to charge it sends them away from the real cause.
                 // The two states are distinguished by `backfiller.sawNoFlashCursor`.
                 state.lastSyncError = sustainedEmpty
-                    ? (staleNewest.map { Backfiller.staleRecordBanner(newestUnix: $0, wallNowUnix: wallNowUnix) }
-                        ?? (backfiller?.sawNoFlashCursor == true
-                            ? Backfiller.noFlashCursorBanner
-                            : Backfiller.noSensorRecordsBanner))
+                    ? Backfiller.emptyOffloadBanner(clockCorrelated: clockCorrelatedByReply,
+                                                    noFlashCursor: backfiller?.sawNoFlashCursor == true,
+                                                    staleNewest: staleNewest, wallNowUnix: wallNowUnix)
                     : nil
             } else if let futureBanner = futureClockBanner {
                 // #324/#928: the strap banked records but its newest is dated implausibly in the FUTURE
@@ -6375,6 +6376,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         clockSequence = []
         clockSequenceStarted = false
         clockReplyLogged = false
+        clockCorrelatedByReply = false
         debugDroppedClockReply = false
         clockSeq.reset(); clockSeqTick?.cancel(); clockSeqTick = nil
         backfillDeferredForClock = false
@@ -7733,7 +7735,14 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                         log("clock: DEBUG dropped a first-exchange GET_CLOCK reply (forcing the retry path)")
                     }
                 }
-                if !dropClockReply, parsed.parsed["clock"] != nil { clockSeq.getReplied() }
+                if !dropClockReply, let device = parsed.parsed["clock"]?.intValue {
+                    clockSeq.getReplied()
+                    // #1754: "clock is set" only for a reply within a day of the host clock; a 1971 reply
+                    // (unset RTC) is a real answer that must NOT read as a correlated, healthy clock.
+                    if Backfiller.clockReplyIsSet(deviceUnix: device, hostUnix: Int(Date().timeIntervalSince1970)) {
+                        clockCorrelatedByReply = true
+                    }
+                }
                 if !dropClockReply, selectedModel.deviceFamily == .whoop4, !clockReplyLogged,
                    let device = parsed.parsed["clock"]?.intValue {
                     clockReplyLogged = true

@@ -551,6 +551,34 @@ final class Backfiller {
     ///
     /// Byte-identical to the Android twin. Not localized, matching the sibling `lastSyncError` copy on
     /// both platforms; localizing that surface is its own change. No em-dash (project rule).
+    /// ponytail: lastSyncError family unlocalized; localize as a group.
+    /// #1754: the empty-offload banner from the ACTUAL state, so it never blames the clock when this
+    /// connect's GET_CLOCK correlated. Three facts, each with its own next action:
+    /// - `clockCorrelated`: the strap answered GET_CLOCK this connect (not the #700 derived fallback);
+    /// - `noFlashCursor`: the strap reported trim=0xFFFFFFFF (no valid flash cursor);
+    /// - `staleNewest`: its newest stored record is old (dates the silence).
+    nonisolated static func emptyOffloadBanner(clockCorrelated: Bool, noFlashCursor: Bool,
+                                               staleNewest: Int?, wallNowUnix: Int) -> String {
+        if let newest = staleNewest {
+            guard clockCorrelated else { return staleRecordBanner(newestUnix: newest, wallNowUnix: wallNowUnix) }
+            let ageDays = max(0, wallNowUnix - newest) / 86_400
+            return "Newest saved record is \(ageDays) day(s) old. Clock is fine (checked just now). Charge to 100% and reconnect; still stuck → Restart strap in Devices, then share a strap log."
+        }
+        if noFlashCursor {
+            return clockCorrelated ? noFlashCursorClockOKBanner : noFlashCursorBanner
+        }
+        return noSensorRecordsBanner
+    }
+
+    /// #1754: a GET_CLOCK answer counts as "clock set" only within a day of the host clock.
+    nonisolated static func clockReplyIsSet(deviceUnix: Int, hostUnix: Int) -> Bool {
+        abs(deviceUnix - hostUnix) <= 86_400
+    }
+
+    /// #1754: no flash cursor, but the clock answered and is set, so the clock advice would mislead.
+    nonisolated static let noFlashCursorClockOKBanner =
+        "Synced, but the strap had no stored history yet. Clock is fine (checked just now). Wear it an hour and sync again; still empty → share a strap log."
+
     nonisolated static func staleRecordBanner(newestUnix: Int, wallNowUnix: Int) -> String {
         let ageDays = max(0, wallNowUnix - newestUnix) / 86_400
         return "Synced, but your strap handed over no stored history, and its newest saved record is about \(ageDays) day(s) old. If you have been wearing it since then, it has stopped saving to flash. Charge it to 100% and reconnect; NOOP already re-sets its clock every connect, so if that does not help, try Restart strap in Devices, then forget and re-pair. If the official WHOOP app is missing these days too, the strap is the cause and not NOOP."
