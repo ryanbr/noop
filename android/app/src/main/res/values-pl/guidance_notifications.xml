@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Wskazówki na telefonie</string>
+    <string name="guidance_notifications_goal">Postęp celu</string>
+    <string name="guidance_notifications_goal_detail">Gdy zapisany trening pozwala osiągnąć cel tygodniowy.</string>
+    <string name="guidance_notifications_daily">Codzienna wskazówka</string>
+    <string name="guidance_notifications_daily_detail">Gdy zaimportowane dane WHOOP z dzisiaj pozwalają przygotować zalecenie.</string>
+    <string name="guidance_notifications_android_permission">Uprawnienie do powiadomień jest wyłączone w Androidzie.</string>
+    <string name="guidance_notifications_android_app_blocked">Powiadomienia NOOP są wyłączone w Androidzie.</string>
+    <string name="guidance_notifications_android_channel_blocked">Ta kategoria jest wyłączona w Androidzie.</string>
+    <string name="guidance_notifications_allow">Zezwól na powiadomienia w Androidzie</string>
+    <string name="guidance_notifications_android_settings">Ustawienia Androida dla kategorii „%1$s”</string>
+    <string name="guidance_notifications_quiet_hours">Godziny ciszy dla wskazówek na telefonie</string>
+    <string name="guidance_notifications_fixed">Stałe godziny</string>
+    <string name="guidance_notifications_follow">Korzystaj z harmonogramu snu</string>
+    <string name="guidance_notifications_planned_window">Planowana pora snu %1$s → pobudka %2$s</string>
+    <string name="guidance_notifications_fixed_window">Od %1$s do %2$s</string>
+    <string name="guidance_notifications_fallback">Obowiązują zapisane stałe godziny, ponieważ harmonogram snu jest niedostępny.</string>
+    <string name="guidance_notifications_paused_follow">Powiadomienia są wstrzymane. Ustaw stałe godziny lub skonfiguruj harmonogram pobudki w sekcji Alarmy.</string>
+    <string name="guidance_notifications_paused_fixed">Powiadomienia są wstrzymane do zapisania stałych godzin.</string>
+    <string name="guidance_notifications_change_fixed">Edytuj zapisane stałe godziny</string>
+    <string name="guidance_notifications_set_fixed">Ustaw stałe godziny</string>
+    <string name="guidance_notifications_clear_fixed">Usuń zapisane stałe godziny</string>
+    <string name="guidance_notifications_start">Początek %1$s</string>
+    <string name="guidance_notifications_end">Koniec %1$s</string>
+    <string name="guidance_notifications_distinct">Wybierz różne godziny rozpoczęcia i zakończenia.</string>
+    <string name="guidance_notifications_save">Zapisz stałe godziny</string>
+    <string name="guidance_notifications_cancel">Anuluj</string>
+    <string name="guidance_notifications_public_preview">Podgląd na ekranie blokady: %1$s. O wyświetleniu decyduje Android.</string>
+    <string name="guidance_notifications_mixed_window">W tym przedziale harmonogram snu i zapisane stałe godziny nakładają się na siebie.</string>
+    <string name="guidance_notifications_goal_reached">Cel tygodniowy osiągnięty</string>
+    <string name="guidance_notifications_open_goal">Otwórz Cele, aby zobaczyć postęp.</string>
+    <string name="guidance_notifications_public_title">Powiadomienie NOOP</string>
+    <string name="guidance_notifications_open_today">Otwórz Dzisiaj, aby zobaczyć wskazówkę.</string>
+    <string name="guidance_notifications_no_match">Brak wskazówki na dziś.</string>
+</resources>

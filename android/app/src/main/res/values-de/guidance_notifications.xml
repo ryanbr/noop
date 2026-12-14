@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Hinweise auf dem Smartphone</string>
+    <string name="guidance_notifications_goal">Zielfortschritt</string>
+    <string name="guidance_notifications_goal_detail">Wenn ein gespeichertes Training dein Wochenziel erfüllt.</string>
+    <string name="guidance_notifications_daily">Tagesempfehlung</string>
+    <string name="guidance_notifications_daily_detail">Wenn deine heute importierten WHOOP-Daten eine Empfehlung stützen.</string>
+    <string name="guidance_notifications_android_permission">Die Benachrichtigungsberechtigung ist in Android deaktiviert.</string>
+    <string name="guidance_notifications_android_app_blocked">NOOP-Benachrichtigungen sind in Android deaktiviert.</string>
+    <string name="guidance_notifications_android_channel_blocked">Diese Kategorie ist in Android deaktiviert.</string>
+    <string name="guidance_notifications_allow">Android-Benachrichtigungen erlauben</string>
+    <string name="guidance_notifications_android_settings">Android-Einstellungen für %1$s</string>
+    <string name="guidance_notifications_quiet_hours">Ruhezeiten für Smartphone-Hinweise</string>
+    <string name="guidance_notifications_fixed">Feste Zeiten</string>
+    <string name="guidance_notifications_follow">Schlafplan folgen</string>
+    <string name="guidance_notifications_planned_window">Geplante Schlafenszeit %1$s → Weckzeit %2$s</string>
+    <string name="guidance_notifications_fixed_window">%1$s → %2$s</string>
+    <string name="guidance_notifications_fallback">Die gespeicherten festen Zeiten gelten, da kein Schlafplan verfügbar ist.</string>
+    <string name="guidance_notifications_paused_follow">Hinweise sind pausiert. Lege feste Zeiten oder einen Weckplan unter „Wecker“ fest.</string>
+    <string name="guidance_notifications_paused_fixed">Hinweise bleiben pausiert, bis du feste Zeiten speicherst.</string>
+    <string name="guidance_notifications_change_fixed">Gespeicherte feste Zeiten bearbeiten</string>
+    <string name="guidance_notifications_set_fixed">Feste Zeiten festlegen</string>
+    <string name="guidance_notifications_clear_fixed">Gespeicherte feste Zeiten entfernen</string>
+    <string name="guidance_notifications_start">Beginn %1$s</string>
+    <string name="guidance_notifications_end">Ende %1$s</string>
+    <string name="guidance_notifications_distinct">Wähle unterschiedliche Zeiten für Beginn und Ende.</string>
+    <string name="guidance_notifications_save">Feste Zeiten speichern</string>
+    <string name="guidance_notifications_cancel">Abbrechen</string>
+    <string name="guidance_notifications_public_preview">Sperrbildschirmvorschau: %1$s. Android legt fest, ob sie erscheint.</string>
+    <string name="guidance_notifications_mixed_window">In diesem Zeitraum überschneiden sich der Schlafplan und die gespeicherten festen Zeiten.</string>
+    <string name="guidance_notifications_goal_reached">Wochenziel erreicht</string>
+    <string name="guidance_notifications_open_goal">Öffne Ziele, um deinen Fortschritt zu sehen.</string>
+    <string name="guidance_notifications_public_title">NOOP-Update</string>
+    <string name="guidance_notifications_open_today">Öffne Heute, um deine Empfehlung zu sehen.</string>
+    <string name="guidance_notifications_no_match">Heute gibt es keine Empfehlung.</string>
+</resources>

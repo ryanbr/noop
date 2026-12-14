@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Phone guidance</string>
+    <string name="guidance_notifications_goal">Goal progress</string>
+    <string name="guidance_notifications_goal_detail">When a saved workout completes your weekly target.</string>
+    <string name="guidance_notifications_daily">Daily guidance</string>
+    <string name="guidance_notifications_daily_detail">When today’s imported WHOOP data supports a recommendation.</string>
+    <string name="guidance_notifications_android_permission">Android notification permission is off.</string>
+    <string name="guidance_notifications_android_app_blocked">NOOP notifications are off in Android.</string>
+    <string name="guidance_notifications_android_channel_blocked">This category is off in Android.</string>
+    <string name="guidance_notifications_allow">Allow Android notifications</string>
+    <string name="guidance_notifications_android_settings">Android settings for %1$s</string>
+    <string name="guidance_notifications_quiet_hours">Quiet hours for phone guidance</string>
+    <string name="guidance_notifications_fixed">Fixed hours</string>
+    <string name="guidance_notifications_follow">Follow sleep schedule</string>
+    <string name="guidance_notifications_planned_window">Planned bedtime %1$s → wake time %2$s</string>
+    <string name="guidance_notifications_fixed_window">%1$s → %2$s</string>
+    <string name="guidance_notifications_fallback">Using saved Fixed hours because a sleep schedule is unavailable.</string>
+    <string name="guidance_notifications_paused_follow">Alerts are paused. Set Fixed hours or configure a wake schedule in Alarms.</string>
+    <string name="guidance_notifications_paused_fixed">Alerts are paused until you save Fixed hours.</string>
+    <string name="guidance_notifications_change_fixed">Edit saved Fixed hours</string>
+    <string name="guidance_notifications_set_fixed">Set Fixed hours</string>
+    <string name="guidance_notifications_clear_fixed">Remove saved Fixed hours</string>
+    <string name="guidance_notifications_start">Start %1$s</string>
+    <string name="guidance_notifications_end">End %1$s</string>
+    <string name="guidance_notifications_distinct">Choose different start and end times.</string>
+    <string name="guidance_notifications_save">Save Fixed hours</string>
+    <string name="guidance_notifications_cancel">Cancel</string>
+    <string name="guidance_notifications_public_preview">Lock-screen preview: %1$s. Android controls whether it appears.</string>
+    <string name="guidance_notifications_mixed_window">The sleep schedule and saved Fixed hours overlap in this window.</string>
+    <string name="guidance_notifications_goal_reached">Weekly goal reached</string>
+    <string name="guidance_notifications_open_goal">Open Goals to see your progress.</string>
+    <string name="guidance_notifications_public_title">NOOP update</string>
+    <string name="guidance_notifications_open_today">Open Today to see your recommendation.</string>
+    <string name="guidance_notifications_no_match">No recommendation for today.</string>
+</resources>

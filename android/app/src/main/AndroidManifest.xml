@@ -354,6 +354,16 @@
 
         <!-- Re-arms the persisted hard-deadline alarm after a reboot so an overnight restart can't
              silently drop the user's wake. -->
+        <receiver android:name=".notif.GuidanceWakeupReceiver" android:exported="false" />
+        <receiver android:name=".notif.GoalProgressClockReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name="com.noop.alarm.SmartAlarmBootReceiver"
             android:exported="false">

@@ -222,14 +222,18 @@ object SmartAlarmScheduler {
             }
             val dow = candidate.get(Calendar.DAY_OF_WEEK)
             if (weekdays.isNotEmpty() && dow !in weekdays) continue
-            val deadlineMin =
-                (targetForDay(dow) + windowMinutes) % SmartAlarmStore.MINUTES_PER_DAY
-            candidate.set(Calendar.HOUR_OF_DAY, deadlineMin / 60)
-            candidate.set(Calendar.MINUTE, deadlineMin % 60)
-            candidate.set(Calendar.SECOND, 0)
-            candidate.set(Calendar.MILLISECOND, 0)
+            setDeadlineOn(candidate, targetForDay(dow), windowMinutes)
             if (candidate.timeInMillis > now.timeInMillis) return candidate
         }
         return null
+    }
+
+    /** Resolve the scheduled deadline on the candidate day before applying the wake window. */
+    internal fun setDeadlineOn(candidate: Calendar, targetMinutes: Int, windowMinutes: Int) {
+        val deadlineMin = (targetMinutes + windowMinutes) % SmartAlarmStore.MINUTES_PER_DAY
+        candidate.set(Calendar.HOUR_OF_DAY, deadlineMin / 60)
+        candidate.set(Calendar.MINUTE, deadlineMin % 60)
+        candidate.set(Calendar.SECOND, 0)
+        candidate.set(Calendar.MILLISECOND, 0)
     }
 }

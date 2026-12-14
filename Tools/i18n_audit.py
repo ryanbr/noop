@@ -538,6 +538,14 @@ def android_ui_string_concatenations(
 ANDROID_EXEMPT_KEYS = {"app_name"}  # brand name
 
 
+def android_required_keys(text: str) -> set[str]:
+    return {
+        node.attrib["name"]
+        for node in ET.fromstring(text)
+        if node.tag in {"string", "plurals"} and node.attrib.get("translatable") != "false"
+    } - ANDROID_EXEMPT_KEYS
+
+
 def android_strings_xml_gaps(read: Reader | None = None) -> dict[str, set[str]]:
     """Keys present in the base values/strings.xml but missing from an
     existing values-<locale>/strings.xml. (Doesn't invent missing locale dirs —
@@ -547,7 +555,7 @@ def android_strings_xml_gaps(read: Reader | None = None) -> dict[str, set[str]]:
     # <plurals> count too: converting a hand-rolled singular/plural PAIR into one <plurals> would
     # otherwise DROP those keys out of this gate's view entirely, so a locale could silently lose them —
     # fixing the plural model must not open a coverage hole (see #540 for the same class of blind spot).
-    base_keys = set(re.findall(r'<(?:string|plurals) name="([^"]+)"', read(base_path) or ""))
+    base_keys = android_required_keys(read(base_path) or "<resources/>")
     gaps: dict[str, set[str]] = {}
     for lang in LANGS:
         locale_dir = ANDROID_LOCALE_DIRS[lang]
@@ -557,7 +565,7 @@ def android_strings_xml_gaps(read: Reader | None = None) -> dict[str, set[str]]:
             gaps[lang] = {"<entire %s/ directory is missing>" % locale_dir}
             continue
         lang_keys = set(re.findall(r'<(?:string|plurals) name="([^"]+)"', lang_text))
-        missing = (base_keys - ANDROID_EXEMPT_KEYS) - lang_keys
+        missing = base_keys - lang_keys
         if missing:
             gaps[lang] = missing
     return gaps
@@ -612,7 +620,11 @@ def android_format_gaps(read: Reader | None = None) -> dict[str, list[str]]:
         if text is None:
             continue
         root = ET.fromstring(text)
-        entries = {node.attrib["name"]: node.text or "" for node in root.findall("string")}
+        entries = {
+            node.attrib["name"]: node.text or ""
+            for node in root.findall("string")
+            if lang != "en" or node.attrib.get("translatable") != "false"
+        }
         items_by_key: dict[str, list[str]] = {}
         # <plurals> carry their format args on the <item> CHILDREN, so a plain findall("string") leaves
         # every plural's placeholders unchecked.
@@ -624,6 +636,8 @@ def android_format_gaps(read: Reader | None = None) -> dict[str, list[str]]:
         # `other` is the CLDR fallback every language defines, so it is the stable representative.
         # A dropped placeholder in a NON-representative form is caught by the intra-plural check below.
         for node in root.findall("plurals"):
+            if lang == "en" and node.attrib.get("translatable") == "false":
+                continue
             items = node.findall("item")
             texts = [i.text or "" for i in items]
             rep = next((i.text or "" for i in items if i.attrib.get("quantity") == "other"),
@@ -1463,7 +1477,7 @@ def git_show(ref: str, rel_path: str) -> str | None:
     """File content at `ref`, or None if the path didn't exist there."""
     result = subprocess.run(
         ["git", "show", f"{ref}:{rel_path}"],
-        cwd=ROOT, capture_output=True, text=True,
+        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace",
     )
     return result.stdout if result.returncode == 0 else None
 
@@ -1474,7 +1488,7 @@ def ref_reader(ref: str) -> Reader:
     added by the PR simply reads as empty at the base ref, which correctly
     counts its literals as new)."""
     def read(path: Path) -> str | None:
-        return git_show(ref, str(path.relative_to(ROOT)))
+        return git_show(ref, path.relative_to(ROOT).as_posix())
     return read
 
 
@@ -1489,7 +1503,7 @@ def apple_missing_and_format_gaps(
     for _dirs, catalog_path in CATALOGS:
         cat_text = read(catalog_path)
         cat = json.loads(cat_text) if cat_text else {"strings": {}}
-        rel = str(catalog_path.relative_to(ROOT))
+        rel = catalog_path.relative_to(ROOT).as_posix()
         for lang in LANGS:
             keys_missing = {
                 key for key, entry in cat.get("strings", {}).items()
@@ -1609,7 +1623,7 @@ def ci_check(base_ref: str) -> int:
     cur_missing, cur_fmt = apple_missing_and_format_gaps()
     base_missing, base_fmt = apple_missing_and_format_gaps(base_read)
     for _dirs, catalog_path in CATALOGS:
-        rel = str(catalog_path.relative_to(ROOT))
+        rel = catalog_path.relative_to(ROOT).as_posix()
         # #844: count the shipped locales OUTSIDE the focus set while the catalog is already parsed,
         # and gate them below. Reloading each catalog for a second pass wasted a full re-parse of a
         # 3255-string file. Deliberately disk-based like the rest of this ratchet (not base_ref-diffed
@@ -1691,13 +1705,13 @@ def ci_check(base_ref: str) -> int:
         elif missing < allowed:
             improved.append(f"{target}: {allowed} -> {missing}")
     base_path = ROOT / "android/app/src/main/res/values/strings.xml"
-    base_keys = set(re.findall(r'<(?:string|plurals) name="([^"]+)"', base_path.read_text(encoding="utf-8")))
+    base_keys = android_required_keys(base_path.read_text(encoding="utf-8"))
     for locale_dir in shipped_android_locale_dirs():
         if locale_dir in ANDROID_LOCALE_DIRS.values():
             continue   # already hard-gated above
         lang_path = ROOT / f"android/app/src/main/res/{locale_dir}/strings.xml"
         lang_keys = set(re.findall(r'<(?:string|plurals) name="([^"]+)"', lang_path.read_text(encoding="utf-8")))
-        missing = len((base_keys - ANDROID_EXEMPT_KEYS) - lang_keys)
+        missing = len(base_keys - lang_keys)
         target = f"{locale_dir}/strings.xml"
         seen_targets.add(target)
         allowed = allowance.get(target, 0)

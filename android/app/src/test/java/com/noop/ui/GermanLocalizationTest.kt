@@ -37,7 +37,7 @@ class GermanLocalizationTest {
     }
 
     /** Parse a strings.xml into name -> value (translatable string elements only). */
-    private fun parseStrings(file: File): Map<String, String> {
+    private fun parseStrings(file: File, translatableOnly: Boolean = false): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         // Construct kXML2's KXmlParser directly (the testImplementation dep). We avoid
         // XmlPullParserFactory.newInstance() because android.jar ships a *stub* factory whose
@@ -50,8 +50,9 @@ class GermanLocalizationTest {
             while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG && parser.name == "string") {
                     val name = parser.getAttributeValue(null, "name")
+                    val translatable = parser.getAttributeValue(null, "translatable") != "false"
                     val value = parser.nextText()
-                    if (name != null) out[name] = value
+                    if (name != null && (!translatableOnly || translatable)) out[name] = value
                 }
                 event = parser.next()
             }
@@ -67,7 +68,7 @@ class GermanLocalizationTest {
             "strings.xml not found from user.dir=${System.getProperty("user.dir")}, skipping",
             enFile != null && deFile != null,
         )
-        val en = parseStrings(enFile!!)
+        val en = parseStrings(enFile!!, translatableOnly = true)
         val de = parseStrings(deFile!!)
 
         // The keys the app externalized (nav + more-group + quick actions) MUST all be translated.
@@ -89,7 +90,7 @@ class GermanLocalizationTest {
         val enFile = resFile("values/strings.xml")
         val deFile = resFile("values-de/strings.xml")
         assumeTrue("strings.xml not found, skipping", enFile != null && deFile != null)
-        val en = parseStrings(enFile!!)
+        val en = parseStrings(enFile!!, translatableOnly = true)
         val de = parseStrings(deFile!!)
 
         // A spot-check on terms that MUST differ from English, so a stray English copy can't pass.

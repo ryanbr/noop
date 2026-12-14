@@ -8,6 +8,7 @@ Provide optional, user-controlled notifications for actionable local goal or rec
 
 - As a user, I can choose whether eligible guidance notifications are enabled.
 - As a user, I receive a useful notification at an appropriate time without repeated or stale alerts.
+- As a user, I can set quiet hours manually or have them follow my planned bedtime and wake time.
 - As a user, I can open the relevant local screen from a notification.
 
 ## Functional requirements
@@ -18,6 +19,8 @@ Provide optional, user-controlled notifications for actionable local goal or rec
 - FR-04: Respect Android notification permission and channel settings; explain disabled/denied state without blocking core app use.
 - FR-05: Deduplicate stable events across process restarts and avoid notifications from stale, missing or superseded evidence.
 - FR-06: Do not send health details on lock screen beyond user-configurable Android visibility.
+- FR-07: Offer **Fixed hours** and **Follow sleep schedule** for goal and daily guidance notifications. In sleep-linked mode, use NOOP's existing planned bedtime and wake-time resolution, including applicable day overrides. Show the effective window and update it when the sleep schedule or local time zone changes. Resolve overnight windows as one bedtime-to-wake interval. This mode uses the planned sleep window and adds no sleep sensing or Bluetooth activity.
+- FR-08: If the sleep window is unavailable, use the user's saved fixed quiet hours. If none are set, pause the affected notifications until a valid schedule or fixed window is available. Explain the fallback in Settings. Recheck quiet hours and event freshness at delivery time. Existing alarm, wind-down and connection notifications keep their current behavior.
 
 ## Non-functional requirements
 
@@ -35,7 +38,9 @@ In scope: optional notification policy and local scheduling for 008/009. Out of 
 Settings → Notifications
 [ ] Goal progress
 [ ] Daily guidance
-Quiet hours · privacy preview · permission state
+Quiet hours → ( ) Fixed hours  (●) Follow sleep schedule
+Tonight · Planned bedtime 22:30 → Wake time 06:45
+Privacy preview · permission state
 Notification: title · concise action · tap → relevant detail
 ```
 
@@ -58,14 +63,15 @@ android/app/src/main/java/com/noop/alarm/WindDownScheduler.kt; SmartAlarmSchedul
 - AC-03: Each delivered notification opens the intended local destination and does not expose more data than configured.
 - AC-04: Existing smart alarm, wind-down and connection notification tests/behavior remain unchanged.
 - AC-05: No network request is made to create or deliver notification.
+- AC-06: Follow sleep schedule uses the effective bedtime-to-wake interval, including across midnight and on an override day. Schedule and time-zone changes apply before delivery. An unavailable schedule uses the saved fixed window or pauses goal and guidance notifications with an explanation. Fixed hours remains independently selectable.
 
 ## Automated testing requirements
 
-Unit tests for eligibility, quiet hours, event identity/deduplication and stale/missing data; scheduler tests for rescheduling/reboot where harness exists; notification intent/channel tests; regression coverage for existing schedulers.
+Unit tests for eligibility, quiet hours, event identity/deduplication and stale/missing data. Cover both quiet-hours modes, bedtime and wake boundaries, overnight and override windows, schedule and time-zone changes, and missing-schedule fallback. Include scheduler tests for rescheduling/reboot where the harness exists, notification intent/channel tests, and regression coverage for existing schedulers.
 
 ## Manual validation requirements
 
-Test permission granted/denied, channel changes, quiet hours, repeat events, reboot/app restart, tapping routes and lock-screen visibility; verify existing alarm flows.
+Test permission granted/denied, channel changes, both quiet-hours modes, a changed or unavailable sleep schedule, repeat events, reboot/app restart, tapping routes and lock-screen visibility. Verify existing alarm flows.
 
 ## Definition of Done
 

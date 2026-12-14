@@ -49,7 +49,10 @@ internal object RecommendationSnapshot {
         try {
             val stream = file.startWrite()
             try {
-                stream.write(JSONObject().put("format", FORMAT).put("nights", rows).toString().toByteArray())
+                stream.write(JSONObject().put("format", FORMAT).put("nights", rows)
+                    .put("acceptedAt", System.currentTimeMillis())
+                    .put("dailyDeliveryAllowed", com.noop.notif.DailyGuidanceAlerts.allowedAtAcceptance(context))
+                    .toString().toByteArray())
                 file.finishWrite(stream)
                 readable = true
             } catch (error: IOException) {
@@ -63,6 +66,7 @@ internal object RecommendationSnapshot {
         } finally {
             changes.value++
         }
+        if (readable) com.noop.notif.DailyGuidanceAlerts.recheck(context)
     }
 
     @Synchronized
@@ -75,14 +79,23 @@ internal object RecommendationSnapshot {
         return changes.value
     }
     @Synchronized
-    fun read(context: Context): List<Night> {
-        if (!readable) return emptyList()
+    fun read(context: Context): List<Night> = document(context).nights
+
+    data class Document(
+        val nights: List<Night>,
+        val acceptedAt: Instant? = null,
+        val dailyDeliveryAllowed: Boolean = false,
+    )
+
+    @Synchronized
+    fun document(context: Context): Document {
+        if (!readable) return Document(emptyList())
         return runCatching {
             val document = JSONObject(file(context).readFully().decodeToString())
-            if (document.getInt("format") != FORMAT) return emptyList()
+            if (document.getInt("format") != FORMAT) return Document(emptyList())
             val rows = document.getJSONArray("nights")
             require(rows.length() <= MAX_NIGHTS)
-            List(rows.length()) { index ->
+            val nights = List(rows.length()) { index ->
                 val row = rows.getJSONObject(index)
                 Night(
                     sourceId = row.getString("source"),
@@ -95,6 +108,11 @@ internal object RecommendationSnapshot {
                     restingHr = row.optInt("rhr").takeIf { it > 0 },
                 )
             }
-        }.getOrDefault(emptyList())
+            Document(
+                nights,
+                document.optLong("acceptedAt", -1).takeIf { it >= 0 }?.let(Instant::ofEpochMilli),
+                document.optBoolean("dailyDeliveryAllowed", false),
+            )
+        }.getOrDefault(Document(emptyList()))
     }
 }

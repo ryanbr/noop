@@ -1,6 +1,9 @@
 package com.noop.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +54,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun GoalsScreen(vm: AppViewModel) {
+internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
+    val target = com.noop.notif.GoalAlertTarget.parse(focusRequest?.substringBefore('|'))
     val context = LocalContext.current
     val db = remember(context) { WhoopDatabase.get(context) }
     val store = remember(db) { GoalStore(db) }
@@ -122,10 +127,13 @@ internal fun GoalsScreen(vm: AppViewModel) {
             goals.orEmpty().isEmpty() -> GoalText(stringResource(R.string.goal_empty))
         }
         if (actionError) GoalText(stringResource(R.string.goal_save_error))
-        goals.orEmpty().forEach { tracked ->
+        fun isTarget(tracked: TrackedWorkoutGoal): Boolean =
+            target != null && target.goalId == tracked.goal.id && target.createdAt == tracked.goal.createdAt
+        goals.orEmpty().sortedByDescending(::isTarget).forEach { tracked ->
             androidx.compose.runtime.key(tracked.goal.id) {
                 WorkoutGoalCard(
                     tracked, now, workouts, workoutsError, busy, explanation,
+                    focusRequest = focusRequest.takeIf { isTarget(tracked) },
                     onEdit = {
                         actionError = false
                         editing = tracked.goal.id
@@ -183,7 +191,7 @@ internal fun GoalsScreen(vm: AppViewModel) {
     MetricExplanationSheet(explanation)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun WorkoutGoalCard(
     tracked: TrackedWorkoutGoal,
@@ -192,6 +200,7 @@ private fun WorkoutGoalCard(
     workoutsError: Boolean,
     busy: Boolean,
     explanation: MetricExplanationState,
+    focusRequest: String?,
     onEdit: () -> Unit,
     onPause: () -> Unit,
     onDelete: () -> Unit,
@@ -204,15 +213,21 @@ private fun WorkoutGoalCard(
     val next = tracked.targets.firstOrNull { it.effectiveAt == current.end.toEpochMilli() }
     val currentProgress = workouts?.let { tracked.progress(current, now, it) }
     var historyPage by rememberSaveable { mutableStateOf(0L) }
+    val requester = remember { BringIntoViewRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(focusRequest, placed) {
+        if (focusRequest != null && placed) requester.bringIntoView()
+    }
 
-    NoopCard {
+    NoopCard(tint = Palette.accent.takeIf { focusRequest != null }) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.goal_workout_type),
                     style = MaterialTheme.typography.titleMedium,
                     color = Palette.textPrimary,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).bringIntoViewRequester(requester)
+                        .onGloballyPositioned { placed = true },
                 )
                 MetricExplanationAction(
                     MetricId.SessionCount,

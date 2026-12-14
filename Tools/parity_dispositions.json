@@ -436,6 +436,78 @@
       "identity_sha256": "6aa52285ae46cf0ae75a690feee01765f9401825b6c9845c146163fdf5b2bb3e",
       "platform": "swift",
       "rationale": "A LOCAL binding inside the private v16 ECG decoder (#2847), not a static constant. The ledger's Swift rule treats any four-space `let` in a file-scope function as a candidate `static let`, which is how it finds file-scope constants without parsing, so a local in a top-level `private func` lands in the inventory. The Kotlin twin's equivalent is a local `val` in its own decodeWhoop5HistoricalV16, which the Kotlin rule never inventories because it matches `const val` only, and a Set-valued or object-valued local cannot be `const` in Kotlin at all. There is nothing to pair and nothing to change in either decoder."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-file",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GuidanceEvidence.kt",
+      "identity_sha256": "ff84e2ac10518cd4c5a3580d69ca12c098105729b19cdb955b81a6208db91c0b",
+      "platform": "kotlin",
+      "rationale": "Android Compose Today and WorkManager share a Context-backed adapter over Room sessions and the Android app-private recommendation snapshot."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GoalStore.kt::snapshot/0#1",
+      "identity_sha256": "5674887c19e72f4ca9674307f27ecebeb74835be4655e4fbe60fc7666705b832",
+      "platform": "kotlin",
+      "rationale": "Room transaction query that reads active goal projections for the Android workout-save path before it checks for a target crossing in the saved history."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GoalStore.kt::tracked/1#1",
+      "identity_sha256": "beb0b8752cbf6d46476ec37d90ffe14a30e05780e78b89a7c8bbc823db7a7407",
+      "platform": "kotlin",
+      "rationale": "Room transaction query used by Android WorkManager to revalidate the tracked goal's current status before posting."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GuidanceEvidence.kt::eligibleAcceptance/2#1",
+      "identity_sha256": "c68e8e54bbc8f1c50f4c1771f2a134e92fc1542936c414ae1f8cfe45bd8a1920",
+      "platform": "kotlin",
+      "rationale": "Uses the posting permission captured at acceptance by Android's notification channels when the WorkManager job checks eligibility."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GuidanceEvidence.kt::evaluate/3#1",
+      "identity_sha256": "2ab35dc7dba83ebd61ebbd132750154e9fb88e73a82e81628a48fa824915e427",
+      "platform": "kotlin",
+      "rationale": "Invokes the existing recommendation engine using the evidence emitted by the Android Flow shared by Compose Today and WorkManager."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GuidanceEvidence.kt::guidanceEvidence/3#1",
+      "identity_sha256": "e5e55ff8a7e96bc7ec43b21c077aaf2025be7a190cbb4cb901172ec2fa6d8df6",
+      "platform": "kotlin",
+      "rationale": "Subscribes to the Android Room session flow and combines it with the Android Context-backed recommendation snapshot for both consumers."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/GuidanceEvidence.kt::intactGuidanceNights/2#1",
+      "identity_sha256": "f106f8dab45beae94fd7f026c13c8f9ca4a5e37a7c2804d2a4ef840c21e4aac8",
+      "platform": "kotlin",
+      "rationale": "Matches recommendation evidence to Android Room SleepSession edit and boundary fields before the two Android consumers use it."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/RecommendationSnapshot.kt::document/1#1",
+      "identity_sha256": "f646e65c3d3807ba275ff566d9c1c323dadd9b247e8e50673ed9a08efbaf3587",
+      "platform": "kotlin",
+      "rationale": "Reads Android AtomicFile's app-private snapshot and the acceptance-time Android notification gate for use by Compose Today and WorkManager."
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/data/WhoopDao.kt::hasWorkoutKey/3#1",
+      "identity_sha256": "c7cf11d54befd8968c8e2bfabf3777daf18c35e4b9930a2ffd592b50df8af36b",
+      "platform": "kotlin",
+      "rationale": "Room existence query that prevents the Android workout-save path from staging a goal notification when the workout key already exists."
     }
   ]
 }

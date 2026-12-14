@@ -60,6 +60,14 @@ interface WorkoutGoalDao {
     @Query("SELECT * FROM workoutGoal ORDER BY id DESC")
     fun observe(): Flow<List<TrackedWorkoutGoal>>
 
+    @Transaction
+    @Query("SELECT * FROM workoutGoal ORDER BY id DESC")
+    suspend fun snapshot(): List<TrackedWorkoutGoal>
+
+    @Transaction
+    @Query("SELECT * FROM workoutGoal WHERE id = :id")
+    suspend fun tracked(id: Long): TrackedWorkoutGoal?
+
     @Query("SELECT * FROM workoutGoal WHERE id = :id")
     suspend fun find(id: Long): WorkoutGoal?
 

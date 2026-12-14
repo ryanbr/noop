@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Avvisi sul telefono</string>
+    <string name="guidance_notifications_goal">Progresso dell’obiettivo</string>
+    <string name="guidance_notifications_goal_detail">Quando un allenamento salvato ti fa raggiungere l’obiettivo settimanale.</string>
+    <string name="guidance_notifications_daily">Suggerimento del giorno</string>
+    <string name="guidance_notifications_daily_detail">Quando i dati WHOOP importati relativi a oggi permettono di suggerire un’azione.</string>
+    <string name="guidance_notifications_android_permission">L’autorizzazione alle notifiche è disattivata in Android.</string>
+    <string name="guidance_notifications_android_app_blocked">Le notifiche NOOP sono disattivate in Android.</string>
+    <string name="guidance_notifications_android_channel_blocked">Questa categoria è disattivata in Android.</string>
+    <string name="guidance_notifications_allow">Consenti le notifiche Android</string>
+    <string name="guidance_notifications_android_settings">Impostazioni Android per %1$s</string>
+    <string name="guidance_notifications_quiet_hours">Orario di silenzio per gli avvisi sul telefono</string>
+    <string name="guidance_notifications_fixed">Orario fisso</string>
+    <string name="guidance_notifications_follow">Segui il programma del sonno</string>
+    <string name="guidance_notifications_planned_window">Ora prevista per andare a letto %1$s → sveglia %2$s</string>
+    <string name="guidance_notifications_fixed_window">Da %1$s a %2$s</string>
+    <string name="guidance_notifications_fallback">Si applica l’orario fisso salvato perché il programma del sonno non è disponibile.</string>
+    <string name="guidance_notifications_paused_follow">Gli avvisi sono in pausa. Imposta un orario fisso o un programma di risveglio nella sezione Sveglie.</string>
+    <string name="guidance_notifications_paused_fixed">Gli avvisi restano in pausa finché non salvi un orario fisso.</string>
+    <string name="guidance_notifications_change_fixed">Modifica l’orario fisso salvato</string>
+    <string name="guidance_notifications_set_fixed">Imposta un orario fisso</string>
+    <string name="guidance_notifications_clear_fixed">Rimuovi l’orario fisso salvato</string>
+    <string name="guidance_notifications_start">Inizio %1$s</string>
+    <string name="guidance_notifications_end">Fine %1$s</string>
+    <string name="guidance_notifications_distinct">Scegli orari diversi per inizio e fine.</string>
+    <string name="guidance_notifications_save">Salva orario fisso</string>
+    <string name="guidance_notifications_cancel">Annulla</string>
+    <string name="guidance_notifications_public_preview">Anteprima sulla schermata di blocco: %1$s. Android decide se mostrarlo.</string>
+    <string name="guidance_notifications_mixed_window">Il programma del sonno e l’orario fisso salvato si sovrappongono in questo intervallo.</string>
+    <string name="guidance_notifications_goal_reached">Obiettivo settimanale raggiunto</string>
+    <string name="guidance_notifications_open_goal">Apri Obiettivi per vedere i tuoi progressi.</string>
+    <string name="guidance_notifications_public_title">Avviso NOOP</string>
+    <string name="guidance_notifications_open_today">Apri Oggi per vedere il suggerimento.</string>
+    <string name="guidance_notifications_no_match">Oggi non ci sono suggerimenti.</string>
+</resources>
