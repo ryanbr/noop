@@ -272,13 +272,15 @@ public struct MenuBarContent: View {
     /// visibly slide into place from the corner on open and bounce while open. Pinning a constant
     /// 24pt height stops the panel resizing under those swaps. A rare multi-line error may still grow it.
     private var syncLine: some View {
-        ZStack(alignment: .leading) {
+        // VStack, not ZStack: a multi-line error must push the actions down, never draw over them.
+        VStack(alignment: .leading, spacing: 0) {
             if live.backfilling {
                 StatePill("Syncing strap history…", tone: .accent, pulsing: true)
             } else if let error = live.lastSyncError {
                 Text(error)
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.statusWarning)
+                    .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let at = live.lastSyncedAt {
                 Text("History synced \(relativeAgo(at))")
@@ -301,12 +303,8 @@ public struct MenuBarContent: View {
                 ) {
                     if live.liveFeedActive { model.stopRealtimeHR() } else { model.startRealtimeHR() }
                 }
-            } else {
-                menuButton(
-                    live.connected ? "Re-scan strap" : "Scan & connect",
-                    systemImage: "antenna.radiowaves.left.and.right",
-                    tone: .accent
-                ) {
+            } else if live.connected {
+                menuButton("Re-scan strap", systemImage: "antenna.radiowaves.left.and.right", tone: .accent) {
                     model.scan()
                 }
             }
@@ -315,9 +313,14 @@ public struct MenuBarContent: View {
                 menuButton("Refresh battery", systemImage: "battery.100", tone: .neutral, compact: true) {
                     model.getBattery()
                 }
+                // Disconnected: the single primary Connect takes the Disconnect slot, so the two never coexist.
                 if live.connected {
                     menuButton("Disconnect", systemImage: "xmark.circle", tone: .critical, compact: true) {
                         model.disconnect()
+                    }
+                } else {
+                    menuButton("Connect", systemImage: "antenna.radiowaves.left.and.right", tone: .accent, compact: true) {
+                        model.scan()
                     }
                 }
             }

@@ -36,6 +36,13 @@ public enum StrandFont {
 
     /// A Helvetica-Neue numeric style at an arbitrary size/weight — the house
     /// numeral. Tabular so live values align. Use anywhere a score/number is shown.
+    /// SF Symbol glyph sizing ONLY. Text must use a semantic text style (Dynamic Type). Same pixels as `Font.system(size:)`;
+    /// it exists so screens hold no raw font literals (board UI fix 7). Does NOT scale with Dynamic Type.
+    public static func glyph(_ size: CGFloat, weight: Font.Weight = .regular,
+                             design: Font.Design = .default) -> Font {
+        .system(size: size, weight: weight, design: design)
+    }
+
     public static func rounded(_ size: CGFloat, weight: Font.Weight = .bold) -> Font {
         roundedSystem(size, weight: weight).monospacedDigit()
     }

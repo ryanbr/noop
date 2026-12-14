@@ -217,7 +217,7 @@ struct WorkoutDetailView: View {
         NoopCard(tint: StrandPalette.effortColor) {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: sportSymbol(row.sport))
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(StrandFont.glyph(22, weight: .semibold))
                     .foregroundStyle(StrandPalette.effortColor)
                     .frame(width: 44, height: 44)
                     .background(StrandPalette.effortColor.opacity(0.14),
@@ -722,9 +722,9 @@ struct WorkoutRouteMap: RouteMapRepresentable {
 /// Effort-amber so it reads in the same colour world as the rest of the screen on both platforms.
 private enum RoutePlatformColor {
     #if canImport(UIKit)
-    static let effort = UIColor(red: 0.98, green: 0.62, blue: 0.16, alpha: 1.0)
+    static let effort = UIColor(StrandPalette.routeEffort)
     #elseif canImport(AppKit)
-    static let effort = NSColor(red: 0.98, green: 0.62, blue: 0.16, alpha: 1.0)
+    static let effort = NSColor(StrandPalette.routeEffort)
     #endif
 }
 #else

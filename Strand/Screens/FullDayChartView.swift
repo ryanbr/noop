@@ -292,7 +292,7 @@ struct FullDayChartView: View {
     private var emptyState: some View {
         VStack(spacing: NoopMetrics.space2) {
             Image(systemName: "waveform.slash")
-                .font(.system(size: 26, weight: .light))
+                .font(StrandFont.glyph(26, weight: .light))
                 .foregroundStyle(StrandPalette.textTertiary)
             Text("No \(metric.title.lowercased()) here")
                 .font(StrandFont.body)

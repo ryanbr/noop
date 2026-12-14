@@ -269,7 +269,7 @@ struct AddDeviceWizard: View {
             Spacer()
             Button(action: { stopAllScans(); onClose() }) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 20))
+                    .font(StrandFont.glyph(20))
                     .foregroundStyle(StrandPalette.textTertiary)
             }
             .buttonStyle(.plain)
@@ -410,7 +410,7 @@ struct AddDeviceWizard: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     Image(systemName: typeIcon(type))
-                        .font(.system(size: 30))
+                        .font(StrandFont.glyph(30))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text(typeTitle(type)).font(StrandFont.title2)
@@ -537,7 +537,7 @@ struct AddDeviceWizard: View {
             if ouraStep == .gate || ouraStep == .prep {
                 HStack(spacing: 14) {
                     Image(systemName: "circle.circle")
-                        .font(.system(size: 30))
+                        .font(StrandFont.glyph(30))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text("Oura ring").font(StrandFont.title2)
@@ -805,7 +805,7 @@ struct AddDeviceWizard: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
                     Image(systemName: "circle.circle")
-                        .font(.system(size: 22))
+                        .font(StrandFont.glyph(22))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text(gen.displayName).font(StrandFont.headline)
@@ -1001,7 +1001,7 @@ struct AddDeviceWizard: View {
     private func ouraBullet(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "circle.fill")
-                .font(.system(size: 5))
+                .font(StrandFont.glyph(5))
                 .foregroundStyle(StrandPalette.textTertiary)
                 .padding(.top, 6)
                 .accessibilityHidden(true)

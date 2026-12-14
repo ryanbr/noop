@@ -76,7 +76,7 @@ struct NotificationSettingsView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill")
                 .foregroundStyle(StrandPalette.accent)
-                .font(.system(size: 13))
+                .font(StrandFont.glyph(13))
                 .accessibilityHidden(true)
             Text("Wrist delivery isn't live yet. It needs a small on-device watcher (coming in an update) to read macOS notifications. Everything stays on this Mac. Your choices are saved now and will apply automatically once delivery ships.")
                 .font(StrandFont.footnote)
@@ -195,7 +195,7 @@ struct NotificationSettingsView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "waveform.path").font(.system(size: 11))
+                Image(systemName: "waveform.path").font(StrandFont.glyph(11))
                 Text(store.pattern(app.id).label).font(StrandFont.caption)
             }
             .padding(.horizontal, 10)
@@ -214,7 +214,7 @@ struct NotificationSettingsView: View {
             model.buzz(loops: store.pattern(app.id).loops)
         } label: {
             Image(systemName: "play.fill")
-                .font(.system(size: 11))
+                .font(StrandFont.glyph(11))
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(.bordered)

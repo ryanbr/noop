@@ -661,6 +661,13 @@ private struct DeviceSyncStatusCard: View {
                 tint: StrandPalette.statusPositive,
                 accessibility: String(localized: "Strap history synced \(agoText) ago")
             )
+        case .noNewData(let agoText):
+            statusCard(
+                systemImage: "clock",
+                detail: String(localized: "No new data · checked \(agoText) ago"),
+                tint: StrandPalette.textSecondary,
+                accessibility: String(localized: "Strap history: no new data, checked \(agoText) ago")
+            )
         case .experimentalLive:
             statusCard(
                 systemImage: "checkmark.circle.fill",
@@ -682,7 +689,7 @@ private struct DeviceSyncStatusCard: View {
         NoopCard(tint: tint) {
             HStack(alignment: .center, spacing: NoopMetrics.space3) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(StrandFont.glyph(18, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 24)
                     .accessibilityHidden(true)
@@ -923,7 +930,7 @@ private struct DeviceCard: View {
                         Text(hint)
                             .font(StrandFont.overlineScaled(10)).tracking(1.0)
                             .foregroundStyle(StrandPalette.accent)
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        Image(systemName: "chevron.right").font(StrandFont.glyph(10, weight: .semibold))
                             .foregroundStyle(StrandPalette.accent)
                             .accessibilityHidden(true)
                     }

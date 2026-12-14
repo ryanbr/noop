@@ -395,7 +395,7 @@ struct SleepView: View {
             : String(localized: "Sleep deleted. NOOP won't detect sleep between \(clockTime(banner.displayStart)) and \(clockTime(banner.windowEnd)) again.")
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: "moon.zzz")
-                .font(.system(size: 14, weight: .semibold))
+                .font(StrandFont.glyph(14, weight: .semibold))
                 .foregroundStyle(StrandPalette.restColor)
                 .accessibilityHidden(true)
             Text(message)
@@ -533,7 +533,7 @@ struct SleepView: View {
         VStack(spacing: 0) {
             Text("Sleep")
                 .font(StrandFont.rounded(24, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.96))
+                .foregroundStyle(StrandPalette.onDark.opacity(0.96))
                 .shadow(color: .black.opacity(0.35), radius: 5, y: 1)
                 .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
@@ -547,12 +547,12 @@ struct SleepView: View {
                         diameter: 184,
                         animated: true,
                         captionText: String(localized: "of 100"),
-                        numberColor: Color.white.opacity(0.98),
-                        captionColor: Color.white.opacity(0.52)
+                        numberColor: StrandPalette.onDark.opacity(0.98),
+                        captionColor: StrandPalette.onDark.opacity(0.52)
                     )
                     Text(sleepScoreWord(score))
                         .font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(Color.white.opacity(0.90))
+                        .foregroundStyle(StrandPalette.onDark.opacity(0.90))
                         .shadow(color: .black.opacity(0.30), radius: 2, y: 1)
                 }
                 .padding(.top, 8)
@@ -564,11 +564,11 @@ struct SleepView: View {
                         value: night.stages.asleep,
                         format: { durationText($0) },
                         font: StrandFont.number(42),
-                        color: Color.white.opacity(0.96)
+                        color: StrandPalette.onDark.opacity(0.96)
                     )
                     Text("asleep last night")
                         .font(StrandFont.subhead)
-                        .foregroundStyle(Color.white.opacity(0.72))
+                        .foregroundStyle(StrandPalette.onDark.opacity(0.72))
                 }
                 .padding(.top, 14)
                 .padding(.bottom, 4)
@@ -2275,9 +2275,9 @@ private struct SleepPerformanceNightScene: View {
                 // Light readability wash — keep the photo visible, don't flatten to a blue gradient.
                 LinearGradient(
                     colors: [
-                        Color.black.opacity(0.18),
-                        Color.black.opacity(0.04),
-                        Color.black.opacity(0.10)
+                        StrandPalette.scrimDark.opacity(0.18),
+                        StrandPalette.scrimDark.opacity(0.04),
+                        StrandPalette.scrimDark.opacity(0.10)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -2307,14 +2307,14 @@ private struct SleepPerformanceNightScene: View {
                             height: star.size
                         )
                         context.fill(Path(ellipseIn: rect),
-                                     with: .color(Color.white.opacity(star.opacity)))
+                                     with: .color(StrandPalette.onDark.opacity(star.opacity)))
                     }
                 }
                 .allowsHitTesting(false)
 
                 // Near-shore pine silhouettes — original, not Yosemite peaks.
                 pineSilhouette(width: w, height: h)
-                    .fill(Color.black.opacity(0.34))
+                    .fill(StrandPalette.scrimDark.opacity(0.34))
                     .allowsHitTesting(false)
 
                 // Soft haze near the waterline / mid-band.
@@ -2322,7 +2322,7 @@ private struct SleepPerformanceNightScene: View {
                     colors: [
                         .clear,
                         StrandPalette.restDeep.opacity(0.06),
-                        Color.black.opacity(0.10)
+                        StrandPalette.scrimDark.opacity(0.10)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -2372,9 +2372,9 @@ private struct SleepPerformanceNightScene: View {
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(red: 0.04, green: 0.06, blue: 0.14),
-                    Color(red: 0.06, green: 0.09, blue: 0.18),
-                    Color(red: 0.03, green: 0.05, blue: 0.10)
+                    StrandPalette.nightSkyTop,
+                    StrandPalette.nightSkyMid,
+                    StrandPalette.nightSkyLow
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -2382,7 +2382,7 @@ private struct SleepPerformanceNightScene: View {
 
             // Moon + soft halo (upper right).
             Circle()
-                .fill(Color.white.opacity(0.78))
+                .fill(StrandPalette.onDark.opacity(0.78))
                 .frame(width: 18, height: 18)
                 .blur(radius: 0.4)
                 .overlay(
@@ -2413,14 +2413,14 @@ private struct SleepPerformanceNightScene: View {
                 p.addLine(to: CGPoint(x: w, y: h))
                 p.closeSubpath()
             }
-            .fill(Color.black.opacity(0.42))
+            .fill(StrandPalette.scrimDark.opacity(0.42))
 
             // Lake band with faint moonlight reflection.
             LinearGradient(
                 colors: [
-                    Color(red: 0.05, green: 0.08, blue: 0.16).opacity(0.90),
-                    Color(red: 0.08, green: 0.12, blue: 0.22).opacity(0.75),
-                    Color(red: 0.03, green: 0.05, blue: 0.10)
+                    StrandPalette.nightVeilTop.opacity(0.90),
+                    StrandPalette.nightVeilMid.opacity(0.75),
+                    StrandPalette.nightSkyLow
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -2444,7 +2444,7 @@ private struct SleepPerformanceNightScene: View {
 
             // Soft cloud / haze wisps.
             Ellipse()
-                .fill(Color.white.opacity(0.04))
+                .fill(StrandPalette.onDark.opacity(0.04))
                 .frame(width: w * 0.55, height: 28)
                 .blur(radius: 16)
                 .position(x: w * 0.35, y: h * 0.22)

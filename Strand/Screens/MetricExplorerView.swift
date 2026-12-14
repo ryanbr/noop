@@ -590,7 +590,7 @@ struct MetricExplorerView: View {
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(StrandPalette.metricRose.opacity(0.16))
                     Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(StrandFont.glyph(18, weight: .semibold))
                         .foregroundStyle(StrandPalette.metricRose)
                 }
                 .frame(width: 42, height: 42)
@@ -606,7 +606,7 @@ struct MetricExplorerView: View {
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(StrandFont.glyph(12, weight: .semibold))
                     .foregroundStyle(StrandPalette.textTertiary)
             }
         }
@@ -665,7 +665,7 @@ private struct MetricRow: View {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(StrandPalette.surfaceInset)
                 Image(systemName: metric.icon)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(StrandFont.glyph(15, weight: .medium))
                     .foregroundStyle(metricAccent(metric))
             }
             .frame(width: 34, height: 34)
@@ -694,7 +694,7 @@ private struct MetricRow: View {
                     .accessibilityLabel("No data")
             }
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(StrandFont.glyph(11, weight: .semibold))
                 .foregroundStyle(StrandPalette.textTertiary)
         }
         .padding(.horizontal, 14)
@@ -1019,7 +1019,7 @@ struct MetricDetailView: View {
                         NoopCard {
                             HStack(alignment: .top, spacing: 10) {
                                 Image(systemName: "info.circle")
-                                    .font(.system(size: 14, weight: .medium))
+                                    .font(StrandFont.glyph(14, weight: .medium))
                                     .foregroundStyle(StrandPalette.textTertiary)
                                     .accessibilityHidden(true)
                                 Text(note)
@@ -1820,7 +1820,7 @@ struct MetricDetailView: View {
         let color = correlationColor(row.r)
         HStack(spacing: 12) {
             Image(systemName: row.metric.icon)
-                .font(.system(size: 14, weight: .medium))
+                .font(StrandFont.glyph(14, weight: .medium))
                 .foregroundStyle(StrandPalette.textSecondary)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {

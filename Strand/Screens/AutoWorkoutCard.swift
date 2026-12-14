@@ -45,7 +45,7 @@ struct AutoWorkoutCard: View {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 HStack(spacing: NoopMetrics.space2) {
                     Image(systemName: "figure.run")
-                        .font(.system(size: 18))
+                        .font(StrandFont.glyph(18))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
                     Text("Looks like a workout")
@@ -56,7 +56,7 @@ struct AutoWorkoutCard: View {
                         dismiss(w)
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(StrandFont.glyph(13, weight: .semibold))
                             .foregroundStyle(StrandPalette.textTertiary)
                             .padding(NoopMetrics.space1)
                     }

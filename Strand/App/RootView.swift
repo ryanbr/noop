@@ -561,12 +561,16 @@ private struct SidebarStatus: View {
                 // strap once. "Strap not connected" was dead text.
                 // The percent goes through the same rounding seam as the Devices card, so the two never
                 // read 34% and 35% for one charge (this used to truncate).
-                Text(live.connected && live.activeIsWhoop
-                     ? LiveConsoleReadout.batteryPercent(activeIsWhoop: true, whoopPct: live.batteryPct, ringPct: nil)
-                        .map { String(localized: "Battery \($0)%") } ?? String(localized: "Strap not connected")
-                     : String(localized: "Strap not connected"))
+                // #2869 audit: the subline resolves from the SAME ConnectionStatus as the top line, so a
+                // connected strap with no battery read yet says "Battery —", not "Strap not connected".
+                // The ring's charge is not on LiveState, so a non-WHOOP active device reads "Battery —".
+                let pct = LiveConsoleReadout.batteryPercent(activeIsWhoop: live.activeIsWhoop,
+                                                            whoopPct: live.batteryPct, ringPct: nil)
+                Text(live.connectionStatus.subline(batteryPct: pct))
                     .font(StrandFont.rounded(11))
                     .foregroundStyle(StrandPalette.textTertiary)
+                    .help(live.connectionStatus.sublineDetail(batteryPct: pct))
+                    .accessibilityLabel(live.connectionStatus.sublineDetail(batteryPct: pct))
             }
             Spacer()
         }

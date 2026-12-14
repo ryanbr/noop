@@ -528,13 +528,12 @@ public final class LiveState: ObservableObject {
     /// told a strap with no encrypted pairing that it had one — and the encrypted bond is exactly what
     /// gates buzz, alarms, double-tap and history sync. LiveView has drawn this line since #69; this
     /// shared label (sidebar + Settings) had not, so the two screens disagreed about the same link.
-    public var connectionStatusLabel: String {
-        if connected && encryptedBond { return "Bonded · streaming" }
-        if connected && bonded { return "Live HR (not fully paired)" }
-        if connected { return "Connected" }
-        if encryptedBond { return "Bonded · idle" }
-        // No `bonded`-only idle arm: without an encrypted bond there was never a pairing to be idle from.
-        return "Disconnected"
+    public var connectionStatusLabel: String { connectionStatus.label }
+    /// The single resolved status (see ConnectionStatus). No `bonded`-only idle arm: without an encrypted
+    /// bond there was never a pairing to be idle from.
+    public var connectionStatus: ConnectionStatus {
+        .resolve(activeIsWhoop: activeIsWhoop, connected: connected, bonded: bonded,
+                 encryptedBond: encryptedBond, streamingLiveHR: streamingLiveHR)
     }
     /// True when the link is up with a REAL encrypted bond → status reads green. A live-HR-only link is
     /// amber via [connectionStatusIsIdle]: it works, but every pairing-gated feature is unavailable.
@@ -559,6 +558,10 @@ public final class LiveState: ObservableObject {
     /// Wall time (unix seconds) of the last successfully-completed offload (a sync, even if nothing new
     /// came — i.e. caught up). Drives the sync tile + the staleness nudge.
     @Published public var lastSyncedAt: TimeInterval?
+    /// Wall time of the last completed offload that persisted >0 rows; nil until one does this session.
+    @Published public var lastDataSyncedAt: TimeInterval?
+    /// True when the most recent completed offload persisted 0 rows (Devices shows "No new data").
+    @Published public var lastSyncEmpty = false
 
     /// Set when an offload ended abnormally (the idle watchdog fired — the strap went quiet mid-sync),
     /// so a stalled history download isn't silent. Cleared by the next successful HISTORY_COMPLETE.
