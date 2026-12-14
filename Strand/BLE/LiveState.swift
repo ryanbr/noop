@@ -559,6 +559,9 @@ public final class LiveState: ObservableObject {
     /// Wall time (unix seconds) of the last successfully-completed offload (a sync, even if nothing new
     /// came — i.e. caught up). Drives the sync tile + the staleness nudge.
     @Published public var lastSyncedAt: TimeInterval?
+    /// #2869: SET_CLOCK payload form by command seq, so the COMMAND_RESPONSE log can name the form the
+    /// strap acked (a 4C strap acked only the 9-byte legacy form on hardware). Log-only; not published.
+    public var setClockFormBySeq: [UInt8: String] = [:]
 
     /// Set when an offload ended abnormally (the idle watchdog fired — the strap went quiet mid-sync),
     /// so a stalled history download isn't silent. Cleared by the next successful HISTORY_COMPLETE.

@@ -910,6 +910,20 @@ public final class BLEManager: NSObject, ObservableObject {
     /// didUpdateNotificationStateFor re-fire (or any other later call into the check) can't double-bump.
     /// Reset on disconnect.
     private var connectSettledSignaled = false
+    /// Pending hello/clock writes, sent one per write-without-response credit (#2869).
+    private var clockSequence: [(BLEManager) -> Void] = []
+    private var clockSequenceStarted = false
+    private var clockSettleTimeout: DispatchWorkItem?
+    /// Handshake writes + offload trigger queued to run after the clock writes (#2869).
+    private var connectTail: [(BLEManager) -> Void] = []
+    /// #2869: a backfill start is waiting for the clock exchange to finish.
+    private var backfillDeferredForClock = false
+    /// GET_CLOCK waiting on the SET_CLOCK reply (#2869); cancelled on disconnect.
+    /// #2869 clock exchange state machine and its 1 s timer; reset on disconnect.
+    private var clockSeq = ClockSequencer()
+    private var clockSeqTick: DispatchWorkItem?
+    /// True once the 8-byte SET_CLOCK got a reply on this connect (#2869).
+    private var setClockShortFormAcked = false
     /// #613: set for one restored session when CoreBluetooth hands back an ALREADY-connected peripheral
     /// via `willRestoreState`. The inherited notify subscriptions come back reported-active but no longer
     /// deliver, and the subscribe loops skip anything already `isNotifying` — so nothing re-arms and no live
@@ -1109,6 +1123,12 @@ public final class BLEManager: NSObject, ObservableObject {
     /// How many TERMINAL candidate lines this run has kept, against the reserve the cap holds back.
     private var ecgProbeTerminalLinesKept = 0
     private var clockRequested = false
+    /// #2869: the GET_CLOCK reply line is logged once per connect; reset on disconnect.
+    private var clockReplyLogged = false
+    /// #1754: this connect's clock was correlated from a real GET_CLOCK reply (not the #700 fallback).
+    private var clockCorrelatedByReply = false
+    /// #2869 test hook state: the first GET_CLOCK reply was already dropped on this connect.
+    private var debugDroppedClockReply = false
     /// #700: retry count for GET_CLOCK when no correlation establishes before backfill. Capped at 3.
     private var clockRetries = 0
     private var intentionalDisconnect = false
@@ -2544,11 +2564,14 @@ public final class BLEManager: NSObject, ObservableObject {
             // GET_CLOCK. The strap may have silently dropped the first response (observed on a reporter's
             // WHOOP 4.0 — GET_CLOCK sent, no reply, entire session decodes under IDENTITY fallback, all
             // rows land on the current day). Capped at 3 retries to avoid flooding.
-            if clockRef == nil && clockRetries < 3 {
+            if clockRef == nil && clockRetries < 3 && clockSeq.mayRetry(now: Date().timeIntervalSince1970) {
                 clockRetries += 1
-                log("Clock: no correlation yet — re-sending GET_CLOCK (retry \(clockRetries)/3)")
-                send(.getClock, payload: [])
-                send(.getClock, payload: [0x00])
+                log("Clock: no correlation yet — re-sending SET+GET_CLOCK (retry \(clockRetries)/3)")
+                // #2869: only when no exchange is pending (mayRetry). GET waits for the SET reply (or 1 s).
+                // The empty form (newer firmware, #120) is tried on odd retries UNLESS this strap is known
+                // legacy-only: fw 41.17.4.0 never answers [] (hardware log), so it always gets [0x00].
+                // SET again first: a burst-corrupted SET_CLOCK leaves the RTC invalid; GET alone never recovers.
+                startClockExchange(getPayload: (clockRetries % 2 == 1 && mayTryEmptyGetClock) ? [] : [0x00])
             } else if clockRef == nil, let newest = strapNewestTs {
                 // #700 fallback: GET_CLOCK never responded even after retries. Derive a rough correlation
                 // from the Data Range's newest-banked timestamp (already parsed, always answered). The
@@ -2564,6 +2587,13 @@ public final class BLEManager: NSObject, ObservableObject {
         }
         // Never offload before the connect handshake has run: a racing foreground/restore trigger
         // firing SEND_HISTORICAL ahead of hello/SET_CLOCK was part of the storm that stopped serving.
+        // #2869 hardware (12:35): an offload started from ANY path (strap sync trigger, auto-continue,
+        // periodic) on top of a pending clock exchange, and the GET_CLOCK reply was lost. This is the one
+        // choke point every start path passes, so the gate lives here: defer, then start once idle.
+        if clockSeq.busy(now: Date().timeIntervalSince1970) {
+            deferBackfillUntilClockIdle()
+            return false
+        }
         guard connectHandshakeDone else {
             log("Backfill: deferred — connect handshake not done yet")
             return false
@@ -2929,10 +2959,9 @@ public final class BLEManager: NSObject, ObservableObject {
                 // not the clock — and telling the user to charge it sends them away from the real cause.
                 // The two states are distinguished by `backfiller.sawNoFlashCursor`.
                 state.lastSyncError = sustainedEmpty
-                    ? (staleNewest.map { Backfiller.staleRecordBanner(newestUnix: $0, wallNowUnix: wallNowUnix) }
-                        ?? (backfiller?.sawNoFlashCursor == true
-                            ? Backfiller.noFlashCursorBanner
-                            : Backfiller.noSensorRecordsBanner))
+                    ? Backfiller.emptyOffloadBanner(clockCorrelated: clockCorrelatedByReply,
+                                                    noFlashCursor: backfiller?.sawNoFlashCursor == true,
+                                                    staleNewest: staleNewest, wallNowUnix: wallNowUnix)
                     : nil
             } else if let futureBanner = futureClockBanner {
                 // #324/#928: the strap banked records but its newest is dated implausibly in the FUTURE
@@ -3433,6 +3462,9 @@ public final class BLEManager: NSObject, ObservableObject {
         wantsRealtime = want   // keep-alive + post-bond arm-on-connect read this derived value
         guard want != realtimeArmed else { return }                      // no edge — nothing to send
         guard selectedModel.deviceFamily == .whoop4 || state.bonded else { return }   // can't reach the strap yet
+        // #2869: on a 4.0, no realtime write until the connect sequence has drained (cmd-notify active,
+        // clock set); the sequence's own tail arms realtime from the live `want` when it runs.
+        guard selectedModel.deviceFamily != .whoop4 || (clockSequenceStarted && clockSequence.isEmpty) else { return }
         realtimeArmed = want
         send(.toggleRealtimeHR, payload: [want ? 0x01 : 0x00])
     }
@@ -5969,6 +6001,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        armClockSettleTimeout()
         cancelScanFallback()
         cancelPendingConnectProbe()   // #730: the connect resolved; no pending-connect log needed
         failedConnectAttempts = 0   // a successful connect clears the reconnect backoff (#414)
@@ -6340,6 +6373,16 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         state.historyReady = false
         cmdNotifyConfirmedActive = false   // #34: a fresh connection needs its own notify-confirm + settle
         connectSettledSignaled = false
+        clockSequence = []
+        clockSequenceStarted = false
+        clockReplyLogged = false
+        clockCorrelatedByReply = false
+        debugDroppedClockReply = false
+        clockSeq.reset(); clockSeqTick?.cancel(); clockSeqTick = nil
+        backfillDeferredForClock = false
+        setClockShortFormAcked = false
+        connectTail = []
+        clockSettleTimeout?.cancel(); clockSettleTimeout = nil
         restoreNeedsResubscribe = false    // #613: a real reconnect isn't a restore — never force-toggle here
         realtimeArmedAt = nil   // cleared after the marginal-radio detector above read it (#80)
         // Reset backfill state so the next connect starts a fresh offload (incl. the syncing pill —
@@ -6538,8 +6581,10 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         state.encryptedBond = true   // a restored link was genuinely encrypted-bonded before (#69)
         noteGenuineBond(of: p)   // #52: a restored link was genuinely bonded; eligible as a re-adopt target
         // clockRef is nil in the fresh process after restore, so we must re-request it.
-        // Reset the flag so the post-restore didWriteValueFor issues exactly one getClock.
+        // Reset the flag so the clock sequence (Connect settled, or the settle timeout armed here —
+        // didConnect never fires on this path) issues exactly one GET_CLOCK pair (#2869).
         clockRequested = false
+        armClockSettleTimeout()
         clockRetries = 0
         // Ensure the store is ready before restored BLE data arrives (idempotent; no-op if already built).
         Task { @MainActor in
@@ -6792,6 +6837,11 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                 }
             }
         }
+    }
+
+    /// Write-without-response credit is back: continue the paced hello/clock sequence (#2869).
+    public func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        drainClockSequence()
     }
 
     /// Confirmed-write completion = bonding succeeded (no error).
@@ -7052,16 +7102,186 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         // then offload. Hello is NOT strictly required to serve — verified on this strap via the Mac
         // ground-truth test: plain SEND_HISTORICAL_DATA serves type-47 with no hello and no high-freq-sync
         // (PHASE A = 50 records; PHASE B high-freq = 0). We still exchange hello to mirror WHOOP exactly.
-        send(.getHelloHarvard)
-        send(.getAdvertisingNameHarvard)
         // One-shot firmware-version read for the Devices card. These are read-only commands (not
         // firmware-load opcodes); send the one this family answers and let the other be ignored. The
         // reply decodes to fw_harvard (4.0) / fw_version (5/MG) and FrameRouter posts it to LiveState.
-        switch selectedModel.deviceFamily {
-        case .whoop4: send(.reportVersionInfo)
-        case .whoop5: send(.getHello)
+        // getAdvertisingNameHarvard + the version read also moved into startClockSequence() (#2869).
+        // hello → SET_CLOCK → GET_CLOCK run from maybeSignalConnectSettled(), paced (#2869).
+        // #2869: these writes and the offload trigger ride the paced sequence AFTER SET_CLOCK/GET_CLOCK —
+        // SET_CLOCK is mandatory before history on 5/MG, and nothing may burst before cmd-notify settles.
+        var tail: [(BLEManager) -> Void] = [
+            { $0.send(.sendR10R11Realtime, payload: [0x00]) },   // stop the type-43 realtime flood (BLE airtime/battery)
+            { $0.send(.getDataRange) },                          // refresh the strap's stored range for the watchdog
+        ]
+        // Plain offload (no high-freq-sync), rate-limited (first connect always runs; reconnect-flaps are
+        // throttled by BackfillPolicy). Deferred ~1.5s so SET_CLOCK/GET_DATA_RANGE round-trip first and
+        // SEND_HISTORICAL runs on a settled link, like the paced Mac prototype. beginBackfill is itself
+        // gated on connectHandshakeDone so a racing foreground/restore trigger can't fire it early.
+        // #2869: the 1.5 s now counts from the end of the clock sequence, not from the handshake.
+        // #2869: and only once the clock exchange is over; an offload on top of a pending GET_CLOCK lost it.
+        tail.append { m in m.requestConnectSyncAfterClockExchange() }
+        startBackfillTimer()   // re-offload the type-47 store every backfillIntervalSeconds
+        startKeepAlive()       // always-ping: re-arm realtime, poll battery, watchdog the link
+        // WHOOP 4's broadcast mode is link/runtime state, so restore an opted-in mode after reconnect.
+        if PuffinExperiment.broadcastHrEnabled { setBroadcastHr(true) }
+        enableLiveNotifications(reason: "post-bond")   // includes 0x2A37 standard HR — the fallback path
+        // #927: RE-DERIVE the want at arm time (same reasoning as the 5/MG branch above): a reconnect
+        // outside the overnight window must not arm the flood from a stale precomputed `wantsRealtime`
+        // (up to a keep-alive tick stale); the keep-alive would then hold it armed for another 30 s.
+        // #2869: decide the realtime arm when the tail RUNS, not at handshake time — the screen may have
+        // opened or closed during the settle window, and reconcileRealtime() is held off until then.
+        tail.append { m in
+            let realtimeWantNow = m.screenWantsRealtime || m.continuousCaptureWantsNow()
+            m.wantsRealtime = realtimeWantNow
+            guard realtimeWantNow, !m.realtimeArmed else { return }
+            if m.standardHRFallback {
+                // #80: this radio repeatedly dropped the link the instant we armed the R10/R11 burst.
+                // Skip the heavy stream entirely; live HR rides the already-subscribed low-bandwidth
+                // 0x2A37 standard profile (subscribed by enableLiveNotifications above). SAFE either way:
+                // if 0x2A37 emits the user gets live HR on a radio that otherwise died; if it doesn't, at
+                // least the arm→die loop stops.
+                m.log("Realtime HR: standard-HR mode (low bandwidth) — skipping R10/R11 arm (#80)")
+                m.state.standardHRMode = "Standard HR mode (low bandwidth) - your Bluetooth radio couldn't sustain the full stream; live heart rate via the standard profile."
+            } else {
+                m.log("Realtime HR: arming after bond")
+                m.send(.sendR10R11Realtime, payload: [0x01])
+                m.send(.toggleRealtimeHR, payload: [0x01])
+                m.realtimeArmed = true   // keep reconcileRealtime()'s edge tracking in sync with the arm
+                m.realtimeArmedAt = Date()   // start the arm→drop stopwatch for the marginal-radio detector
+            }
         }
-        sendSetClockBothForms()
+        // #34: the handshake body above (hello, SET_CLOCK, notify-resubscribe requests) has now been
+        // fully ISSUED — check whether the cmd-notify characteristic has also CONFIRMED (the other half
+        // may already have landed, e.g. from the discovery-phase subscribe, or may still be in flight and
+        // land via didUpdateNotificationStateFor below).
+        if clockSequenceStarted {   // the settle timeout already ran the clock writes: queue behind them
+            clockSequence += tail
+            drainClockSequence()
+        } else {
+            connectTail = tail
+        }
+        maybeSignalConnectSettled()
+    }
+
+    /// #34: bump `state.connectSettled` once, per connection, the first moment BOTH `connectHandshakeDone`
+    /// (hello + SET_CLOCK sent) AND `cmdNotifyConfirmedActive` (cmd-notify characteristic confirmed
+    /// subscribed) are true — whichever lands second. Called from the tail of the WHOOP4 handshake and
+    /// from `didUpdateNotificationStateFor` on a cmd-notify confirmation; a no-op until both are true, and
+    /// latched by `connectSettledSignaled` so it can't double-bump on a second call. This is the signal
+    /// the alarm re-arm (AppModel's `live.$connectSettled` sink) waits on instead of raw `bonded`, so
+    /// SET_ALARM_TIME/GET_ALARM_TIME go out on a link whose reply channel is confirmed live (#34).
+
+    /// Run a SET→GET clock exchange through the pure `ClockSequencer` (#2869): GET only after the SET
+    /// reply or 1 s, and a legacy-only strap falls back to both forms once if its 9-byte SET goes unanswered.
+    private func startClockExchange(getPayload: [UInt8]?) {
+        let only = selectedModel.deviceFamily == .whoop4 && setClockLegacyOnly
+        runClockActions(clockSeq.start(legacyOnly: only, getPayload: getPayload,
+                                       now: Date().timeIntervalSince1970))
+    }
+
+    private func runClockActions(_ actions: [ClockSequencer.Action]) {
+        for a in actions {
+            switch a {
+            case .sendSet(let legacyOnly):
+                sendSetClockBothForms(legacyOnly: legacyOnly)
+                clockSeqTick?.cancel()
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    self.runClockActions(self.clockSeq.tick(now: Date().timeIntervalSince1970))
+                }
+                clockSeqTick = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + ClockSequencer.setWait, execute: item)
+            case .sendGet(let payload):
+                clockSeqTick?.cancel(); clockSeqTick = nil
+                send(.getClock, payload: payload)
+            }
+        }
+    }
+
+    /// Per-device memory that this strap latches only the 9-byte SET_CLOCK, stored as the firmware it was
+    /// learned on and cleared when a known, different firmware is seen (#2869, see ClockFormMemory).
+    private var setClockLegacyOnlyKey: String? {
+        peripheral.map { "setClockLegacyOnlyFw.\($0.identifier.uuidString)" }
+    }
+    private var setClockLegacyOnly: Bool {
+        guard let k = setClockLegacyOnlyKey else { return false }
+        let stored = UserDefaults.standard.string(forKey: k)
+        if ClockFormMemory.shouldClear(storedFirmware: stored, currentFirmware: state.strapFirmware) {
+            UserDefaults.standard.removeObject(forKey: k)
+            log("clock: firmware changed (\(stored ?? "?") → \(state.strapFirmware ?? "?")); 9-byte-only memory cleared")
+            return false
+        }
+        return ClockFormMemory.legacyOnly(storedFirmware: stored, currentFirmware: state.strapFirmware)
+    }
+
+    /// #2869: a backfill refused because the clock exchange is busy starts as soon as it is idle (GET reply,
+    /// or 3 s after the GET). One pending deferral at a time; the start already passed its rate limit.
+    private func deferBackfillUntilClockIdle(waited: TimeInterval = 0) {
+        if waited == 0 {
+            guard !backfillDeferredForClock else { return }
+            backfillDeferredForClock = true
+            log("Backfill: deferred until the clock exchange ends (#2869)")
+        }
+        if clockSeq.busy(now: Date().timeIntervalSince1970) && waited < 10 && state.connected {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.deferBackfillUntilClockIdle(waited: waited + 0.25)
+            }
+            return
+        }
+        backfillDeferredForClock = false
+        if state.connected, !backfilling { _ = beginBackfill() }
+    }
+
+    /// #2869: the empty GET_CLOCK form is only worth a retry on firmware we KNOW and that has no 9-byte-only
+    /// memory. fw 41.17.4.0 never answers it, and at retry time the version reply may not have landed.
+    private var mayTryEmptyGetClock: Bool {
+        guard state.strapFirmware != nil, let k = setClockLegacyOnlyKey else { return false }
+        return UserDefaults.standard.string(forKey: k) == nil
+    }
+
+    /// #2869: start the connect offload 1.5 s after the clock exchange ends (GET reply, or 3 s after the GET).
+    /// ponytail: 0.25 s poll capped at 10 s; event-driven if the cap ever shows in a log.
+    private func requestConnectSyncAfterClockExchange(waited: TimeInterval = 0) {
+        if clockSeq.busy(now: Date().timeIntervalSince1970) && waited < 10 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.requestConnectSyncAfterClockExchange(waited: waited + 0.25)
+            }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.requestConnectSync() }
+    }
+
+    private func drainClockSequence() {
+        while !clockSequence.isEmpty, peripheral?.canSendWriteWithoutResponse ?? false {
+            clockSequence.removeFirst()(self)
+        }
+    }
+
+    /// #2869/#916: if cmd-notify never confirms, run the clock sequence anyway 5 s after the link comes up.
+    private func armClockSettleTimeout() {
+        guard !clockSequenceStarted else { return }   // never re-run a sequence that already ran
+        clockSettleTimeout?.cancel()
+        let settleTimeout = DispatchWorkItem { [weak self] in
+            guard let self, !self.clockSequenceStarted else { return }
+            self.log("Connect settle timeout — running clock sequence anyway (#2869/#916)")
+            self.startClockSequence()
+        }
+        clockSettleTimeout = settleTimeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: settleTimeout)
+    }
+
+    /// Run the paced hello/clock sequence once per connection: from Connect settled, or from the 5 s
+    /// settle-timeout fallback when cmd-notify never confirms (#2869/#916).
+    private func startClockSequence() {
+        guard !clockSequenceStarted else { return }
+        clockSequenceStarted = true
+        clockSettleTimeout?.cancel(); clockSettleTimeout = nil
+        // #2869: hello → SET_CLOCK → GET_CLOCK only once replies can land, paced on the write-without-
+        // response credit. Sent in the connect burst, before 61080003 was notifying, the 4.0 logged
+        // "GENERIC CMD CRC FAILURE" after SET_CLOCK, the RTC never latched and GET_CLOCK never answered.
+        clockSequence = [{ $0.send(.getHelloHarvard) }, { $0.send(.getAdvertisingNameHarvard) },
+                         { $0.selectedModel.deviceFamily == .whoop4 ? $0.send(.reportVersionInfo) : $0.send(.getHello) },
+                         ]
         if clockRef == nil && !clockRequested {
             clockRequested = true
             // GET_CLOCK's payload length is firmware-specific, exactly like SET_CLOCK's: newer
@@ -7073,63 +7293,27 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
             // GET_CLOCKs ride behind both SET_CLOCKs above, so the reply reflects the corrected clock.
             // (Offload doesn't depend on this — Backfiller falls back to an identity clockRef — but a
             // real correlation drives realtime decode and the drift re-set.)
-            send(.getClock, payload: [])
-            send(.getClock, payload: [0x00])
+            // #2869 hardware (4C strap): GET_CLOCK [] went unanswered AND swallowed the [0x00] sent right
+            // after it (seq 7 and 8 silent, seq 9 answered), while a lone [0x00] is answered. So the
+            // connect sequence sends [0x00] only; the empty form goes LAST on a retry (see clockRetries).
+            // #2869 hardware: GET_CLOCK sent straight behind the SETs was never answered, while a GET
+            // sent ~1 s after a SET always was. So it waits for the SET_CLOCK reply, or 1 s at most.
+            clockSequence += [{ $0.startClockExchange(getPayload: [0x00]) }]
+        } else {
+            clockSequence += [{ $0.startClockExchange(getPayload: nil) }]
         }
-        send(.sendR10R11Realtime, payload: [0x00])   // stop the type-43 realtime flood (BLE airtime/battery)
-        send(.getDataRange)                          // refresh the strap's stored range for the watchdog
-        // Plain offload (no high-freq-sync), rate-limited (first connect always runs; reconnect-flaps are
-        // throttled by BackfillPolicy). Deferred ~1.5s so SET_CLOCK/GET_DATA_RANGE round-trip first and
-        // SEND_HISTORICAL runs on a settled link, like the paced Mac prototype. beginBackfill is itself
-        // gated on connectHandshakeDone so a racing foreground/restore trigger can't fire it early.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.requestConnectSync() }
-        startBackfillTimer()   // re-offload the type-47 store every backfillIntervalSeconds
-        startKeepAlive()       // always-ping: re-arm realtime, poll battery, watchdog the link
-        // WHOOP 4's broadcast mode is link/runtime state, so restore an opted-in mode after reconnect.
-        if PuffinExperiment.broadcastHrEnabled { setBroadcastHr(true) }
-        enableLiveNotifications(reason: "post-bond")   // includes 0x2A37 standard HR — the fallback path
-        // #927: RE-DERIVE the want at arm time (same reasoning as the 5/MG branch above): a reconnect
-        // outside the overnight window must not arm the flood from a stale precomputed `wantsRealtime`
-        // (up to a keep-alive tick stale); the keep-alive would then hold it armed for another 30 s.
-        let realtimeWantNow = screenWantsRealtime || continuousCaptureWantsNow()
-        wantsRealtime = realtimeWantNow
-        if realtimeWantNow {
-            if standardHRFallback {
-                // #80: this radio repeatedly dropped the link the instant we armed the R10/R11 burst.
-                // Skip the heavy stream entirely; live HR rides the already-subscribed low-bandwidth
-                // 0x2A37 standard profile (subscribed by enableLiveNotifications above). SAFE either way:
-                // if 0x2A37 emits the user gets live HR on a radio that otherwise died; if it doesn't, at
-                // least the arm→die loop stops.
-                log("Realtime HR: standard-HR mode (low bandwidth) — skipping R10/R11 arm (#80)")
-                state.standardHRMode = "Standard HR mode (low bandwidth) - your Bluetooth radio couldn't sustain the full stream; live heart rate via the standard profile."
-            } else {
-                log("Realtime HR: arming after bond")
-                realtimeArmed = true   // keep reconcileRealtime()'s edge tracking in sync with the arm
-                send(.sendR10R11Realtime, payload: [0x01])
-                send(.toggleRealtimeHR, payload: [0x01])
-                realtimeArmedAt = Date()   // start the arm→drop stopwatch for the marginal-radio detector
-            }
-        }
-        // #34: the handshake body above (hello, SET_CLOCK, notify-resubscribe requests) has now been
-        // fully ISSUED — check whether the cmd-notify characteristic has also CONFIRMED (the other half
-        // may already have landed, e.g. from the discovery-phase subscribe, or may still be in flight and
-        // land via didUpdateNotificationStateFor below).
-        maybeSignalConnectSettled()
+        clockSequence += connectTail
+        connectTail = []
+        drainClockSequence()
     }
 
-    /// #34: bump `state.connectSettled` once, per connection, the first moment BOTH `connectHandshakeDone`
-    /// (hello + SET_CLOCK sent) AND `cmdNotifyConfirmedActive` (cmd-notify characteristic confirmed
-    /// subscribed) are true — whichever lands second. Called from the tail of the WHOOP4 handshake and
-    /// from `didUpdateNotificationStateFor` on a cmd-notify confirmation; a no-op until both are true, and
-    /// latched by `connectSettledSignaled` so it can't double-bump on a second call. This is the signal
-    /// the alarm re-arm (AppModel's `live.$connectSettled` sink) waits on instead of raw `bonded`, so
-    /// SET_ALARM_TIME/GET_ALARM_TIME go out on a link whose reply channel is confirmed live (#34).
     private func maybeSignalConnectSettled() {
         guard connectHandshakeDone, cmdNotifyConfirmedActive, !connectSettledSignaled else { return }
         connectSettledSignaled = true
         state.connectSettled &+= 1
         restoreNeedsResubscribe = false   // #613: forced re-subscribe pass is done — keep-alive resumes normal
         log("Connect settled: handshake done + cmd-notify confirmed — alarm re-arm (if due) can fire now")
+        startClockSequence()
     }
 
     /// SET_CLOCK(10) payload — the 8-byte form `[seconds u32 LE][subseconds u32 LE]`, subseconds in
@@ -7162,11 +7346,20 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
     /// double-latching is harmless. WHOOP 5/MG keeps its single hardware-validated 8-byte send (its
     /// connect path calls setClockPayload() directly; the 9-byte form is unverified on that family), so
     /// the legacy form is gated to WHOOP 4. (#120)
-    func sendSetClockBothForms() {
+    func sendSetClockBothForms(legacyOnly: Bool = false) {
         let now = UInt32(Date().timeIntervalSince1970)
-        send(.setClock, payload: BLEManager.setClockPayload(now: now))
+        // #2869: with-response gets an ATT ack (or error) for each SET_CLOCK. It does NOT serialize: nothing
+        // awaits didWriteValueFor. Pacing comes from drainClockSequence(); this is belt-and-braces.
+        let writeType: CBCharacteristicWriteType = selectedModel.deviceFamily == .whoop4 ? .withResponse : .withoutResponse
+        // #2869: a 4.0 that has acked the 9-byte form gets ONLY that form: the 8-byte one draws no reply and
+        // keeps the strap busy while the next command arrives.
+        if !(selectedModel.deviceFamily == .whoop4 && legacyOnly) {
+            send(.setClock, payload: BLEManager.setClockPayload(now: now), writeType: writeType)
+            state.setClockFormBySeq[seq] = "8-byte"
+        }
         if selectedModel.deviceFamily == .whoop4 {
-            send(.setClock, payload: BLEManager.setClockPayloadLegacy(now: now))
+            send(.setClock, payload: BLEManager.setClockPayloadLegacy(now: now), writeType: .withResponse)
+            state.setClockFormBySeq[seq] = "9-byte legacy"
         }
     }
 
@@ -7441,6 +7634,21 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                 // collector.family / the no-family clock parse all resolve to .whoop4 here; a DEBUG assert in
                 // the router + collector re-checks the invariant).
                 let parsed = parseFrame(frame, family: .whoop4)
+                // #2869: the SET_CLOCK reply releases the waiting GET_CLOCK at once, and a 9-byte ack is
+                // remembered for this strap so later connects skip the unanswered 8-byte form.
+                if parsed.cmdName?.hasPrefix("SET_CLOCK") == true, frame.count > 7 {
+                    let form = state.setClockFormBySeq[frame[7]]
+                    if form == "8-byte" { setClockShortFormAcked = true }
+                    // Newer firmware acks the 9-byte form WITHOUT latching it (#120), so only a strap that
+                    // left the 8-byte form unanswered this connect is marked legacy-only.
+                    if ClockFormMemory.shouldRecord(legacyAcked: form == "9-byte legacy", shortFormAcked: setClockShortFormAcked),
+                       let k = setClockLegacyOnlyKey, let fw = state.strapFirmware,
+                       UserDefaults.standard.string(forKey: k) != fw {
+                        UserDefaults.standard.set(fw, forKey: k)
+                        log("clock: this strap acks only the 9-byte SET_CLOCK on fw \(fw); 8-byte form skipped from now on")
+                    }
+                    runClockActions(clockSeq.setAcked(now: Date().timeIntervalSince1970))
+                }
                 router.handle(parsed: parsed, frame: frame)       // live/UI path
                 //
                 // WHAT IS AND IS NOT GATED BELOW (standing risk, recorded rather than fixed here).
@@ -7507,7 +7715,43 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                 }
                 // Clock correlation runs in both live and backfill modes. Once established it
                 // unblocks both the Collector (live path) and the Backfiller (chunk decoding).
-                if clockRef == nil {
+                // #2869: one always-on line per connect quoting the strap's GET_CLOCK answer against the host
+                // clock, whether or not a correlation already exists — the evidence that the RTC latched.
+                // #2869 test hook: hidden default `debug.dropFirstGetClockReply` forces the retry path on a
+                // hardware run. ONE-SHOT per connect: it clears itself the moment it fires
+                // (logged), so a forgotten flag cannot eat a reply on every later connect. Arm it by hand:
+                // `defaults write <bundle-id> debug.dropFirstGetClockReply -bool YES`.
+                // Drops EVERY GET reply of the connect's FIRST exchange (clockRetries == 0), so "retry 1/3"
+                // really fires; replies to retries pass. The default is consumed on the first drop.
+                var dropClockReply = false
+                if parsed.parsed["clock"] != nil, clockRetries == 0 {
+                    if !debugDroppedClockReply, UserDefaults.standard.bool(forKey: "debug.dropFirstGetClockReply") {
+                        debugDroppedClockReply = true
+                        UserDefaults.standard.removeObject(forKey: "debug.dropFirstGetClockReply")
+                        log("clock: DEBUG hook armed for this connect's first exchange; default cleared (one-shot)")
+                    }
+                    if debugDroppedClockReply {
+                        dropClockReply = true
+                        log("clock: DEBUG dropped a first-exchange GET_CLOCK reply (forcing the retry path)")
+                    }
+                }
+                if !dropClockReply, let device = parsed.parsed["clock"]?.intValue {
+                    clockSeq.getReplied()
+                    // #1754: "clock is set" only for a reply within a day of the host clock; a 1971 reply
+                    // (unset RTC) is a real answer that must NOT read as a correlated, healthy clock.
+                    if Backfiller.clockReplyIsSet(deviceUnix: device, hostUnix: Int(Date().timeIntervalSince1970)) {
+                        clockCorrelatedByReply = true
+                    }
+                }
+                if !dropClockReply, selectedModel.deviceFamily == .whoop4, !clockReplyLogged,
+                   let device = parsed.parsed["clock"]?.intValue {
+                    clockReplyLogged = true
+                    let host = Int(Date().timeIntervalSince1970)
+                    let iso = ISO8601DateFormatter()
+                    log("clock: GET_CLOCK reply strap=\(iso.string(from: Date(timeIntervalSince1970: TimeInterval(device)))) "
+                        + "host=\(iso.string(from: Date(timeIntervalSince1970: TimeInterval(host)))) delta=\(device - host)s")
+                }
+                if clockRef == nil, !dropClockReply {
                     // #47: reuse the single decode above (byte-identical for WHOOP4) instead of re-parsing.
                     if let ref = ClockCorrelation.clockRef(from: parsed, wall: Int(Date().timeIntervalSince1970)) {
                         clockRef = ref

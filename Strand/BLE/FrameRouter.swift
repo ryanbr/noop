@@ -206,6 +206,13 @@ public final class FrameRouter {
                 state.append(log: "clock: \(cmd) reply byte@resultOffset=\(rhex) "
                                 + "frame=\(Self.fullFrameHex(frame))",
                              domain: .connection)
+                // #2869: name WHICH SET_CLOCK form this reply answers, matched by the echoed seq (frame[7]
+                // on 4.0). Always-on rare-event evidence; it states the match, not a verdict.
+                if family == .whoop4, cmd.hasPrefix("SET_CLOCK"), frame.count > 7,
+                   let form = state.setClockFormBySeq[frame[7]] {
+                    state.append(log: "clock: SET_CLOCK reply matches the \(form) form (seq \(frame[7]))",
+                                 domain: .connection)
+                }
             }
             if family == .whoop4, let cmd = parsed.cmdName {
                 if cmd.hasPrefix("TOGGLE_GENERIC_HR_PROFILE") {
