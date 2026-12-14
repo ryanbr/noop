@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-12. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-14. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -15,7 +15,180 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker and import merged. Strength plans and integration repair tested on Android. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. Swift XCTest execution pending. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). Review the uncommitted strength plans and integration repair. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
-| [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Planned | Pending | 001/002 surfaces, 008 and/or 009, and a notification policy decision | Audit current notifications and resolve categories, opt-in, quiet hours and deduplication. |
+| [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | [Source audit and plan](NOTIFICATIONS_IMPLEMENTATION_PLAN.md). Quiet hours, Settings, Android channels and delivery for both categories implemented on `codex/010-intelligent-notifications`. | Focused Full debug JVM runs passed 48 policy and alarm tests in slice 1 and 12 Settings and policy tests in slice 2. One focused Demo API 34 Settings Compose test and 21 focused goal-delivery JVM tests passed. The API 34 goal post and tap test, 24 daily-slice JVM cases, and one API 34 daily post and tap test passed. Full JVM, both APKs, focused Demo and independent review passed. See the acceptance evidence below. | 008 and 009 are integrated. Follow sleep schedule policy approved as PD-10. | Combined offline Samsung recovery passed. Publish the feature branch. |
+
+## 010 acceptance verification on 2026-12-14
+
+The integrated implementation was independently reviewed against the spec. Follow-up fixes
+anchor an overnight phone alarm override to its wake deadline, capture whether Android
+could deliver when Today accepts evidence, and bring warm notification taps above open
+sheets. The reviewer rechecked the revised production diff and found no remaining blocker.
+Goal crossing still uses canonical workout history. Its cost on a long workout history
+with the category enabled has not been measured on a physical phone.
+
+| Criterion | Evidence |
+|---|---|
+| AC-01 | API 34 Demo Settings and Android channel tests verified the independent toggles. Blocking Goal progress left Daily guidance available and suppressed a newly saved qualifying workout. |
+| AC-02 | JVM tests cover delivery eligibility, quiet hours, freshness and durable claims. API 34 saved accepted guidance while permission was denied, then ran a fresh worker after grant with no alert. Both staged alerts survived reboot and stayed silent through the quiet boundary in forced Doze. They posted in the first run after normal emulator conditions returned. Force-stop and a fresh worker then verified no repeat. A repeat on a newly reset Demo install did not post during the offline wait. Later attempts on initialized Demo hit Android boot timeouts or the instrumentation process crashed before it could stage events. Combined offline reboot recovery remains unverified. |
+| AC-03 | API 34 covered cold and warm taps to Goal details and Today`s guidance card, plus fallback for missing content. Both delivered alerts were private with immutable intents and generic public payloads. Secure System UI showed the app name with details hidden and hid the entries when lock-screen notifications were disabled. |
+| AC-04 | The full JVM suite covered existing alarm and notification policies. On API 34 the existing smart alarm registered the expected Android alarm-clock deadline, and the wind-down path posted on its existing channel. Connection notification and foreground-service code were unchanged. |
+| AC-05 | Both API 34 post-and-tap tests passed with airplane mode on and Wi-Fi off, on a fresh Demo install. Neither delivery worker requests network access. |
+| AC-06 | JVM tests covered midnight, override weekdays, re-resolution with changed schedule and time zone, fallback and paused states. API 34 Settings verified Fixed hours and the effective follow-sleep, fallback and paused states. |
+
+Full debug JVM verification ran 6,808 tests with zero failures and six existing skips.
+Full and Demo debug APKs built. Seven focused API 34 Demo tests passed for Settings,
+actual posts, destination taps, and Today state. The diff-scoped localization audit and
+doc-comment lint passed. Two existing Goals instrumentation fixtures were aligned with the
+current Demo seeder signature. The localization checks now honor existing Android strings
+declared non-translatable. The repository parity check found stale authority at the exact
+integration base and nine new Android-only declarations. The guarded authority migration
+passed with independently reviewed dispositions for the Room and Android delivery adapters.
+All 338 repository Python tests passed on Ubuntu after regeneration. The final physical rerun is recorded below.
+
+The disposable API 34 Demo emulator recordings are under ignored `android/captures/010/`.
+The lock-screen captures are `api34-lock-app-only.png` and
+`api34-lock-notifications-off.png`. The Android channel capture is
+`api34-goal-channel-blocked.png`.
+
+### Physical device recovery on 2026-12-14
+
+On a Samsung SM-S938B with isolated Demo data, both alerts were queued before reboot.
+The phone briefly reconnected after reboot when the harness restored radios after
+encountering an unsupported Samsung shell command. With airplane mode back on
+and Wi-Fi off, both alerts stayed silent past the 12:58 quiet-hours boundary in forced
+Doze, posted after Doze ended, and did not repeat after force-stop and a fresh worker.
+The phone's original radio settings were restored. Continuous offline recovery still
+needs one run early enough in the morning delivery window to allow reboot and first
+unlock. Use the Samsung started-user state to verify unlock without restoring radios
+between phases.
+
+### Continuous offline Samsung rerun on 2026-12-14
+
+A separately installed Demo package preserved the existing phone data. With the phone
+temporarily set to UTC to enter the normal morning delivery window, both alerts were
+queued offline. The Samsung rebooted from boot count 65 to 66, was unlocked offline,
+and remained silent through the quiet-hours boundary in forced Doze. The harness
+checked airplane mode and Wi-Fi throughout the observable phases. The pair did not
+post within 75 seconds after leaving Doze. Goal progress was visible after restoring
+normal settings. The run did not verify both alerts delivering offline, so publication
+remains pending. The original radios, Europe/Berlin time zone and automatic setting
+were restored. The temporary package suffix was removed from the build file.
+
+### Samsung standby diagnosis and recovery change on 2026-12-14
+
+The Samsung restored both new inexact notification alarms after reboot. Their requested
+time matched the quiet-hours boundary. AlarmManager reported an app-standby policy
+delay of about 365 days for the isolated Demo package in bucket 50 (Never), even after
+the device returned to ACTIVE idle state. There was no network constraint on the
+notification work. A retry assigned the disposable package to Active before reboot,
+but the Samsung reset it to Never. A subsequent run flushed usage stats before reboot
+and lost the USB connection before the first unlock could be verified.
+
+Deferred notification work now also persists an inexact local AlarmManager wake-up.
+The clock receiver rearms it after reboot. A non-exported receiver runs the existing
+eligibility, quiet-hours and deduplication checks. WorkManager remains the fallback.
+The wake-up respects Doze and Android standby limits. The focused JVM regression and
+full Android JVM suite passed. Both normal debug APKs built. Independent source review
+found no blocker in the revised implementation. The final physical rerun below resolved the remaining delivery and restart check.
+
+### Final Samsung offline recovery pass on 2026-12-14
+
+The revised isolated Demo build passed the continuous offline test on the Samsung
+SM-S938B. The harness initialized the package in the Active standby bucket and
+flushed that state before reboot. Boot count advanced from 70 to 71. First unlock
+and the post-boot Active state were verified while airplane mode remained on and
+Wi-Fi stayed off. Android entered deep Doze again immediately before the 12:37 UTC
+quiet-hours boundary after a transient wake. Neither alert posted through the boundary
+and the following ten seconds. Both alerts posted after idle release with no network
+reconnection. The fixture verified both private payloads and immutable taps, then
+force-stopped the Demo app and ran a fresh delivery worker without a repeated alert.
+
+The two debug flavors built. The final Full debug JVM run completed 6,808 cases
+with zero failures and six skips. The isolated package suffix was only used to
+preserve existing phone data during the retest.
+
+## 010 policy implementation on 2026-12-13
+
+Created and attached the dedicated worktree from remote main at `e818708c`.
+The slice covers the shared dated quiet-hours result, goal-crossing and daily-guidance
+eligibility, and a delivery gate with durable identity inputs. Settings, workers,
+platform posting, persistence and routes follow in later slices. Independent review
+and end-to-end acceptance remain pending.
+
+On Windows with JDK 17, the filtered Full debug JVM run passed 48 tests.
+`Tools/android/Test.ps1 -AfterBranchSwitch` ran both guidance policy test classes,
+`PhoneAlarmWeekdayTest`, `SmartAlarmDayOverrideTest` and `SleepWindowWatcherTest`.
+Gradle produced JUnit XML results. Kotlin's optional build report was unavailable.
+
+## 010 Settings and channels on 2026-12-13
+
+The second slice introduced independent phone opt-ins and Android channels plus a
+dated quiet-hours preview, saved Fixed hours fallback and paused states. The focused
+Full debug run passed 12 JVM tests. One dark-theme Demo Compose test passed on API 34.
+Captures are in ignored `android/captures/010/guidance-paused.png` and
+`android/captures/010/guidance-fixed-fallback.png`. All 28 added keys matched across
+nine Android resource sets. The repository-wide localization audit reported
+existing Alpha import strings and Windows Apple catalog-path issues. Two existing
+Goals instrumentation fixtures require a Demo seeder context argument, which the
+focused runner supplied temporarily and restored afterward.
+
+## 010 goal progress delivery on 2026-12-13
+
+Explicit new manual and retained tracker saves can produce one alert per active
+goal and goal-zone week when canonical saved Workout history crosses the target.
+Edits, bulk imports and historical rows use their existing paths. A private journal
+records the qualifying row and candidate while the Workout transaction is open.
+The worker checks the committed row, active goal and minimum again before posting.
+This avoids a Room migration or a cross-platform backup format change. A durable
+goal identity and consumed-week marker are written before posting. A crash around
+the platform call may miss the alert and cannot replay its claimed week.
+
+WorkManager handles deferred delivery. The worker reevaluates active goals,
+freshness, permission, channel state, local delivery time and the quiet-hours
+resolver. Settings, app resume and the clock receiver can bring pending work
+forward for reevaluation. Direct immutable taps focus the relevant goal on the
+existing Goals tab. A removed goal falls back to the list. The private alert
+contains generic progress copy and uses the same public title shown in Settings.
+
+Full debug focused JVM verification passed 21 tests across the new goal
+delivery suite, quiet-hours, notification Settings and existing GoalStore and
+GoalProgress cases. It verified the durable claimed-week marker on disk,
+stale or rolled-back workout evidence, pause/resume invalidation and tap intent
+identity. All 31 notification resource keys matched across nine locale files.
+The focused Demo test passed on the API 34 validation emulator. It exercised an
+actual WorkManager post from a new saved workout, verified the immutable tap
+and generic public payload, and opened the target goal through cold activity
+launch and a warm notification tap. The runner temporarily supplied the missing
+Demo seeder context in two pre-existing Goals test fixtures and restored both
+files byte-for-byte. Independent review, reboot and delayed-delivery device
+checks, daily guidance delivery, and feature-wide acceptance remain pending.
+
+## 010 daily guidance delivery on 2026-12-14
+
+Today and the worker share the same source and intact-session checks before running
+Feature 009's deterministic rules. The evidence snapshot records when it was
+accepted. Opt-in records the nights already present so importing the same night
+does not retroactively alert. The daily worker reevaluates the latest snapshot,
+the current local wake day, the 07:00–13:00 delivery window, Android permission,
+channel status and quiet hours. An on-disk claim suppresses repeats by local day
+and source/night identity. Package restart, clock and time-zone events, new
+accepted evidence, and Settings changes can recheck deferred work.
+
+A private notification uses the same generic public payload as Goal progress.
+Its direct immutable tap opens the Daily guidance card at the top of Today and
+shows the current evidence-unavailable state if the recommendation has gone away.
+No new data source, network client or BLE activity is involved.
+
+The Full debug focused JVM run passed 24 cases covering shared recommendation
+evidence, date and night deduplication, quiet hours, permissions, tap identity and
+goal-alert regressions. All nine Android locale files matched on 33 keys and
+placeholders. One API 34 Demo instrumentation test passed. It verified an actual
+private notification with a generic public payload, cold launch to the current
+recommendation, and a warm tap from Health after the evidence was removed.
+The run temporarily supplied the missing Demo seeder argument in two existing
+Goals fixtures and restored both byte-for-byte. The focused run did not exercise
+OS reboot or long background deferral. Independent review, the full regression
+suite and feature-wide acceptance remain pending.
 
 ## 007 slice 1 on 2026-12-11
 

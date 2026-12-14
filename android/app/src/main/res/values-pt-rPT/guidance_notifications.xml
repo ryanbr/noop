@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Avisos no telemóvel</string>
+    <string name="guidance_notifications_goal">Progresso do objetivo</string>
+    <string name="guidance_notifications_goal_detail">Quando um treino guardado permite atingir o teu objetivo semanal.</string>
+    <string name="guidance_notifications_daily">Sugestão diária</string>
+    <string name="guidance_notifications_daily_detail">Quando os dados WHOOP importados referentes a hoje permitem fazer uma recomendação.</string>
+    <string name="guidance_notifications_android_permission">A permissão de notificações está desativada no Android.</string>
+    <string name="guidance_notifications_android_app_blocked">As notificações do NOOP estão desativadas no Android.</string>
+    <string name="guidance_notifications_android_channel_blocked">Esta categoria está desativada no Android.</string>
+    <string name="guidance_notifications_allow">Permitir notificações do Android</string>
+    <string name="guidance_notifications_android_settings">Definições do Android para %1$s</string>
+    <string name="guidance_notifications_quiet_hours">Horário de silêncio para avisos no telemóvel</string>
+    <string name="guidance_notifications_fixed">Horário fixo</string>
+    <string name="guidance_notifications_follow">Seguir o horário de sono</string>
+    <string name="guidance_notifications_planned_window">Hora prevista de deitar %1$s → hora de acordar %2$s</string>
+    <string name="guidance_notifications_fixed_window">%1$s → %2$s</string>
+    <string name="guidance_notifications_fallback">É utilizado o horário fixo guardado porque não há um horário de sono disponível.</string>
+    <string name="guidance_notifications_paused_follow">Os avisos estão em pausa. Define um horário fixo ou configura um horário para acordar em Alarmes.</string>
+    <string name="guidance_notifications_paused_fixed">Os avisos ficam em pausa até guardares um horário fixo.</string>
+    <string name="guidance_notifications_change_fixed">Editar o horário fixo guardado</string>
+    <string name="guidance_notifications_set_fixed">Definir horário fixo</string>
+    <string name="guidance_notifications_clear_fixed">Remover o horário fixo guardado</string>
+    <string name="guidance_notifications_start">Início %1$s</string>
+    <string name="guidance_notifications_end">Fim %1$s</string>
+    <string name="guidance_notifications_distinct">Escolhe horas diferentes para o início e o fim.</string>
+    <string name="guidance_notifications_save">Guardar horário fixo</string>
+    <string name="guidance_notifications_cancel">Cancelar</string>
+    <string name="guidance_notifications_public_preview">Pré-visualização no ecrã bloqueado: %1$s. O Android determina se é mostrado.</string>
+    <string name="guidance_notifications_mixed_window">O horário de sono e o horário fixo guardado sobrepõem-se neste intervalo.</string>
+    <string name="guidance_notifications_goal_reached">Objetivo semanal atingido</string>
+    <string name="guidance_notifications_open_goal">Abre Objetivos para veres o teu progresso.</string>
+    <string name="guidance_notifications_public_title">Aviso do NOOP</string>
+    <string name="guidance_notifications_open_today">Abre Hoje para veres a tua sugestão.</string>
+    <string name="guidance_notifications_no_match">Hoje não há uma sugestão.</string>
+</resources>

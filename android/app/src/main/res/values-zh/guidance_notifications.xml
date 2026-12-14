@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">手机提示</string>
+    <string name="guidance_notifications_goal">目标进度</string>
+    <string name="guidance_notifications_goal_detail">保存的锻炼使你达成每周目标时。</string>
+    <string name="guidance_notifications_daily">每日建议</string>
+    <string name="guidance_notifications_daily_detail">今天的已导入 WHOOP 数据足以提供建议时。</string>
+    <string name="guidance_notifications_android_permission">Android 的通知权限已关闭。</string>
+    <string name="guidance_notifications_android_app_blocked">Android 中的 NOOP 通知已关闭。</string>
+    <string name="guidance_notifications_android_channel_blocked">此类别已在 Android 中关闭。</string>
+    <string name="guidance_notifications_allow">允许 Android 通知</string>
+    <string name="guidance_notifications_android_settings">%1$s的 Android 设置</string>
+    <string name="guidance_notifications_quiet_hours">手机提示的免打扰时段</string>
+    <string name="guidance_notifications_fixed">固定时段</string>
+    <string name="guidance_notifications_follow">跟随睡眠计划</string>
+    <string name="guidance_notifications_planned_window">计划就寝时间 %1$s → 起床时间 %2$s</string>
+    <string name="guidance_notifications_fixed_window">从 %1$s 到 %2$s</string>
+    <string name="guidance_notifications_fallback">没有可用的睡眠计划，正在使用已保存的固定时段。</string>
+    <string name="guidance_notifications_paused_follow">提示已暂停。请设置固定时段，或在闹钟中设置起床计划。</string>
+    <string name="guidance_notifications_paused_fixed">提示已暂停，直到保存固定时段。</string>
+    <string name="guidance_notifications_change_fixed">编辑已保存的固定时段</string>
+    <string name="guidance_notifications_set_fixed">设置固定时段</string>
+    <string name="guidance_notifications_clear_fixed">移除已保存的固定时段</string>
+    <string name="guidance_notifications_start">开始 %1$s</string>
+    <string name="guidance_notifications_end">结束 %1$s</string>
+    <string name="guidance_notifications_distinct">请选择不同的开始和结束时间。</string>
+    <string name="guidance_notifications_save">保存固定时段</string>
+    <string name="guidance_notifications_cancel">取消</string>
+    <string name="guidance_notifications_public_preview">锁屏预览：%1$s。是否显示由 Android 决定。</string>
+    <string name="guidance_notifications_mixed_window">睡眠计划与保存的固定时段在此期间重叠。</string>
+    <string name="guidance_notifications_goal_reached">已达成每周目标</string>
+    <string name="guidance_notifications_open_goal">打开目标查看进度。</string>
+    <string name="guidance_notifications_public_title">NOOP 提示</string>
+    <string name="guidance_notifications_open_today">打开今天查看建议。</string>
+    <string name="guidance_notifications_no_match">今天暂无建议。</string>
+</resources>

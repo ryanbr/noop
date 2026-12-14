@@ -1302,6 +1302,9 @@ interface WhoopDao : DeviceRegistryDao {
     @Query("DELETE FROM workout WHERE deviceId = :deviceId AND startTs = :startTs AND sport = :sport")
     suspend fun deleteWorkoutByKey(deviceId: String, startTs: Long, sport: String)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM workout WHERE deviceId = :deviceId AND startTs = :startTs AND sport = :sport)")
+    suspend fun hasWorkoutKey(deviceId: String, startTs: Long, sport: String): Boolean
+
     // MARK: - Dismissed detected bouts (durable #107 marker; retained for legacy history/suggestions)
 
     /** Record a dismissed detected bout. IGNORE so re-dismissing the same bout is a no-op. */

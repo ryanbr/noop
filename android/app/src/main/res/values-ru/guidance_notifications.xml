@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Подсказки на телефоне</string>
+    <string name="guidance_notifications_goal">Прогресс цели</string>
+    <string name="guidance_notifications_goal_detail">Когда сохранённая тренировка помогает достичь цели на неделю.</string>
+    <string name="guidance_notifications_daily">Совет дня</string>
+    <string name="guidance_notifications_daily_detail">Когда импортированные данные WHOOP за сегодня позволяют дать рекомендацию.</string>
+    <string name="guidance_notifications_android_permission">В Android отключено разрешение на уведомления.</string>
+    <string name="guidance_notifications_android_app_blocked">Уведомления NOOP отключены в Android.</string>
+    <string name="guidance_notifications_android_channel_blocked">Эта категория отключена в Android.</string>
+    <string name="guidance_notifications_allow">Разрешить уведомления в Android</string>
+    <string name="guidance_notifications_android_settings">Настройки Android для категории «%1$s»</string>
+    <string name="guidance_notifications_quiet_hours">Тихие часы для подсказок на телефоне</string>
+    <string name="guidance_notifications_fixed">Заданные часы</string>
+    <string name="guidance_notifications_follow">По расписанию сна</string>
+    <string name="guidance_notifications_planned_window">Планируемый отход ко сну %1$s → подъём %2$s</string>
+    <string name="guidance_notifications_fixed_window">С %1$s до %2$s</string>
+    <string name="guidance_notifications_fallback">Действуют сохранённые часы, так как расписание сна недоступно.</string>
+    <string name="guidance_notifications_paused_follow">Уведомления приостановлены. Задайте тихие часы или настройте расписание подъёма в разделе «Будильники».</string>
+    <string name="guidance_notifications_paused_fixed">Уведомления приостановлены, пока вы не сохраните тихие часы.</string>
+    <string name="guidance_notifications_change_fixed">Изменить сохранённые часы</string>
+    <string name="guidance_notifications_set_fixed">Задать тихие часы</string>
+    <string name="guidance_notifications_clear_fixed">Удалить сохранённые часы</string>
+    <string name="guidance_notifications_start">Начало %1$s</string>
+    <string name="guidance_notifications_end">Окончание %1$s</string>
+    <string name="guidance_notifications_distinct">Выберите разное время начала и окончания.</string>
+    <string name="guidance_notifications_save">Сохранить тихие часы</string>
+    <string name="guidance_notifications_cancel">Отмена</string>
+    <string name="guidance_notifications_public_preview">Вид на экране блокировки: %1$s. Показом управляет Android.</string>
+    <string name="guidance_notifications_mixed_window">В этот период расписание сна и сохранённые тихие часы перекрываются.</string>
+    <string name="guidance_notifications_goal_reached">Цель на неделю достигнута</string>
+    <string name="guidance_notifications_open_goal">Откройте раздел «Цели», чтобы увидеть прогресс.</string>
+    <string name="guidance_notifications_public_title">Уведомление NOOP</string>
+    <string name="guidance_notifications_open_today">Откройте раздел «Сегодня», чтобы увидеть рекомендацию.</string>
+    <string name="guidance_notifications_no_match">На сегодня рекомендаций нет.</string>
+</resources>

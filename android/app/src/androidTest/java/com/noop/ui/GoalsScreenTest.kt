@@ -53,7 +53,7 @@ class GoalsScreenTest {
         val db = WhoopDatabase.get(context)
         val store = GoalStore(db)
         val originalIds = runBlocking {
-            DemoSeeder.seedIfEmpty(WhoopRepository.from(context))
+            DemoSeeder.seedIfEmpty(WhoopRepository.from(context), context)
             store.goals.first().map { it.goal.id }.toSet()
         }
         var workout: WorkoutRow? = null

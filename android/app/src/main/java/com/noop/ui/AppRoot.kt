@@ -77,6 +77,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -498,7 +499,13 @@ object BottomBarStyleStore {
 /** One shell and navigation controller share the activity's AppViewModel. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppRoot(viewModel: AppViewModel = viewModel()) {
+internal fun AppRoot(
+    viewModel: AppViewModel = viewModel(),
+    goalAlert: com.noop.notif.GoalAlertTarget? = null,
+    onGoalAlertHandled: () -> Unit = {},
+    guidanceTap: Boolean = false,
+    onGuidanceTapHandled: () -> Unit = {},
+) {
     // The old layout saved branches under a different set of roots.
     val nav = key("four-primary-tabs") { rememberNavController() }
     var selectedRoute by rememberSaveable { mutableStateOf(Destination.Today.route) }
@@ -528,6 +535,36 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
     // #984: the changelog sheet a What's New inbox row opens. Held here (not inside the inbox) so it
     // survives the inbox sheet closing — the tap dismisses the inbox and presents this over the app.
     var showWhatsNewFromInbox by remember { mutableStateOf(false) }
+
+    fun closeNotificationOverlays() {
+        showQuickActions = false
+        showUpdatesInbox = false
+        showWhatsNewFromInbox = false
+    }
+
+    LaunchedEffect(guidanceTap, currentRoute) {
+        if (guidanceTap && currentRoute != null) {
+            closeNotificationOverlays()
+            selectTab(Destination.Today)
+            val entry = nav.currentBackStackEntry
+            if (entry?.destination?.route == Destination.Today.route) {
+                entry.savedStateHandle["guidance_focus"] = java.util.UUID.randomUUID().toString()
+                onGuidanceTapHandled()
+            }
+        }
+    }
+
+    LaunchedEffect(goalAlert, currentRoute) {
+        if (goalAlert != null && currentRoute != null) {
+            closeNotificationOverlays()
+            selectTab(Destination.Goals)
+            val entry = nav.currentBackStackEntry
+            if (entry?.destination?.route == Destination.Goals.route) {
+                entry.savedStateHandle["goal_alert_focus"] = goalAlert.token + "|" + java.util.UUID.randomUUID()
+                onGoalAlertHandled()
+            }
+        }
+    }
 
     // #1836: an overlay container, not a bottomBar slot. The slot sat OUTSIDE the screen content, so a
     // screen's own backdrop (LiquidScreenSky / BackgroundImageBackdrop) stopped where the bar began and
@@ -622,8 +659,11 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 popExitTransition = { fadeOut(navFadeSpec) },
             ) {
                 // --- Live, working screens (existing waves) ---
-                composable(Destination.Today.route) {
+                composable(Destination.Today.route) { entry ->
+                    val guidanceFocus by entry.savedStateHandle.getStateFlow<String?>("guidance_focus", null)
+                        .collectAsStateWithLifecycle()
                     TodayScreen(
+                        guidanceFocus = guidanceFocus,
                         viewModel = viewModel,
                         // The quick-action "+" lives in the Today header's top-right now (off the
                         // bottom bar) — it opens the same quick-action sheet the bar used to.
@@ -730,7 +770,10 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 composable(Destination.Explore.route) { TrendsExploreScreen(viewModel) }
                 composable(Destination.Automations.route) { AutomationsScreen(viewModel) }
                 composable(Destination.SmartAlarm.route) { SmartAlarmScreen(viewModel) }
-                composable(Destination.Goals.route) { GoalsScreen(viewModel) }
+                composable(Destination.Goals.route) { entry ->
+                    val focus by entry.savedStateHandle.getStateFlow<String?>("goal_alert_focus", null).collectAsStateWithLifecycle()
+                    GoalsScreen(viewModel, focus)
+                }
                 composable(Destination.Workouts.route) {
                     WorkoutsScreen(viewModel, onOpenDevices = { nav.navigate(Destination.Devices.route) })
                 }

@@ -57,6 +57,36 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * dark-only, so we draw edge-to-edge over the near-black [Palette.surfaceBase].
  */
 class MainActivity : ComponentActivity() {
+    private var guidanceTap by mutableStateOf(false)
+    private var goalAlertTarget by mutableStateOf<com.noop.notif.GoalAlertTarget?>(null)
+    private companion object {
+        const val GOAL_ALERT_TARGET = "goal_alert_target"
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (com.noop.notif.DailyGuidanceAlerts.isTap(intent)) {
+            goalAlertTarget = null
+            guidanceTap = true
+        } else {
+            com.noop.notif.GoalProgressAlerts.readTap(intent)?.let {
+                guidanceTap = false
+                goalAlertTarget = it
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.noop.notif.GoalProgressAlerts.recheck(this)
+        com.noop.notif.DailyGuidanceAlerts.recheck(this)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(GOAL_ALERT_TARGET, goalAlertTarget?.token)
+        outState.putBoolean("guidance_tap", guidanceTap)
+    }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguagePrefs.wrap(newBase))
@@ -70,6 +100,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        guidanceTap = savedInstanceState?.getBoolean("guidance_tap") ?: com.noop.notif.DailyGuidanceAlerts.isTap(intent)
+        goalAlertTarget = if (savedInstanceState == null) com.noop.notif.GoalProgressAlerts.readTap(intent)
+            else com.noop.notif.GoalAlertTarget.parse(savedInstanceState.getString(GOAL_ALERT_TARGET))
         WindowCompat.setDecorFitsSystemWindows(window, false)
         // NOTE: `crash` stays RAW here on purpose. acknowledge() fingerprints what it is given, and
         // pendingCrash() fingerprints the stored file — hand it redacted text and the two hashes never
@@ -153,7 +186,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NoopTheme {
-                NoopRoot()
+                NoopRoot(goalAlertTarget, { goalAlertTarget = null }, guidanceTap) { guidanceTap = false }
             }
         }
     }
@@ -1578,7 +1611,12 @@ object NoopPrefs {
  * state on each transition.
  */
 @Composable
-fun NoopRoot() {
+internal fun NoopRoot(
+    goalAlert: com.noop.notif.GoalAlertTarget? = null,
+    onGoalAlertHandled: () -> Unit = {},
+    guidanceTap: Boolean = false,
+    onGuidanceTapHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val prefs = remember { NoopPrefs.of(context) }
     val appViewModel: AppViewModel = viewModel()
@@ -1665,7 +1703,7 @@ fun NoopRoot() {
 
     // Existing, onboarded user: render the app, and if they've updated since last launch
     // (stored version behind current), show "What's New" once over the top.
-    AppRoot(viewModel = appViewModel)
+    AppRoot(appViewModel, goalAlert, onGoalAlertHandled, guidanceTap, onGuidanceTapHandled)
 
     if (lastSeenChangelog != AppChangelog.CURRENT_VERSION) {
         Dialog(

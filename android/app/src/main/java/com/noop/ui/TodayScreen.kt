@@ -332,6 +332,7 @@ fun TodayScreen(
     // the call site stays compiling. AppRoot keeps the contextual return path.
     onOpenJournal: () -> Unit = {},
     navigationActions: (@Composable () -> Unit)? = null,
+    guidanceFocus: String? = null,
 ) {
     val today by viewModel.today.collectAsStateWithLifecycle()
     val alert by viewModel.healthAlert.collectAsStateWithLifecycle()
@@ -466,7 +467,8 @@ fun TodayScreen(
     val selectedDayKey = remember(selectedDay, today, selectedDayOffset) {
         if (selectedDayOffset == 0) today?.day ?: selectedDay.toString() else selectedDay.toString()
     }
-    val guidance = todayGuidance(viewModel, selectedDayOffset == 0, selectedDayKey)
+    val guidanceDay = if (guidanceFocus != null && selectedDayOffset == 0) logicalDayKeyNow() else selectedDayKey
+    val guidance = todayGuidance(viewModel, selectedDayOffset == 0, guidanceDay)
     val historicalMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
     val displayMetric = remember(today, historicalMetric, selectedDayOffset) {
         if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric
@@ -529,6 +531,12 @@ fun TodayScreen(
     // onDrag alone only fires while the finger moves) and applies the edge auto-scroll velocity that
     // TodayReorderableSection's onDrag computed.
     val todayListState = rememberLazyListState()
+    LaunchedEffect(guidanceFocus) {
+        if (guidanceFocus != null) {
+            selectedDayOffset = 0
+            todayListState.scrollToItem(0)
+        }
+    }
     val sectionDrag = remember { TodaySectionDragState() }
     val sectionDragActive = sectionDrag.key != null
     LaunchedEffect(sectionDragActive) {
@@ -1381,6 +1389,15 @@ fun TodayScreen(
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way down.
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
+        if (guidanceFocus != null && selectedDayOffset == 0) {
+            item(key = "daily-guidance") {
+                DailyGuidanceCard(
+                    result = guidance ?: GuidanceResult.Insufficient,
+                    onOpenSleep = onOpenSleep,
+                    onOpenReadiness = { showChargeBreakdown = true },
+                )
+            }
+        }
         item {
         // LIQUID Today header (iOS LiquidTodayView.scene parity), a full structural rebuild to mirror the
         // iOS liquid Today element-for-element (NOT the old numeric-date + recording-light + bell header):
@@ -1946,7 +1963,7 @@ fun TodayScreen(
                 }
             }
         }
-        if (guidance != null && guidance != GuidanceResult.NoMatch) {
+        if ((guidanceFocus == null || selectedDayOffset != 0) && guidance != null && guidance != GuidanceResult.NoMatch) {
             item(key = "daily-guidance") {
                 DailyGuidanceCard(
                     result = guidance,

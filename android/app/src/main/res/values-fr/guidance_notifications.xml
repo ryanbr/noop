@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guidance_notifications_phone">Conseils sur le téléphone</string>
+    <string name="guidance_notifications_goal">Progression de l’objectif</string>
+    <string name="guidance_notifications_goal_detail">Lorsqu’un entraînement enregistré permet d’atteindre ton objectif hebdomadaire.</string>
+    <string name="guidance_notifications_daily">Conseil du jour</string>
+    <string name="guidance_notifications_daily_detail">Lorsque les données WHOOP importées pour aujourd’hui permettent de proposer un conseil.</string>
+    <string name="guidance_notifications_android_permission">L’autorisation des notifications est désactivée dans Android.</string>
+    <string name="guidance_notifications_android_app_blocked">Les notifications de NOOP sont désactivées dans Android.</string>
+    <string name="guidance_notifications_android_channel_blocked">Cette catégorie est désactivée dans Android.</string>
+    <string name="guidance_notifications_allow">Autoriser les notifications Android</string>
+    <string name="guidance_notifications_android_settings">Paramètres Android pour %1$s</string>
+    <string name="guidance_notifications_quiet_hours">Heures calmes des conseils sur le téléphone</string>
+    <string name="guidance_notifications_fixed">Horaires fixes</string>
+    <string name="guidance_notifications_follow">Suivre le programme de sommeil</string>
+    <string name="guidance_notifications_planned_window">Coucher prévu à %1$s → réveil à %2$s</string>
+    <string name="guidance_notifications_fixed_window">%1$s à %2$s</string>
+    <string name="guidance_notifications_fallback">Les horaires fixes enregistrés s’appliquent en l’absence de programme de sommeil.</string>
+    <string name="guidance_notifications_paused_follow">Les alertes sont en pause. Définis des horaires fixes ou configure un programme de réveil dans Alarmes.</string>
+    <string name="guidance_notifications_paused_fixed">Les alertes restent en pause jusqu’à ce que tu enregistres des horaires fixes.</string>
+    <string name="guidance_notifications_change_fixed">Modifier les horaires fixes enregistrés</string>
+    <string name="guidance_notifications_set_fixed">Définir des horaires fixes</string>
+    <string name="guidance_notifications_clear_fixed">Supprimer les horaires fixes enregistrés</string>
+    <string name="guidance_notifications_start">Début à %1$s</string>
+    <string name="guidance_notifications_end">Fin à %1$s</string>
+    <string name="guidance_notifications_distinct">Choisis des heures de début et de fin différentes.</string>
+    <string name="guidance_notifications_save">Enregistrer les horaires fixes</string>
+    <string name="guidance_notifications_cancel">Annuler</string>
+    <string name="guidance_notifications_public_preview">Aperçu sur l’écran verrouillé : %1$s. Android détermine si elle s’affiche.</string>
+    <string name="guidance_notifications_mixed_window">Le programme de sommeil et les horaires fixes enregistrés se chevauchent sur cette période.</string>
+    <string name="guidance_notifications_goal_reached">Objectif hebdomadaire atteint</string>
+    <string name="guidance_notifications_open_goal">Ouvre Objectifs pour voir ta progression.</string>
+    <string name="guidance_notifications_public_title">Info NOOP</string>
+    <string name="guidance_notifications_open_today">Ouvre la page du jour pour voir ton conseil.</string>
+    <string name="guidance_notifications_no_match">Aucun conseil pour la journée.</string>
+</resources>

@@ -15,6 +15,7 @@ This log distinguishes explicit product direction from proposals that still need
 | PD-07 | Use consistent metric explanation bottom sheets. | Accepted | A shared explanation surface covers metrics where shown. |
 | PD-08 | Recommendations are deterministic, personalized and offline. | Accepted | Rules execute locally, are reproducible and explain their evidence. |
 | PD-09 | Feature 009 launches with a verified WHOOP import-backed sleep opportunity and personal-baseline activity check-in. | Accepted 2026-12-11 | Use the approved actions and limitation copy with sleep-first ranking. A private evidence snapshot is allowed. Existing records qualify after re-import when the source join is verified. See [Feature 009](../specs/009-daily-recommendations.md). |
+| PD-10 | Follow sleep schedule uses the enabled wind-down plan on all wake days with the phone overrides. When only the phone alarm is enabled, use its selected weekdays. | Accepted 2026-12-13 | Without a plan for the relevant night, use the saved fixed hours or pause guidance notifications and explain why in Settings. |
 
 ## Proposed architecture decisions
 
@@ -32,7 +33,7 @@ This log distinguishes explicit product direction from proposals that still need
 |---|---|---|---|
 | U-01 | Which metric types can be goal targets, and which units, periods, directionality and aggregation rules apply? | Goal model, progress and Goals tab | Product decision based on existing metric records and unambiguous user-defined semantics; do not infer clinical thresholds. |
 | U-02 | Should goals persist in Room only, appear in backups, or have a cross-platform GRDB representation? | Goal schema and migration | Inspect backup contract and establish cross-platform requirements before schema work. |
-| U-05 | Which notification categories, quiet hours, default opt-in, deduplication identity and lock-screen privacy policy should apply? | Intelligent notifications | Product/privacy decision and Android OS behavior validation. |
+| U-05 | Which remaining category, opt-in, deduplication and lock-screen privacy policies should apply? See PD-10 for the accepted sleep-schedule policy. | Intelligent notifications | Product/privacy decision and Android OS behavior validation. |
 | U-06 | Which workout capabilities are fully verified on Android versus iOS, especially GPS, pause/resume, background operation and summary fields? | Workout scope and parity claims | Source audit plus device/strap validation recorded in WORKOUT_PARITY.md. |
 | U-07 | Which trend ranges are supported for each metric, and what is each series’ timestamp basis? | Trend controls and chart labels | Verify stored data/query semantics metric by metric. |
 | U-08 | For each metric, what measurement/calculation description, aggregation period, directionality and baseline are actually supported by source? | Metric explanation copy | Code/data audit using METRIC_CATALOG.md; say undocumented where proof is absent. |

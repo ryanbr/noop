@@ -31,7 +31,7 @@ class GoalBackupTest {
         var fixtureId: Long? = null
         try {
             val database = WhoopDatabase.get(context)
-            DemoSeeder.seedIfEmpty(WhoopRepository.from(context))
+            DemoSeeder.seedIfEmpty(WhoopRepository.from(context), context)
             val sourceRows = workoutCount(database)
             assertTrue(sourceRows > 0)
 

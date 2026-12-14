@@ -17,7 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.noop.R
-import com.noop.analytics.recommendation.DailyRecommendations
+import com.noop.data.guidanceEvidence
 import com.noop.analytics.recommendation.DailyRecommendations.Result
 import com.noop.data.RecommendationSnapshot
 import java.time.Instant
@@ -62,25 +62,10 @@ private suspend fun observeGuidance(
     displayedDay: String,
     publish: (Result?) -> Unit,
 ) {
-    val nights = withContext(Dispatchers.IO) {
-        val sources = viewModel.repo.importedSourceIds(source)
-        RecommendationSnapshot.read(context).filter { it.sourceId in sources }
-    }
-    if (nights.isEmpty()) {
-        publish(Result.Insufficient)
-        awaitCancellation()
-    }
-    val evidenceSource = nights.first().sourceId
-    viewModel.repo.observeRecommendationSessions(
-        evidenceSource,
-        nights.minOf { it.startedAt.epochSecond },
-        nights.maxOf { it.startedAt.epochSecond },
-    ).collectLatest { sessions ->
-        val byStart = sessions.associateBy { it.startTs }
-        val intact = nights.filter { night ->
-            val stored = byStart[night.startedAt.epochSecond]
-            stored != null && !stored.userEdited && stored.startTsAdjusted == null &&
-                stored.endTs == night.endedAt.epochSecond
+    guidanceEvidence(context, viewModel.repo, source).collectLatest { evidence ->
+        if (!evidence.hasSourceEvidence) {
+            publish(Result.Insufficient)
+            awaitCancellation()
         }
         while (true) {
             val now = Instant.now()
@@ -88,7 +73,7 @@ private suspend fun observeGuidance(
             val day = logicalDay(now.atZone(zone))
             val guidance = if (displayedDay == day.toString()) {
                 withContext(Dispatchers.Default) {
-                    DailyRecommendations.evaluate(now, zone, day, intact)
+                    evidence.evaluate(now, zone, day)
                 }
             } else {
                 null
@@ -107,7 +92,11 @@ internal fun DailyGuidanceCard(
     onOpenReadiness: () -> Unit,
 ) {
     when (result) {
-        Result.NoMatch -> Unit
+        Result.NoMatch -> Text(
+            text = stringResource(R.string.guidance_notifications_no_match),
+            style = NoopType.footnote,
+            color = Palette.textSecondary,
+        )
         Result.Insufficient -> Text(
             text = stringResource(R.string.daily_guidance_insufficient),
             style = NoopType.footnote,
