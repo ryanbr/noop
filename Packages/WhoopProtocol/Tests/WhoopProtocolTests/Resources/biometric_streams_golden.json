@@ -848,302 +848,302 @@
 "skin_temp": [
 {
 "ts": 1700000000,
-"raw": 900,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000001,
-"raw": 901,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000002,
-"raw": 902,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000003,
-"raw": 903,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000004,
-"raw": 904,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000005,
-"raw": 905,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000006,
-"raw": 906,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000007,
-"raw": 907,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000008,
-"raw": 908,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000009,
-"raw": 909,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000010,
-"raw": 910,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000011,
-"raw": 911,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000012,
-"raw": 912,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000013,
-"raw": 913,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000014,
-"raw": 914,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000015,
-"raw": 915,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000016,
-"raw": 916,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000017,
-"raw": 917,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000018,
-"raw": 918,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000019,
-"raw": 919,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000020,
-"raw": 920,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000021,
-"raw": 921,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000022,
-"raw": 922,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000023,
-"raw": 923,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000024,
-"raw": 924,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000025,
-"raw": 925,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000026,
-"raw": 926,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000027,
-"raw": 927,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000028,
-"raw": 928,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000029,
-"raw": 929,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000030,
-"raw": 930,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000031,
-"raw": 931,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000032,
-"raw": 932,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000033,
-"raw": 933,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000034,
-"raw": 934,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000035,
-"raw": 935,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000036,
-"raw": 936,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000037,
-"raw": 937,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000038,
-"raw": 938,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000039,
-"raw": 939,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000040,
-"raw": 940,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000041,
-"raw": 941,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000042,
-"raw": 942,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000043,
-"raw": 943,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000044,
-"raw": 944,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000045,
-"raw": 945,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000046,
-"raw": 946,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000047,
-"raw": 947,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000048,
-"raw": 948,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000049,
-"raw": 949,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000050,
-"raw": 950,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000051,
-"raw": 951,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000052,
-"raw": 952,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000053,
-"raw": 953,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000054,
-"raw": 954,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000055,
-"raw": 955,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000056,
-"raw": 956,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000057,
-"raw": 957,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000058,
-"raw": 958,
+"raw": 100,
 "unit": "raw_adc"
 },
 {
 "ts": 1700000059,
-"raw": 959,
+"raw": 100,
 "unit": "raw_adc"
 }
 ],

@@ -401,19 +401,10 @@ public enum AnalyticsEngine {
                                   skinTemp: [SkinTempSample] = [],
                                   // Device family that wrote `skinTemp`, so the raw→°C conversion picks
                                   // the right scale (#938): 5/MG banks CENTIDEGREES (raw/100), the WHOOP
-                                  // 4.0 v24 field is a RAW ADC on a different scale. Default `.whoop5`
+                                  // 4.0 v24 @76 field DECIDEGREES (raw/10, #2945). Default `.whoop5`
                                   // keeps every 5/MG + pure-function caller byte-identical;
                                   // IntelligenceEngine passes the day owner's real family.
                                   skinTempFamily: DeviceFamily = .whoop5,
-                                  // Per-device WHOOP 4.0 worn anchor raw (#938 second capture): the raw that
-                                  // maps to 33.0 °C for THIS device. The @72 skin-temp ADC's register offset is
-                                  // per-device — a second real 4.0 strap shares the floor (~509) + saturation
-                                  // (2047) but has a worn band ~1100–1600, which the global 826 anchor maps to
-                                  // 47–72 °C, failing 100% of the worn gate. IntelligenceEngine learns it once
-                                  // per run from the owner's own worn median. nil → the family-aware conversion
-                                  // uses the global `Whoop4SkinTemp.anchorRaw`, so every 5/MG + pure-function
-                                  // caller stays byte-identical (`.whoop5` ignores the anchor entirely).
-                                  skinTempAnchorRaw: Double? = nil,
                                   // #1467: 0 (default) keeps every existing caller's skin-temp "worn" gate
                                   // exact-timestamp, byte-identical. IntelligenceEngine passes a non-zero
                                   // value for an owner whose HR and skin-temp streams aren't co-sampled at
@@ -905,7 +896,7 @@ public enum AnalyticsEngine {
         // and the mean is harvested; IntelligenceEngine seeds the baseline from those means
         // and re-derives the deviation in pass 2 (mirrors avgHrv→recovery). APPROXIMATE.
         let nightlySkinTempC = wornNightlySkinTempC(matched, hr: hr, skinTemp: skinTemp,
-                                                    family: skinTempFamily, anchorRaw: skinTempAnchorRaw,
+                                                    family: skinTempFamily,
                                                     wornToleranceSec: skinTempWornToleranceSec)
         let skinTempDevC: Double? = nightlySkinTempC.flatMap { (v: Double) -> Double? in
             guard let b = baselines.skinTemp, b.usable else { return nil }
@@ -1343,9 +1334,8 @@ public enum AnalyticsEngine {
     ///
     /// The raw→°C conversion is DEVICE-FAMILY-AWARE (#938): 5/MG stores CENTIDEGREES in
     /// skin_temp_raw@73 (°C = raw/100 — the Whoop5HistoricalTests captures read worn 3057 = 30.6 °C /
-    /// off-wrist 2247 = 22.5 °C, physically right on both ends), but the WHOOP 4.0 v24 field@72 is a
-    /// RAW ADC on a different scale — running it through /100 read every worn 4.0 night ~8 °C, below
-    /// the 28 °C worn gate, so kept=0 and skin temp + the illness signal vanished (issue #938). The
+    /// off-wrist 2247 = 22.5 °C, physically right on both ends), while the WHOOP 4.0 v24 field is
+    /// byte @76 with °C = raw/10 (#2945); legacy 4.0 rows banked from @72 (`src != 76`) are dropped. The
     /// shared `skinTempCelsius(raw:family:)` (WhoopProtocol) picks the right scale; `family` defaults
     /// to `.whoop5` so every existing 5/MG + pure-function caller is byte-identical. All values
     /// APPROXIMATE.
@@ -1353,10 +1343,6 @@ public enum AnalyticsEngine {
                                      hr: [HRSample],
                                      skinTemp: [SkinTempSample],
                                      family: DeviceFamily = .whoop5,
-                                     // Per-device WHOOP 4.0 worn anchor raw (#938); nil → the global
-                                     // `Whoop4SkinTemp.anchorRaw`, keeping 5/MG + pure-function callers
-                                     // byte-identical. Threaded straight to the funnel's conversion.
-                                     anchorRaw: Double? = nil,
                                      minSamples: Int = minSkinTempSamples,
                                      // #1467: how many seconds apart a "worn" HR sample may sit from a
                                      // skin-temp sample and still count it as concurrent. Default 0 =
@@ -1364,7 +1350,7 @@ public enum AnalyticsEngine {
                                      // caller. See `skinTempFunnel`'s doc for why a ring needs this > 0.
                                      wornToleranceSec: Int = 0) -> Double? {
         skinTempFunnel(sessions, hr: hr, skinTemp: skinTemp, family: family,
-                       anchorRaw: anchorRaw, minSamples: minSamples,
+                       minSamples: minSamples,
                        wornToleranceSec: wornToleranceSec).mean
     }
 
@@ -1551,7 +1537,7 @@ public enum AnalyticsEngine {
         /// Worn, but the sample's timestamp fell in no detected in-bed session span.
         public let droppedOutOfWindow: Int
         /// Worn + in-window, but the value was outside the plausible worn range (28–42 °C) - likely
-        /// off-wrist/charging drift to ambient.
+        /// off-wrist/charging drift to ambient. On a WHOOP 4.0, also every legacy row with `src != 76` (#2945).
         public let droppedOutOfRange: Int
         /// Samples that passed every gate and fed the nightly mean.
         public let kept: Int
@@ -1559,51 +1545,35 @@ public enum AnalyticsEngine {
         public let minSamples: Int
         /// The nightly mean (°C) the gates produced, or nil when `kept < minSamples` (or no input).
         public let mean: Double?
-        // #skin-diag: raw-ADC visibility so an absent WHOOP 4.0 skin temp explains WHY (anchor mis-map
-        // vs genuinely no worn data). Pure observations of the input — they do NOT affect `mean`/gates.
-        /// Min / median / max of the night's RAW skin-temp ADC values (nil when no samples). The WHOOP
-        /// 4.0 worn band is ~550–2040; this tells whether the strap streamed a plausible worn band at all.
+        // #skin-diag: raw visibility so an absent skin temp explains WHY. Pure observations of the
+        // input — they do NOT affect `mean`/gates.
+        /// Min / median / max of the night's RAW skin-temp values (nil when no samples). On a WHOOP 4.0
+        /// (@76, °C = raw/10, #2945) this tells whether the strap streamed a plausible worn band at all.
         public let rawMin: Int?
         public let rawMedian: Int?
         public let rawMax: Int?
-        /// Raw samples inside the worn ADC band (`Whoop4SkinTemp.wornMin…wornMaxRaw`). ≥100 lets the
-        /// per-device anchor (#938/#404) learn; below that it falls back to the global 826 anchor.
-        public let inBandCount: Int
-        /// The anchor raw actually used for the °C map — the caller's per-device anchor if supplied, else
-        /// the global 826. nil on 5/MG (centidegree path, no anchor).
-        public let resolvedAnchorRaw: Double?
-        /// What °C the median raw maps to under `resolvedAnchorRaw`. If this sits outside 28–42 °C, EVERY
-        /// worn sample is gated out — the #404 anchor-mismap signature. nil on 5/MG or when no samples.
-        public let medianMappedC: Double?
 
         public init(totalSamples: Int, droppedNotWorn: Int, droppedOutOfWindow: Int,
                     droppedOutOfRange: Int, kept: Int, minSamples: Int, mean: Double?,
-                    rawMin: Int? = nil, rawMedian: Int? = nil, rawMax: Int? = nil,
-                    inBandCount: Int = 0, resolvedAnchorRaw: Double? = nil, medianMappedC: Double? = nil) {
+                    rawMin: Int? = nil, rawMedian: Int? = nil, rawMax: Int? = nil) {
             self.totalSamples = totalSamples; self.droppedNotWorn = droppedNotWorn
             self.droppedOutOfWindow = droppedOutOfWindow; self.droppedOutOfRange = droppedOutOfRange
             self.kept = kept; self.minSamples = minSamples; self.mean = mean
             self.rawMin = rawMin; self.rawMedian = rawMedian; self.rawMax = rawMax
-            self.inBandCount = inBandCount; self.resolvedAnchorRaw = resolvedAnchorRaw
-            self.medianMappedC = medianMappedC
         }
 
         /// True when the night produced no usable mean - the case this diagnostic exists to triage.
         public var isAbsent: Bool { mean == nil }
 
         /// Human-readable line(s) for the caller to LOG. No I/O here - the engine stays pure. When raw
-        /// samples exist, a second `skin-temp-raw:` line surfaces the ADC band + resolved anchor mapping.
+        /// samples exist, a second `skin-temp-raw:` line surfaces the raw band.
         public var summary: String {
             var s = "skin-temp-funnel: \(totalSamples) samples → kept \(kept)/\(minSamples) "
                 + "(mean=\(mean.map { String(format: "%.2f°C", $0) } ?? "absent")); "
                 + "dropped[notWorn=\(droppedNotWorn), outOfWindow=\(droppedOutOfWindow), "
                 + "outOfRange=\(droppedOutOfRange)]"
             if let lo = rawMin, let mid = rawMedian, let hi = rawMax {
-                s += "\nskin-temp-raw: raw[min=\(lo) p50=\(mid) max=\(hi)] inBand=\(inBandCount)/\(totalSamples)"
-                if let a = resolvedAnchorRaw, let mapped = medianMappedC {
-                    s += String(format: "; anchor=%.0f → p50 maps %.1f°C (worn gate 28–42°C, ADC band 550–2040)",
-                                a, mapped)
-                }
+                s += "\nskin-temp-raw: raw[min=\(lo) p50=\(mid) max=\(hi)] n=\(totalSamples)"
             }
             return s
         }
@@ -1628,10 +1598,6 @@ public enum AnalyticsEngine {
                                       hr: [HRSample],
                                       skinTemp: [SkinTempSample],
                                       family: DeviceFamily = .whoop5,
-                                      // Per-device WHOOP 4.0 worn anchor raw (#938 second capture); nil → the
-                                      // global `Whoop4SkinTemp.anchorRaw`, so 5/MG + pure-function callers are
-                                      // byte-identical.
-                                      anchorRaw: Double? = nil,
                                       minSamples: Int = minSkinTempSamples,
                                       // #1467: 0 (default) = exact-timestamp "worn" match, byte-identical to
                                       // every caller before this change. A device whose HR and skin-temp
@@ -1641,27 +1607,19 @@ public enum AnalyticsEngine {
                                       // globally, so WHOOP behavior is untouched by construction.
                                       wornToleranceSec: Int = 0) -> SkinTempFunnelDiagnostic {
         let total = skinTemp.count
-        // #skin-diag: raw-ADC band + resolved anchor — PURE observation of the input, computed once and
+        // #skin-diag: raw band — PURE observation of the input, computed once and
         // reported on both return paths. Never touches the mean/gate logic below (byte-parity preserved).
         let sortedRaws = skinTemp.map { $0.raw }.sorted()
         let rawMin = sortedRaws.first
         let rawMax = sortedRaws.last
         let rawMedian = sortedRaws.isEmpty ? nil : sortedRaws[sortedRaws.count / 2]
-        let inBandCount = family == .whoop4
-            ? sortedRaws.filter { $0 >= Whoop4SkinTemp.wornMinRaw && $0 <= Whoop4SkinTemp.wornMaxRaw }.count
-            : total
-        let usedAnchor: Double? = family == .whoop4 ? (anchorRaw ?? Whoop4SkinTemp.anchorRaw) : nil
-        let medianMappedC: Double? = (usedAnchor != nil && rawMedian != nil)
-            ? skinTempCelsius(raw: rawMedian!, family: family, anchorRaw: usedAnchor!) : nil
         // No sessions ⇒ every sample is out of window; no samples ⇒ an empty funnel. Either way the mean is
         // nil, exactly as `wornNightlySkinTempC`'s early return produced before.
         if sessions.isEmpty || skinTemp.isEmpty {
             return SkinTempFunnelDiagnostic(totalSamples: total, droppedNotWorn: 0,
                                             droppedOutOfWindow: sessions.isEmpty ? total : 0,
                                             droppedOutOfRange: 0, kept: 0, minSamples: minSamples, mean: nil,
-                                            rawMin: rawMin, rawMedian: rawMedian, rawMax: rawMax,
-                                            inBandCount: inBandCount, resolvedAnchorRaw: usedAnchor,
-                                            medianMappedC: medianMappedC)
+                                            rawMin: rawMin, rawMedian: rawMedian, rawMax: rawMax)
         }
         // #1467: tolerance 0 keeps the ORIGINAL O(1) exact-second Set lookup, untouched — every caller
         // before this change, and every WHOOP night today, takes this branch and is byte-identical.
@@ -1696,21 +1654,13 @@ public enum AnalyticsEngine {
         var kept = 0
         var notWorn = 0, outOfWindow = 0, outOfRange = 0
         for t in skinTemp {
+            // WHOOP 4.0 ONLY (#2945): a row not tagged `src == 76` was banked from the wrong @72 field and
+            // never enters baselines or UI. Counted in `outOfRange` so the drop buckets + kept still sum to
+            // totalSamples. `.whoop5` is untouched → its centidegree path stays byte-identical.
+            if family == .whoop4, t.src != 76 { outOfRange += 1; continue }
             if !isWorn(t.ts) { notWorn += 1; continue }
             if !sessions.contains(where: { t.ts >= $0.start && t.ts <= $0.end }) { outOfWindow += 1; continue }
-            // WHOOP 4.0 ONLY (#938 second capture): drop raws outside the plausible worn ADC band BEFORE the
-            // anchor map. The no-contact floor (~509) and the 11-bit saturation ceiling (2047) are doff /
-            // charging transients, not worn skin — with a per-device anchor a floor or pegged raw could
-            // otherwise map into the 28–42 °C window and poison the mean. Attributed to the SAME `outOfRange`
-            // bucket the °C gate uses ("out of plausible range"), so the four drop buckets + kept still sum to
-            // totalSamples. `.whoop5` is untouched here → its centidegree path stays byte-identical.
-            if family == .whoop4,
-               t.raw < Whoop4SkinTemp.wornMinRaw || t.raw > Whoop4SkinTemp.wornMaxRaw {
-                outOfRange += 1; continue
-            }
-            // Per-device anchor (#938): nil anchorRaw → the global `Whoop4SkinTemp.anchorRaw` (826), byte-
-            // identical to the pre-change conversion; `.whoop5` ignores the anchor.
-            let c = skinTempCelsius(raw: t.raw, family: family, anchorRaw: anchorRaw ?? Whoop4SkinTemp.anchorRaw)
+            let c = skinTempCelsius(raw: t.raw, family: family)
             if c < skinTempMinC || c > skinTempMaxC { outOfRange += 1; continue }
             sum += c
             kept += 1
@@ -1719,8 +1669,6 @@ public enum AnalyticsEngine {
         return SkinTempFunnelDiagnostic(totalSamples: total, droppedNotWorn: notWorn,
                                         droppedOutOfWindow: outOfWindow, droppedOutOfRange: outOfRange,
                                         kept: kept, minSamples: minSamples, mean: mean,
-                                        rawMin: rawMin, rawMedian: rawMedian, rawMax: rawMax,
-                                        inBandCount: inBandCount, resolvedAnchorRaw: usedAnchor,
-                                        medianMappedC: medianMappedC)
+                                        rawMin: rawMin, rawMedian: rawMedian, rawMax: rawMax)
     }
 }

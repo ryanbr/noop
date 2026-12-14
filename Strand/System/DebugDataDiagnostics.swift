@@ -339,20 +339,35 @@ enum DebugDataDiagnostics {
                                stages: [], restingHR: cs.restingHr, avgHRV: cs.avgHrv)
         // Third instance of the same literal bug in this file: "whoop5" is the enum CASE name, while the
         // pref stores `WhoopModel.rawValue` ("WHOOP 5.0 / MG"). It never matched, so this resolved to
-        // `.whoop4` for EVERY strap — and unlike the two header sites, that is not a label. It picks the
-        // WHOOP-4 device anchor and runs `skinTempFunnel` under the wrong family, so the skin-temp funnel
-        // diagnostic has been reporting 4.0 numbers for every 5/MG on Apple. Parse through the enum.
+        // `.whoop4` for EVERY strap — and unlike the two header sites, that is not a label. It ran
+        // `skinTempFunnel` under the wrong family, so the skin-temp funnel diagnostic has been reporting
+        // 4.0 numbers for every 5/MG on Apple. Parse through the enum.
         // Unknown still resolves to `.whoop4`: this chooses an analysis default, matching the Kotlin twin.
         let family: DeviceFamily =
             WhoopModel(rawValue: UserDefaults.standard.string(forKey: "selectedWhoopModel") ?? "") == .whoop5mg
             ? .whoop5 : .whoop4
-        // Mirror the real per-device anchor (#404): learn it from the WHOLE recent window's raws — not just
-        // this night — so a single sparse night (<100 in-band) can't misreport under the global fallback when
-        // the window as a whole has enough in-band samples for analyzeDay to learn a device anchor.
-        let windowSkin = (try? await store.skinTempSamples(deviceId: did, from: nowSec - 14 * 86400, to: nowSec, limit: 200_000)) ?? []
-        let devAnchor = family == .whoop4 ? Whoop4SkinTemp.deviceAnchorRaw(windowSkin.map { $0.raw }) : nil
-        lines.append(AnalyticsEngine.skinTempFunnel([det], hr: hr, skinTemp: skin,
-                                                    family: family, anchorRaw: devAnchor).summary)
+        // #2945: mirror the scoring gate — a 4.0 owner gets no skin temp while the @76 switch is off or the
+        // WHOLE recent window's `src == 76` raws are implausible on this device.
+        let windowSkin = family == .whoop4
+            ? (try? await store.skinTempSamples(deviceId: did, from: nowSec - 14 * 86400, to: nowSec, limit: 200_000)) ?? []
+            : []
+        if let reason = SkinTempBackfill.whoop4DeclineReason(
+            family: family, windowRaws: windowSkin.filter { $0.src == 76 }.map { $0.raw }) {
+            lines.append("skin-temp-funnel: declined — \(reason)")
+            if reason == "skin temp @76 implausible on this device" {
+                let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+                let fw = FirmwareAttribution.resolve(
+                    live: nil,
+                    perDevice: FirmwareAttribution.prefKey(
+                        peripheralId: devices.first(where: { $0.id == did })?.peripheralId)
+                        .flatMap { UserDefaults.standard.string(forKey: $0) },
+                    legacyGlobal: UserDefaults.standard.string(forKey: "noop.lastFirmware"),
+                    pairedCount: devices.count) ?? "unknown"
+                lines.append("skin temp @76 implausible on fw \(fw)")
+            }
+        } else {
+            lines.append(AnalyticsEngine.skinTempFunnel([det], hr: hr, skinTemp: skin, family: family).summary)
+        }
 
         // #112/#103 — the 5/MG SpO2 CANDIDATE (@82), as one number a wearer can check against the figure
         // the WHOOP app reports for the same night. The candidate cannot be promoted while two straps

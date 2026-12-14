@@ -1164,6 +1164,14 @@ extension WhoopStore {
                 t.primaryKey(["deviceId", "ts"])
             }
         }
+        // v50 (#2945): WHOOP 4.0 skin temp is v24 byte @76 (°C = raw/10), not @72. Additive version tag only:
+        // `src` = 76 on rows banked from the real field; NULL = legacy rows (5/MG, and 4.0 rows from @72,
+        // which analytics excludes). No rows are deleted or moved.
+        migrator.registerMigration("v50-skintemp-src") { db in
+            try db.alter(table: "skinTempSample") { t in
+                t.add(column: "src", .integer)
+            }
+        }
         return migrator
     }
 }

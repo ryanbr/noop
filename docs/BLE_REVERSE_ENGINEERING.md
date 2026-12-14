@@ -311,8 +311,10 @@ record's **version is the `seq` byte** (`frame[5]`); the schema resolves it via 
 | 55 | `skin_contact` (u8) | 0 = off-wrist (capacitive). |
 | 56/60/64 | `gravity2_x/y/z` (f32) | Second accel/gravity triplet. |
 | 68 / 70 | `spo2_red` / `spo2_ir` (u16) | Raw ADC; no calibrated SpO₂ % is established by these fields. |
-| 72 | `skin_temp_raw` (u16) | Raw ADC; physical calibration is separate. |
-| 74 / 76 / 78 | `ambient`, `led_drive_1/2` (u16) | Optical config. |
+| 72 | `raw_72` (u16) | NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up. |
+| 74 | `ambient` (u16) | Optical config. |
+| 76 | `skin_temp_raw` (u16) | °C = raw/10 (#2945): thermal warm-up curve after donning; baseline-relative use only. |
+| 78 | `led_drive_2` (u16) | Optical config. |
 | 80 | `resp_rate_raw` (u16) | Legacy raw respiration-related field; not independently a rate in breaths/min. |
 | 82 | `signal_quality` (u16) | DSP quality. |
 

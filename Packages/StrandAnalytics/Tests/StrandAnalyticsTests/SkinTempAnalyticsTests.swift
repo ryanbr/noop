@@ -259,20 +259,18 @@ final class SkinTempAnalyticsTests: XCTestCase {
         XCTAssertTrue(f.isAbsent, "kept < minSamples → no trusted mean")
     }
 
-    // MARK: - device-family-aware conversion (#938)
+    // MARK: - device-family-aware conversion (#938, #2945)
 
-    /// A WHOOP 4.0 v24 worn night (raw ~826–860, the reporter's steady worn baseline) produced NO nightly
-    /// mean under the old family-blind /100 (raw 826 → 8.3 °C, below the 28 °C worn gate, kept=0). With the
-    /// `.whoop4` scale those same raw values land ~33 °C and the night is kept — the fix.
+    /// A WHOOP 4.0 v24 @76 worn night (raw 330 = 33.0 °C under raw/10) produces NO nightly mean under the
+    /// family-blind /100 (3.3 °C, below the 28 °C worn gate) but a trusted mean under `.whoop4`.
     func testWhoop4WornNightProducesMeanUnderFamilyAwareScale() throws {
         let start = 11_000_000
         let sess = [session(start: start, durSec: 600)]
         let hrs = (0..<600).map { hr(start + $0) }
-        // Steady worn 4.0 raw ~840 — impossible 8.4 °C under /100, plausible ~33.7 °C under the 4.0 map.
-        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 840) }
-        // Old behaviour (family-blind /100 == `.whoop5`): dropped, no mean.
+        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 330, src: 76) }
+        // Family-blind /100 (`.whoop5`): dropped, no mean.
         XCTAssertNil(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop5))
-        // Fixed behaviour (`.whoop4`): a trusted nightly mean in the plausible worn band.
+        // `.whoop4`: a trusted nightly mean in the plausible worn band.
         let mean = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4))
         XCTAssertGreaterThan(mean, 28.0)
         XCTAssertLessThan(mean, 42.0)
@@ -297,93 +295,38 @@ final class SkinTempAnalyticsTests: XCTestCase {
         let start = 13_000_000
         let sess = [session(start: start, durSec: 600)]
         let hrs = (0..<600).map { hr(start + $0) }
-        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 840) }
+        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 330, src: 76) }
         let w5 = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop5)
-        XCTAssertEqual(w5.droppedOutOfRange, 600, "under /100 the 4.0 worn raw reads ~8 °C, all out of range")
+        XCTAssertEqual(w5.droppedOutOfRange, 600, "under /100 the 4.0 worn raw reads ~3 °C, all out of range")
         XCTAssertTrue(w5.isAbsent)
         let w4 = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4)
         XCTAssertEqual(w4.kept, 600)
         XCTAssertFalse(w4.isAbsent)
     }
 
-    // MARK: - per-device worn anchor, end-to-end (#938 second capture)
+    // MARK: - WHOOP 4.0 @76 source tag (#2945)
 
-    /// A second real 4.0 strap: worn raws ~1250–1330 (nightly mean raw ~1290). Under the GLOBAL 826 anchor
-    /// those map to ~54–58 °C, all failing the 28–42 °C worn gate (kept=0, no mean). With the device's OWN
-    /// learned anchor the worn band lands ~33 °C and the night is kept.
-    func testHighRegisterDeviceKeptWithLearnedAnchor() throws {
+    /// Legacy 4.0 rows (banked from @72, `src == nil`) never enter the mean: all counted out of range.
+    func testWhoop4LegacySrcNilRowsExcluded() {
         let start = 20_000_000
         let sess = [session(start: start, durSec: 600)]
         let hrs = (0..<600).map { hr(start + $0) }
-        // 600 worn samples sweeping raw 1250..1329 (nightly mean ~1290), a whole session inside worn seconds.
-        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 1250 + ($0 % 80)) }
-        let anchor = try XCTUnwrap(Whoop4SkinTemp.deviceAnchorRaw(temps.map { $0.raw }))
-        // GLOBAL anchor (nil → 826): every worn raw maps to ~54–58 °C, all out of range → absent.
-        XCTAssertNil(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: nil))
-        // LEARNED anchor: kept, and the mean sits in the plausible worn band ≈ 33 °C.
-        let mean = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: anchor))
-        XCTAssertGreaterThan(mean, 28.0)
-        XCTAssertLessThan(mean, 42.0)
-        XCTAssertEqual(mean, 33.0, accuracy: 1.5)
+        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 330) }  // src nil = legacy @72
+        let f = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4)
+        XCTAssertEqual(f.droppedOutOfRange, 600)
+        XCTAssertEqual(f.kept, 0)
+        XCTAssertTrue(f.isAbsent)
+        XCTAssertNil(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4))
     }
 
-    /// Two nights whose raw means differ by +20, converted with the SAME window-wide anchor → nightly °C
-    /// means differ by exactly +1.0 (20 × 0.05 slope). This is WHY the anchor is window-wide, not per-night:
-    /// the shared constant offset cancels, leaving the true cross-night deviation intact.
-    func testDeviationPreservedAcrossNightsWithSameAnchor() throws {
-        let anchor = 1290.0
-        func nightMean(_ startTs: Int, raw: Int) throws -> Double {
-            let sess = [session(start: startTs, durSec: 600)]
-            let hrs = (0..<600).map { hr(startTs + $0) }
-            let temps = (0..<600).map { SkinTempSample(ts: startTs + $0, raw: raw) }
-            return try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: anchor))
-        }
-        let n1 = try nightMean(21_000_000, raw: 1290)
-        let n2 = try nightMean(22_000_000, raw: 1310) // +20 raw
-        XCTAssertEqual(n2 - n1, 1.0, accuracy: 1e-9)
-    }
-
-    /// Byte-compat: WHOOP4 with anchorRaw=nil and reporter-band raws (~826) produces the IDENTICAL mean as
-    /// the explicit global anchor (`Whoop4SkinTemp.anchorRaw`=826) — the pre-per-device behaviour.
-    func testWhoop4NilAnchorByteIdenticalToGlobal() throws {
-        let start = 23_000_000
+    /// 4.0 `src == 76` worn raws 330 → mean exactly 33.0 °C (raw/10).
+    func testWhoop4Src76WornRawsGiveMean33() throws {
+        let start = 21_000_000
         let sess = [session(start: start, durSec: 600)]
         let hrs = (0..<600).map { hr(start + $0) }
-        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 826) }
-        let nilAnchor = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: nil))
-        let explicitGlobal = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: Whoop4SkinTemp.anchorRaw))
-        XCTAssertEqual(nilAnchor, 33.0, accuracy: 1e-9) // raw 826 → exactly the 33.0 °C anchor
-        XCTAssertEqual(nilAnchor, explicitGlobal, accuracy: 1e-12)
-    }
-
-    /// WHOOP5 is unchanged by the anchor parameter: a centidegree night is byte-identical with or without one.
-    func testWhoop5IgnoresAnchor() throws {
-        let start = 24_000_000
-        let sess = [session(start: start, durSec: 600)]
-        let hrs = (0..<600).map { hr(start + $0) }
-        let temps = (0..<600).map { skin(start + $0, rawX100: 3400) } // 34 °C centidegrees
-        let noAnchor = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop5, anchorRaw: nil))
-        let withAnchor = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop5, anchorRaw: 1290.0))
-        XCTAssertEqual(noAnchor, 34.0, accuracy: 1e-9)
-        XCTAssertEqual(noAnchor, withAnchor, accuracy: 1e-12)
-    }
-
-    /// Doff-floor (509) and pegged-saturation (2047) samples on a WHOOP4 night count as `droppedOutOfRange`
-    /// (dropped BEFORE the anchor map) and the four buckets + kept still sum to totalSamples.
-    func testWhoop4FloorAndSaturationCountAsOutOfRange() throws {
-        let start = 25_000_000
-        let sess = [session(start: start, durSec: 900)]
-        let hrs = (0..<900).map { hr(start + $0) }
-        let worn = (0..<600).map { SkinTempSample(ts: start + $0, raw: 1290) }      // in-band worn
-        let floor = (600..<750).map { SkinTempSample(ts: start + $0, raw: 509) }    // no-contact floor
-        let pegged = (750..<900).map { SkinTempSample(ts: start + $0, raw: 2047) }  // 11-bit saturation
-        let temps = worn + floor + pegged
-        let anchor = try XCTUnwrap(Whoop4SkinTemp.deviceAnchorRaw(temps.map { $0.raw })) // learned from the 600 in-band raws
-        let f = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: anchor)
-        XCTAssertEqual(f.totalSamples, 900)
-        XCTAssertEqual(f.droppedOutOfRange, 300) // 150 floor + 150 saturation, out of the plausible worn ADC band
-        XCTAssertEqual(f.kept, 600)
-        XCTAssertEqual(f.droppedNotWorn + f.droppedOutOfWindow + f.droppedOutOfRange + f.kept, f.totalSamples)
+        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 330, src: 76) }
+        let mean = try XCTUnwrap(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps, family: .whoop4))
+        XCTAssertEqual(mean, 33.0, accuracy: 1e-9)
     }
 
     // MARK: - seed → deviation (skin_temp baseline)
@@ -406,38 +349,26 @@ final class SkinTempAnalyticsTests: XCTestCase {
         XCTAssertGreaterThan(dev, 0.5, "a +0.8 °C night must read as a clear positive deviation")
     }
 
-    /// #skin-diag: WHOOP 4.0 raw-band + resolved-anchor visibility. A worn night whose raws sit at 1290
-    /// (in the 550–2040 worn band) maps to ~56 °C under the GLOBAL 826 anchor → every worn sample fails the
-    /// 28–42 °C gate (absent), but to 33 °C under the per-device anchor → kept. The new fields surface the
-    /// raw band + which anchor resolved. Twin of Kotlin funnelSurfacesRawBandAndResolvedAnchorWhoop4.
+    /// #skin-diag: WHOOP 4.0 raw-band visibility. A worn @76 night whose raws sit at 330 surfaces the raw
+    /// band and is kept at 33 °C. Twin of Kotlin funnelSurfacesRawBandAndResolvedAnchorWhoop4.
     func testFunnelSurfacesRawBandAndResolvedAnchorWhoop4() {
         let start = 10_000_000
         let sess = [session(start: start, durSec: 600)]
         let hrs = (0..<600).map { hr(start + $0) }
-        let temps = (0..<600).map { skin(start + $0, rawX100: 1290) }
+        let temps = (0..<600).map { SkinTempSample(ts: start + $0, raw: 330, src: 76) }
 
-        // Global 826 fallback (no anchor passed): p50 1290 → ~56 °C → all out of range, mean absent.
-        let g = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4)
-        XCTAssertEqual(g.rawMin, 1290)
-        XCTAssertEqual(g.rawMedian, 1290)
-        XCTAssertEqual(g.rawMax, 1290)
-        XCTAssertEqual(g.inBandCount, 600)
-        XCTAssertEqual(g.resolvedAnchorRaw, Whoop4SkinTemp.anchorRaw)
-        XCTAssertGreaterThan(g.medianMappedC ?? 0, 42.0)
-        XCTAssertEqual(g.droppedOutOfRange, 600)
-        XCTAssertTrue(g.isAbsent)
-        XCTAssertTrue(g.summary.contains("skin-temp-raw: raw[min=1290 p50=1290 max=1290]"), g.summary)
-
-        // Per-device anchor 1290: p50 → 33 °C → in range → kept, mean present.
-        let d = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4, anchorRaw: 1290)
-        XCTAssertEqual(d.resolvedAnchorRaw, 1290)
-        XCTAssertEqual(d.medianMappedC ?? 0, 33.0, accuracy: 0.01)
+        let d = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps, family: .whoop4)
+        XCTAssertEqual(d.rawMin, 330)
+        XCTAssertEqual(d.rawMedian, 330)
+        XCTAssertEqual(d.rawMax, 330)
+        XCTAssertTrue(d.summary.contains("skin-temp-raw: raw[min=330 p50=330 max=330]"), d.summary)
+        XCTAssertEqual(d.mean ?? 0, 33.0, accuracy: 0.01)
         XCTAssertEqual(d.kept, 600)
         XCTAssertFalse(d.isAbsent)
     }
 
     /// #skin-diag: the new observation fields never perturb the gate/mean — a kept-path night's mean stays
-    /// byte-identical to `wornNightlySkinTempC`, and 5/MG carries no anchor.
+    /// byte-identical to `wornNightlySkinTempC`.
     func testFunnelRawBandFieldsDoNotChangeMean() {
         let start = 11_000_000
         let sess = [session(start: start, durSec: 600)]
@@ -445,7 +376,6 @@ final class SkinTempAnalyticsTests: XCTestCase {
         let temps = (0..<600).map { skin(start + $0, rawX100: 3400) }
         let f = AnalyticsEngine.skinTempFunnel(sess, hr: hrs, skinTemp: temps)  // whoop5 default
         XCTAssertEqual(AnalyticsEngine.wornNightlySkinTempC(sess, hr: hrs, skinTemp: temps), f.mean)
-        XCTAssertNil(f.resolvedAnchorRaw, "5/MG centidegree path has no anchor")
         XCTAssertEqual(f.rawMedian, 3400)
     }
 }

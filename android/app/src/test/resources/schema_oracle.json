@@ -50,9 +50,11 @@
     "v46-lift-log",
     "v47-rr-whoop5-fill",
     "v48-ecg-waveform",
-    "v49-step-counter-raw"
+    "v49-step-counter-raw",
+    "v50-skintemp-src"
   ],
   "divergenceReasons": {
+    "skin-temp-src-ios-first": "skinTempSample.src (GRDB v50-skintemp-src, #2945) tags the WHOOP 4.0 source byte of `raw` (76 = real skin temp, NULL = legacy @72 rows). Nullable and additive; the Room twin is a follow-up, so the column is absent there until it lands.",
     "android-orphan-synced-column": "REAL COLUMN DRIFT: `synced` exists on Android only. GRDB's v10 note is explicit that stepSample gets no `synced` column ('unused; see StreamStore'), and v12's ppgHrSample never had one either; the Room entities copied the flag from the older per-second entities. Nothing reads it on Android \u2014 the per-row upload flag belongs to an upload path that does not exist there \u2014 so it is dead width, not divergent data. Removing it needs a Room table rebuild.",
     "battery-alter-append-order": "REAL COLUMN-ORDER DRIFT (CLAUDE.md: 'column order in a Room CREATE TABLE must match the entity field order'). GRDB appended `synced` (v5) then `charging` (v6) with ALTER TABLE, which can only append; the Room entity declares `charging` before `synced`. Same columns, same types, different positions \u2014 so any positional copy (INSERT INTO battery SELECT * FROM \u2026) swaps them. Fixing it means reordering the Room entity's fields, which changes Room's identity hash and therefore needs a version bump plus a no-op migration.",
     "grdb-boolean-affinity": "GRDB's .boolean column type is declared BOOLEAN, which SQLite gives NUMERIC affinity; Room maps Kotlin Boolean to INTEGER. For the 0/1 values both sides write, NUMERIC and INTEGER affinity store bit-identical INTEGERs, so a .noopbak round-trips. Closing it means a GRDB table rebuild.",
@@ -2000,6 +2002,15 @@
           "affinity": "INTEGER",
           "notNull": false,
           "default": null
+        }
+     ,
+        {
+          "name": "src",
+          "affinity": "INTEGER",
+          "notNull": false,
+          "default": null,
+          "androidAbsent": true,
+          "divergence": "skin-temp-src-ios-first"
         }
       ],
       "primaryKey": [

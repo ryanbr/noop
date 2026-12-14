@@ -360,7 +360,8 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
             if let raw = p["skin_temp_raw"]?.intValue {
                 out.skinTemp.append(SkinTempSample(ts: ts, raw: raw,
                                                    aux1Raw: p["temp_aux_1_raw"]?.intValue,
-                                                   aux2Raw: p["temp_aux_2_raw"]?.intValue))
+                                                   aux2Raw: p["temp_aux_2_raw"]?.intValue,
+                                                   src: family == .whoop4 ? 76 : nil))  // #2945 version tag
             }
             // #2945: WHOOP 4.0 v24 frame-92 counter, stored raw for a later fit; never steps. The key
             // only exists in the v24 schema, so 5/MG adds nothing here.

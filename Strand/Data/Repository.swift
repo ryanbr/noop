@@ -2138,9 +2138,11 @@ final class Repository: ObservableObject {
                 }
             }.value
         case .skinTemp:
-            let s = (try? await store.skinTempSamples(deviceId: source, from: from, to: to, limit: 200_000)) ?? []
-            return await Task.detached(priority: .utility) {
-                // #938: family-aware raw→°C — 5/MG centidegrees (raw/100, #156), 4.0 v24 raw ADC map.
+            var s = (try? await store.skinTempSamples(deviceId: source, from: from, to: to, limit: 200_000)) ?? []
+            // #2945: a 4.0 plots only @76 rows, and only while its default-off switch is on.
+            if family == .whoop4 { s = Whoop4SkinTemp.enabled ? s.filter { $0.src == 76 } : [] }
+            return await Task.detached(priority: .utility) { [s] in
+                // #938/#2945: family-aware raw→°C — 5/MG centidegrees (raw/100, #156), 4.0 v24 @76 raw/10.
                 s.map { Self.timelinePoint($0.ts, skinTempCelsius(raw: $0.raw, family: family)) }
             }.value
         case .respiration:

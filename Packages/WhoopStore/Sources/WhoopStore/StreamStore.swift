@@ -365,14 +365,14 @@ extension WhoopStore {
             }
             // `aux1Raw`/`aux2Raw` (v31) are the two auxiliary thermal channels riding the same v18 record
             // as the primary reading. nil (a WHOOP 4.0, or a byte that failed the decoder's thermal gate)
-            // stores SQL NULL, so an absent channel stays absent.
+            // stores SQL NULL, so an absent channel stays absent. `src` (v50, #2945): 76 for WHOOP 4.0 @76 rows.
             if !streams.skinTemp.isEmpty {
                 let stmt = try db.cachedStatement(sql: """
-                    INSERT INTO skinTempSample (deviceId, ts, raw, aux1Raw, aux2Raw) VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO skinTempSample (deviceId, ts, raw, aux1Raw, aux2Raw, src) VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(deviceId, ts) DO NOTHING
                     """)
                 for s in streams.skinTemp {
-                    try stmt.execute(arguments: [deviceId, s.ts, s.raw, s.aux1Raw, s.aux2Raw])
+                    try stmt.execute(arguments: [deviceId, s.ts, s.raw, s.aux1Raw, s.aux2Raw, s.src])
                     skin += db.changesCount
                 }
             }

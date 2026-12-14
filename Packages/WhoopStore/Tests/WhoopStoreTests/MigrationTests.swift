@@ -216,6 +216,17 @@ final class MigrationTests: XCTestCase {
         XCTAssertTrue(cols.contains("peripheralId"), "pairedDevice missing v16 peripheralId column")
     }
 
+    /// v50 adds the nullable `src` version tag to skinTempSample (#2945): 76 round-trips, legacy rows read nil.
+    func testV50AddsSrcColumnToSkinTempSample() async throws {
+        let store = try await WhoopStore.inMemory()
+        let cols = try await store.columnNamesForTest(table: "skinTempSample")
+        XCTAssertTrue(cols.contains("src"), "skinTempSample missing v50 src column")
+        _ = try await store.insert(Streams(skinTemp: [SkinTempSample(ts: 100, raw: 330, src: 76),
+                                                  SkinTempSample(ts: 101, raw: 700)]), deviceId: "dev1")
+        let rows = try await store.skinTempSamples(deviceId: "dev1", from: 0, to: 200, limit: 10)
+        XCTAssertEqual(rows.map(\.src), [76, nil])
+    }
+
     /// v26 heals `efficiency` values stored on the 0-100 percent scale (written by the pre-fix Oura API
     /// importer AND the pre-fix WHOOP CSV importer, under any deviceId) back to NOOP's 0-1 fraction
     /// convention. UPDATE-only: seed rows at the v25 schema (i.e. BEFORE v26 has run), then apply the

@@ -27,7 +27,7 @@ public enum AnalyzeRecentDayCache {
     /// could not say why. `rrAlias5` is called out separately because it is the one input computed ONCE
     /// per pass and folded into all 21 keys, so it alone can turn a single flip into a total miss.
     ///
-    /// Keys are `owner|hrCount:hrMaxTs:anchor:detail|streams`, so the segment that differs names the
+    /// Keys are `owner|hrCount:hrMaxTs:detail|streams`, so the segment that differs names the
     /// cause. Pure, and pinned by the same table of cases as the Kotlin twin.
     public static func missReason(cachedKey: String, freshKey: String) -> String {
         if cachedKey == freshKey { return "none" }
@@ -45,10 +45,6 @@ public enum AnalyzeRecentDayCache {
     /// - `hrCount` / `hrMaxTs`: the night-window HR fingerprint (row count + newest timestamp) — the SAME
     ///   change witness the whole-pass gate at the top of `analyzeRecent` already trusts, applied here at
     ///   day granularity. Any new/removed HR row moves one of the two.
-    /// - `skinAnchorRaw`: the WHOOP 4.0 window-wide skin-temp anchor (nil for a 5/MG, or when unresolved).
-    ///   It is window-wide, so a re-anchor caused by *another* night's skin data shifts this night's skin
-    ///   conversion without moving this night's HR fingerprint — folding it in makes that invalidate reuse.
-    ///   Encoded by raw bit-pattern so the equality check is exact and locale-free.
     /// - `owner`: the resolved owning device id the fingerprint was measured against. The fingerprint is
     ///   already device-scoped, so this is belt-and-suspenders for the **multi-strap** case (a user with
     ///   both a 4.0 and a 5/MG): when a day's resolved owner flips between straps, keying on the owner makes
@@ -67,7 +63,7 @@ public enum AnalyzeRecentDayCache {
     /// Inputs that feed `analyzeDay` but are pass-global rather than per-day (profile, baselines1, sleep
     /// need / consistency, habitual midsleep, tz, stager toggles) are NOT in this key — the engine drops the
     /// whole cache when its pass config signature changes, which covers them.
-    public static func cacheKey(owner: String, hrCount: Int, hrMaxTs: Int, skinAnchorRaw: Double?,
+    public static func cacheKey(owner: String, hrCount: Int, hrMaxTs: Int,
                                 streams: String,
                                 // #1575: whether this day is the one that emits the PER-WINDOW HRV detail
                                 // (`dayStart == nowLocalMidnight`). Now that an active trace no longer
@@ -79,7 +75,6 @@ public enum AnalyzeRecentDayCache {
                                 // freshly-scored one. Costs one day's re-score per rollover, and only while
                                 // a trace mode is on.
                                 hrvWindowDetail: Bool) -> String {
-        let anchor = skinAnchorRaw.map { String($0.bitPattern) } ?? "nil"
-        return "\(owner)|\(hrCount):\(hrMaxTs):\(anchor):\(hrvWindowDetail ? "d" : "s")|\(streams)"
+        return "\(owner)|\(hrCount):\(hrMaxTs):\(hrvWindowDetail ? "d" : "s")|\(streams)"
     }
 }

@@ -56,7 +56,7 @@
       "gravity_mag": 9, "heart_rate": 11, "heart_rate_alt": 4,
       "hist_version": 16, "hr_quality_flags": 4, "motion_wear_quality": 1, "onwrist": 2,
       "optical_amp_a": 4, "optical_amp_b": 4, "optical_baseline_a": 4, "optical_baseline_b": 4,
-      "record_index": 3, "resp_rate_raw": 1, "rr_count": 7, "rr_intervals": 11, "rr_packed": 1,
+      "record_index": 3, "raw_72": 1, "resp_rate_raw": 1, "rr_count": 7, "rr_intervals": 11, "rr_packed": 1,
       "skin_temp_raw": 5, "sleep_state": 2, "spo2_ir": 1, "spo2_red": 1, "status_word": 1,
       "status_word_1": 2, "status_word_2": 2, "step_cadence": 1, "step_motion_counter": 1,
       "temp_aux_1_raw": 2, "temp_aux_2_raw": 2, "unix": 16, "unknown_f32_113": 1,
@@ -111,7 +111,8 @@
         "rr_intervals": [850],
         "spo2_red": 18000,
         "spo2_ir": 17000,
-        "skin_temp_raw": 900,
+        "raw_72": 900,
+        "skin_temp_raw": 100,
         "resp_rate_raw": 3000,
         "gravity_mag": 1.0
       }
