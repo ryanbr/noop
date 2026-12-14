@@ -4144,7 +4144,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 900,
 "raw": "8403",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -4425,7 +4425,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 901,
 "raw": "8503",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -4706,7 +4706,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 902,
 "raw": "8603",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -4987,7 +4987,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 903,
 "raw": "8703",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -5268,7 +5268,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 904,
 "raw": "8803",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -5549,7 +5549,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 905,
 "raw": "8903",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -5830,7 +5830,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 906,
 "raw": "8a03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -6111,7 +6111,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 907,
 "raw": "8b03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -6392,7 +6392,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 908,
 "raw": "8c03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -6673,7 +6673,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 909,
 "raw": "8d03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -6954,7 +6954,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 910,
 "raw": "8e03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -7235,7 +7235,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 911,
 "raw": "8f03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -7516,7 +7516,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 912,
 "raw": "9003",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -7797,7 +7797,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 913,
 "raw": "9103",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -8078,7 +8078,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 914,
 "raw": "9203",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -8359,7 +8359,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 915,
 "raw": "9303",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -8640,7 +8640,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 916,
 "raw": "9403",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -8921,7 +8921,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 917,
 "raw": "9503",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -9202,7 +9202,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 918,
 "raw": "9603",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -9483,7 +9483,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 919,
 "raw": "9703",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -9764,7 +9764,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 920,
 "raw": "9803",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -10045,7 +10045,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 921,
 "raw": "9903",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -10326,7 +10326,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 922,
 "raw": "9a03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -10607,7 +10607,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 923,
 "raw": "9b03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -10888,7 +10888,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 924,
 "raw": "9c03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -11169,7 +11169,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 925,
 "raw": "9d03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -11450,7 +11450,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 926,
 "raw": "9e03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -11731,7 +11731,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 927,
 "raw": "9f03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -12012,7 +12012,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 928,
 "raw": "a003",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -12293,7 +12293,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 929,
 "raw": "a103",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -12574,7 +12574,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 930,
 "raw": "a203",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -12855,7 +12855,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 931,
 "raw": "a303",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -13136,7 +13136,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 932,
 "raw": "a403",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -13417,7 +13417,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 933,
 "raw": "a503",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -13698,7 +13698,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 934,
 "raw": "a603",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -13979,7 +13979,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 935,
 "raw": "a703",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -14260,7 +14260,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 936,
 "raw": "a803",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -14541,7 +14541,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 937,
 "raw": "a903",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -14822,7 +14822,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 938,
 "raw": "aa03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -15103,7 +15103,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 939,
 "raw": "ab03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -15384,7 +15384,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 940,
 "raw": "ac03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -15665,7 +15665,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 941,
 "raw": "ad03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -15946,7 +15946,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 942,
 "raw": "ae03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -16227,7 +16227,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 943,
 "raw": "af03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -16508,7 +16508,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 944,
 "raw": "b003",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -16789,7 +16789,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 945,
 "raw": "b103",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -17070,7 +17070,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 946,
 "raw": "b203",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -17351,7 +17351,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 947,
 "raw": "b303",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -17632,7 +17632,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 948,
 "raw": "b403",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -17913,7 +17913,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 949,
 "raw": "b503",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -18194,7 +18194,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 950,
 "raw": "b603",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -18475,7 +18475,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 951,
 "raw": "b703",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -18756,7 +18756,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 952,
 "raw": "b803",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -19037,7 +19037,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 953,
 "raw": "b903",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -19318,7 +19318,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 954,
 "raw": "ba03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -19599,7 +19599,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 955,
 "raw": "bb03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -19880,7 +19880,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 956,
 "raw": "bc03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -20161,7 +20161,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 957,
 "raw": "bd03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -20442,7 +20442,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 958,
 "raw": "be03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"
@@ -20723,7 +20723,7 @@
 "off": 72,
 "len": 2,
 "name": "raw_72",
-"cat": "unknown",
+"cat": "raw",
 "value": 959,
 "raw": "bf03",
 "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"

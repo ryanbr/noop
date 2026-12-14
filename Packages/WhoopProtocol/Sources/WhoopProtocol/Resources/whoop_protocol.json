@@ -130,7 +130,7 @@
             {"off": 64, "len": 4, "dtype": "f32", "name": "gravity2_z", "cat": "accel", "note": "2nd accel/gravity triplet (g)"},
             {"off": 68, "len": 2, "dtype": "u16", "name": "spo2_red", "cat": "spo2", "note": "raw ADC; SpO2 % computed server-side"},
             {"off": 70, "len": 2, "dtype": "u16", "name": "spo2_ir", "cat": "spo2", "note": "raw ADC; SpO2 % computed server-side"},
-            {"off": 72, "len": 2, "dtype": "u16", "name": "raw_72", "cat": "unknown", "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"},
+            {"off": 72, "len": 2, "dtype": "u16", "name": "raw_72", "cat": "raw", "note": "u16; NOT skin temp (#2945): jumps to ~700 within seconds of donning, no thermal warm-up"},
             {"off": 74, "len": 2, "dtype": "u16", "name": "ambient", "cat": "optical", "note": "ambient light ADC"},
             {"off": 76, "len": 2, "dtype": "u16", "name": "skin_temp_raw", "cat": "temp", "note": "°C = raw/10 (#2945): thermal warm-up curve after donning; baseline-relative use only"},
             {"off": 78, "len": 2, "dtype": "u16", "name": "led_drive_2", "cat": "optical"},
