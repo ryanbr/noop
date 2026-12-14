@@ -10,7 +10,15 @@ import WhoopProtocol
 /// 2. `.preWake` fallback: the final 5 minutes before the session end (wake), when no deep segment of
 ///    ≥ 5 minutes exists.
 /// 3. nil: the night is shorter than 5 minutes, or the chosen window has less than 60% beat coverage
-///    (clean NN intervals summing to < 180 s), so no value is invented from a gap.
+///    (clean NN intervals summing to < 180 s) or fewer than 200 clean NN intervals (180 s at a low heart
+///    rate is too few beats), so no value is invented from a gap.
+/// 4. The two window types are NOT interchangeable (SWS is vagal-dominant; pre-wake is often REM/light and
+///    lower). Baselines are kept per type: `lnZScore` compares a night only with prior nights of the SAME
+///    type and returns nil when tonight's type is not the history's strict majority (board, Okafor).
+/// 5. With LT correction on, the window is cleaned through the same LT path as the baseline nights, and a
+///    night LT flags low-quality is marked so the baseline excludes it (board, Ravi).
+/// OPEN (board, Lind): wrist SWS staging is weak. If co-wear shows lastDeep overlaps the reference Deep on
+/// < 50% of nights, the frozen definition falls back to preWake only.
 /// RMSSD uses the existing gap-aware clean (range filter + Malik ectopic rejection) so a difference is
 /// never taken across a dropped beat. Callers log `logLine` so every value states which window it used.
 public enum NightlyHRVWindow {
@@ -19,6 +27,7 @@ public enum NightlyHRVWindow {
 
     public static let windowSeconds = 300
     public static let minCoverage = 0.6
+    public static let minBeats = 200
 
     public enum Source: String, Equatable, Sendable { case lastDeep, preWake }
 
@@ -28,8 +37,10 @@ public enum NightlyHRVWindow {
         public let start: Int
         public let end: Int
         public let beats: Int
+        /// LT flagged this window low-quality (only ever true with artifact correction on).
+        public let lowQuality: Bool
         public var logLine: String {
-            "nightly-hrv window=\(source.rawValue) [\(start),\(end)) beats=\(beats) rmssd=\(String(format: "%.1f", rmssd))ms"
+            "nightly-hrv window=\(source.rawValue) [\(start),\(end)) beats=\(beats) rmssd=\(String(format: "%.1f", rmssd))ms lowQuality=\(lowQuality)"
         }
     }
 
@@ -47,14 +58,34 @@ public enum NightlyHRVWindow {
 
     /// RMSSD over the selected window, or nil (short night / insufficient coverage).
     public static func evaluate(rr: [RRInterval], stages: [StageSegment],
-                                sessionStart: Int, sessionEnd: Int) -> Result? {
+                                sessionStart: Int, sessionEnd: Int, artifactCorrection: Bool = false) -> Result? {
         guard let w = selectWindow(stages: stages, sessionEnd: sessionEnd, sessionStart: sessionStart) else {
             return nil
         }
-        let raw = rr.filter { $0.ts >= w.start && $0.ts < w.end }.map { Double($0.rrMs) }
+        var raw = rr.filter { $0.ts >= w.start && $0.ts < w.end }.map { Double($0.rrMs) }
+        var lowQuality = false
+        if artifactCorrection {
+            let c = HRVAnalyzer.correctArtifacts(raw)
+            raw = c.rr; lowQuality = c.lowQuality
+        }
         let clean = HRVAnalyzer.cleanRRGapAware(raw)
-        guard clean.nn.reduce(0, +) >= minCoverage * Double(windowSeconds) * 1000,
+        guard clean.nn.count >= minBeats,
+              clean.nn.reduce(0, +) >= minCoverage * Double(windowSeconds) * 1000,
               let rmssd = HRVAnalyzer.rmssdGapAware(clean.nn, clean.contiguous) else { return nil }
-        return Result(rmssd: rmssd, source: w.source, start: w.start, end: w.end, beats: clean.nn.count)
+        return Result(rmssd: rmssd, source: w.source, start: w.start, end: w.end, beats: clean.nn.count,
+                      lowQuality: lowQuality)
+    }
+
+    /// Per-type baseline (board, Okafor): ln-RMSSD z of tonight against prior nights of the SAME window
+    /// type only, via `HRVReadiness.lnZScore`. nil when tonight's type is not the strict majority of the
+    /// valid history (a type flip would inject a fake swing), or when lnZScore itself returns nil.
+    /// Low-quality nights (LT on) are excluded from the baseline.
+    public static func lnZScore(tonight: Result, history: [Result?]) -> Double? {
+        let valid = history.compactMap { $0 }
+        let same = valid.filter { $0.source == tonight.source }.count
+        guard same * 2 > valid.count else { return nil }
+        let sameType = history.map { r -> Result? in r?.source == tonight.source ? r : nil }
+        return HRVReadiness.lnZScore(tonight: tonight.rmssd, history: sameType.map { $0?.rmssd },
+                                     lowQuality: sameType.map { $0?.lowQuality ?? false })
     }
 }

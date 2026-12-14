@@ -58,4 +58,63 @@ final class NightlyHRVWindowTests: XCTestCase {
         let rr = beats(from: end - 100, to: end, a: 10)
         XCTAssertNil(NightlyHRVWindow.evaluate(rr: rr, stages: [], sessionStart: t0, sessionEnd: end))
     }
+
+    /// ≥200 clean NN: 150 beats at 2 s spacing (RR ~1.9 s) cover 285 s (> 60%) but are too few beats.
+    func testFewerThan200BeatsGivesNilEvenWithCoverage() {
+        let end = t0 + 3600
+        let rr = stride(from: end - 300, to: end, by: 2).map {
+            RRInterval(ts: $0, rrMs: 1900 + (($0 / 2) % 2 == 0 ? 10 : -10), srcChannel: nil)
+        }
+        XCTAssertNil(NightlyHRVWindow.evaluate(rr: rr, stages: [], sessionStart: t0, sessionEnd: end))
+    }
+
+    private func result(_ rmssd: Double, _ source: NightlyHRVWindow.Source, lowQuality: Bool = false) -> NightlyHRVWindow.Result {
+        NightlyHRVWindow.Result(rmssd: rmssd, source: source, start: 0, end: 300, beats: 300, lowQuality: lowQuality)
+    }
+
+    /// Okafor: lastDeep and preWake are not interchangeable. A night whose type is not the history's
+    /// strict majority gets no z, so a type flip cannot inject a fake swing.
+    func testTypeFlipAgainstTheBaselineGivesNil() {
+        let deepHistory = (0..<10).map { _ in result(60, .lastDeep) as NightlyHRVWindow.Result? }
+        XCTAssertNotNil(NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: deepHistory))
+        XCTAssertNil(NightlyHRVWindow.lnZScore(tonight: result(35, .preWake), history: deepHistory))
+        let tied = (0..<10).map { i in result(60, i % 2 == 0 ? .lastDeep : .preWake) as NightlyHRVWindow.Result? }
+        XCTAssertNil(NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: tied), "no strict majority")
+    }
+
+    /// The baseline uses only same-type nights: mixed-in preWake nights (lower RMSSD) do not move it.
+    func testBaselineUsesOnlySameTypeNights() {
+        var mixed = (0..<8).map { i in result(60 + Double(i % 3), .lastDeep) as NightlyHRVWindow.Result? }
+        mixed += [result(30, .preWake), result(30, .preWake)]
+        let pure = Array(mixed.prefix(8)) + [nil, nil]
+        XCTAssertEqual(NightlyHRVWindow.lnZScore(tonight: result(61, .lastDeep), history: mixed)!,
+                       NightlyHRVWindow.lnZScore(tonight: result(61, .lastDeep), history: pure)!, accuracy: 1e-12)
+    }
+
+    /// Ravi: with LT on, the window goes through the same LT clean as the baseline nights, and an LT
+    /// low-quality night is excluded from the baseline.
+    func testArtifactCorrectionUsesTheLTPathAndExcludesLowQualityNights() {
+        let end = t0 + 3600
+        var rr = beats(from: end - 300, to: end, a: 10)
+        // Split every 20th beat in two (extra beats, ~5% of the window): LT merges them back.
+        var withExtras: [RRInterval] = []
+        for (i, b) in rr.enumerated() {
+            if i % 20 == 10 {
+                withExtras += [RRInterval(ts: b.ts, rrMs: b.rrMs * 4 / 10, srcChannel: nil),
+                               RRInterval(ts: b.ts, rrMs: b.rrMs * 6 / 10, srcChannel: nil)]
+            } else { withExtras.append(b) }
+        }
+        rr = withExtras
+        let lt = NightlyHRVWindow.evaluate(rr: rr, stages: [], sessionStart: t0, sessionEnd: end, artifactCorrection: true)!
+        let expected = HRVAnalyzer.cleanRRGapAware(HRVAnalyzer.correctArtifacts(rr.map { Double($0.rrMs) }).rr)
+        XCTAssertEqual(lt.rmssd, HRVAnalyzer.rmssdGapAware(expected.nn, expected.contiguous)!, accuracy: 1e-12,
+                       "same LT → gap-aware clean path as the baseline")
+        let off = NightlyHRVWindow.evaluate(rr: rr, stages: [], sessionStart: t0, sessionEnd: end)!
+        XCTAssertFalse(off.lowQuality, "lowQuality is only ever set with LT on")
+        var hist = (0..<10).map { _ in result(60, .lastDeep) as NightlyHRVWindow.Result? }
+        hist[9] = result(20, .lastDeep, lowQuality: true)
+        let clean = Array(hist.prefix(9)) + [nil]
+        XCTAssertEqual(NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: hist)!,
+                       NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: clean)!, accuracy: 1e-12)
+    }
 }
