@@ -72,7 +72,10 @@ public struct AppleHealthImporter {
             guard let xmlURL = findExportXML(inFolder: url) else {
                 throw ImportError.missingEntry("export.xml")
             }
-            return try importXML(at: xmlURL)
+            var result = try importXML(at: xmlURL)
+            AppleHealthRoutes.attach(to: &result,
+                                     reader: AppleHealthRoutes.folderReader(root: xmlURL.deletingLastPathComponent()))
+            return result
         }
 
         let ext = url.pathExtension.lowercased()
@@ -165,7 +168,9 @@ public struct AppleHealthImporter {
         }
         try? handle.close()
 
-        return try importXML(at: tmp)
+        var result = try importXML(at: tmp)
+        AppleHealthRoutes.attach(to: &result, reader: AppleHealthRoutes.zipReader(archive))
+        return result
     }
 
     // MARK: - Core parse
@@ -349,6 +354,10 @@ final class HealthXMLDelegate: NSObject, XMLParserDelegate {
             case "WorkoutStatistics":
                 // iOS 16+ nests per-workout energy/distance/HR here (was <Workout> attributes on iOS <=15).
                 handleWorkoutStatistics(attributeDict)
+
+            case "FileReference":
+                // #1205: <Workout><WorkoutRoute><FileReference path=…/></WorkoutRoute></Workout>
+                if pendingWorkout != nil, let path = attributeDict["path"] { pendingWorkout?.routeFile = path }
 
             default:
                 break
