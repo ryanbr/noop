@@ -103,6 +103,9 @@ public struct HealthWorkout: Sendable, Equatable {
     public var end: Date
     public var tzOffsetMin: Int
     public var sourceName: String?
+    /// #1205: the `<WorkoutRoute><FileReference path=…>` inside this `<Workout>`, raw as exported
+    /// (e.g. "/workout-routes/route_2021-07-21_6.17pm.gpx"). Untrusted: confine before use.
+    public var routeFile: String? = nil
 
     public init(
         activityType: String,
@@ -669,6 +672,11 @@ public struct AppleHealthImportResult: Sendable, Equatable {
     /// result and `samples` is empty. Defaulted to `[]` for source-compatibility
     /// with existing call sites that build a result from raw `samples`.
     public var sampleDailies: [AppleDailyAggregate]
+    /// #1205: GPS routes from `workout-routes/*.gpx`, each attached to one workout. Empty for a bare
+    /// export.xml import (no route files beside it).
+    public var routes: [AppleHealthRoute] = []
+    /// #1205: one line per route file that was skipped (unsafe path, too large, malformed, ambiguous).
+    public var routeSkips: [String] = []
 
     public init(
         samples: [HealthSample],

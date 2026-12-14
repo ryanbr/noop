@@ -85,6 +85,17 @@ enum AppleHealthImport {
         }
         let workoutsWritten = try await store.upsertWorkouts(workouts, deviceId: deviceId)
 
+        // #1205: GPS routes from workout-routes/*.gpx, keyed like the workout rows (startTs | sport).
+        // Existing routes (recorded in-app, or an earlier import) are never overwritten or evicted.
+        let routeEntries = result.routes.map { r -> (route: WorkoutRoute, startTs: Int, sport: String) in
+            let latLng = r.points.map { RouteMath.LatLng($0.lat, $0.lon) }
+            let pts = r.points.map { WorkoutRoutePoint(lat: $0.lat, lon: $0.lon, accuracyM: 0, tMs: $0.tMs) }
+            return (WorkoutRoute(polyline: RouteMath.encode(latLng), distanceM: RouteMath.totalMeters(latLng),
+                                 points: pts),
+                    Int(r.workoutStart.timeIntervalSince1970), r.activityType)
+        }
+        let routeOutcome = RouteStore.storeImported(routeEntries)
+
         // Import & Data Ingest test mode: emit the per-stage / reject / day-delta trace iff the mode is on
         // (the caller passes a non-nil `trace` only when TestCentre.active(.dataImport)). The numbers are
         // exactly the import's own parsed + persisted counts, so emission changes nothing about what saved.
@@ -95,12 +106,16 @@ enum AppleHealthImport {
                 ImportTrace.stageLine(category: "appleDaily", rowsIn: appleRows.count, rowsOut: appleWritten),
                 ImportTrace.stageLine(category: "dailyMetric", rowsIn: dm.count, rowsOut: dmWritten),
                 ImportTrace.stageLine(category: "workouts", rowsIn: workouts.count, rowsOut: workoutsWritten),
+                ImportTrace.stageLine(category: "routes", rowsIn: result.routes.count, rowsOut: routeOutcome.stored),
                 // Apple Health is tolerant: skippedSpans counts XML spans the sanitizer scrubbed / a partial
                 // parse. The aggregator drops nothing further, so droppedRows is 0 here.
                 ImportTrace.rejectLine(droppedRows: 0, skippedSpans: result.summary.skippedSpans),
                 ImportTrace.dayDeltaLine(category: "appleDaily", daysMapped: daysMapped, daysPersisted: appleWritten),
             ]
-            trace(lines)
+            // #1205: every skipped route file, and routes refused because a route already exists or the store
+            // is at its cap (the import never evicts).
+            trace(lines + result.routeSkips.map { "routes skipped: \($0)" }
+                  + ["routes kept existing=\(routeOutcome.existing) overCap=\(routeOutcome.overCap)"])
         }
 
         return result.summary

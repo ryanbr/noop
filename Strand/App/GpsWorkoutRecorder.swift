@@ -433,6 +433,29 @@ enum RouteStore {
     }
 
     /// Remove a workout's route (used when a session is deleted; keeps the side-store from leaking).
+    /// #1205: store routes IMPORTED from an Apple Health export. Never overwrites an existing key (a route
+    /// recorded in-app or by an earlier import wins, which also makes re-import a no-op), and never evicts:
+    /// once the map is at `maxRoutes`, the import loses and the rest are skipped.
+    @discardableResult
+    static func storeImported(_ entries: [(route: WorkoutRoute, startTs: Int, sport: String)],
+                              into defaults: UserDefaults = .standard)
+        -> (stored: Int, existing: Int, overCap: Int) {
+        var map = loadMap(from: defaults)
+        var stored = 0, existing = 0, overCap = 0
+        for e in entries where !e.route.polyline.isEmpty {
+            let k = key(startTs: e.startTs, sport: e.sport)
+            if map[k] != nil { existing += 1; continue }
+            if map.count >= maxRoutes { overCap += 1; continue }
+            var light = e.route
+            light.points = nil
+            map[k] = light
+            RoutePointStore.store(e.route.points, for: k, into: defaults)
+            stored += 1
+        }
+        if stored > 0, let data = encodeMap(map) { defaults.set(data, forKey: defaultsKey) }
+        return (stored, existing, overCap)
+    }
+
     static func remove(startTs: Int, sport: String, from defaults: UserDefaults = .standard) {
         var map = loadMap(from: defaults)
         RoutePointStore.remove(for: key(startTs: startTs, sport: sport), from: defaults)

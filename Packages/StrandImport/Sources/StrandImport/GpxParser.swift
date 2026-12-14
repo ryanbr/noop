@@ -53,6 +53,21 @@ enum GpxParser {
 
 // MARK: - Delegate
 
+extension GpxParser {
+    /// #1205: the raw track samples (time + point) of a GPX, for route import. nil when the parser aborted
+    /// (malformed / over the depth guard). Same XXE-safe parser settings as `parse(data:)`.
+    static func trackSamples(data: Data) -> [ActivityFileImporter.TrackSample]? {
+        let delegate = GpxDelegate()
+        let parser = XMLParser(data: BOM.stripUTF8(data))
+        parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
+        parser.externalEntityResolvingPolicy = .never
+        let ok = parser.parse()
+        guard ok, !delegate.aborted else { return nil }
+        return delegate.samples
+    }
+}
+
 private final class GpxDelegate: NSObject, XMLParserDelegate {
     var samples: [ActivityFileImporter.TrackSample] = []
     var sport: String?
