@@ -117,4 +117,14 @@ final class NightlyHRVWindowTests: XCTestCase {
         XCTAssertEqual(NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: hist)!,
                        NightlyHRVWindow.lnZScore(tonight: result(60, .lastDeep), history: clean)!, accuracy: 1e-12)
     }
+
+    func testNilRateLineFlagsPreWakeOnlyEvidenceAboveThirtyPercent() {
+        let d = result(60, .lastDeep), p = result(40, .preWake)
+        let low: [(result: NightlyHRVWindow.Result?, z: Double?)] = [(d, 0.1), (d, 0.2), (p, nil), (d, 0.0)]
+        XCTAssertEqual(NightlyHRVWindow.nilRateLine(nights: low),
+                       "nightly-hrv nil-rate nights=4 zNil=1 rate=0.25 lastDeep=3 preWake=1 preWakeOnlyEvidence=false")
+        let high: [(result: NightlyHRVWindow.Result?, z: Double?)] = [(d, 0.1), (p, nil), (nil, nil)]
+        XCTAssertTrue(NightlyHRVWindow.nilRateLine(nights: high).hasSuffix("preWakeOnlyEvidence=true"))
+        XCTAssertTrue(NightlyHRVWindow.nilRateLine(nights: []).contains("rate=0.00"))
+    }
 }

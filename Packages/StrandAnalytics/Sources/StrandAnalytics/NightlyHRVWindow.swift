@@ -76,6 +76,20 @@ public enum NightlyHRVWindow {
                       lowQuality: lowQuality)
     }
 
+    /// Co-wear report line (board, Okafor): how often the per-type z was nil, and the window-type mix.
+    /// Above `preWakeOnlyNilRate` of nights nil is the evidence for freezing the definition to preWake only.
+    public static let preWakeOnlyNilRate = 0.30
+
+    public static func nilRateLine(nights: [(result: Result?, z: Double?)]) -> String {
+        let n = nights.count
+        let nilZ = nights.filter { $0.z == nil }.count
+        let deep = nights.filter { $0.result?.source == .lastDeep }.count
+        let pre = nights.filter { $0.result?.source == .preWake }.count
+        let rate = n == 0 ? 0 : Double(nilZ) / Double(n)
+        return "nightly-hrv nil-rate nights=\(n) zNil=\(nilZ) rate=\(String(format: "%.2f", rate)) "
+            + "lastDeep=\(deep) preWake=\(pre) preWakeOnlyEvidence=\(rate > preWakeOnlyNilRate)"
+    }
+
     /// Per-type baseline (board, Okafor): ln-RMSSD z of tonight against prior nights of the SAME window
     /// type only, via `HRVReadiness.lnZScore`. nil when tonight's type is not the strict majority of the
     /// valid history (a type flip would inject a fake swing), or when lnZScore itself returns nil.
