@@ -50,8 +50,8 @@ final class BoutTRIMPLoadTests: XCTestCase {
         let aA = 1 - exp(-1.0 / 7), aC = 1 - exp(-1.0 / 42)
         var atl = loads.prefix(7).reduce(0, +) / 7, ctl = atl
         for x in loads.dropFirst(7) { atl += aA * (x - atl); ctl += aC * (x - ctl) }
-        XCTAssertEqual(pts.last!.acute, atl, accuracy: 1e-9)
-        XCTAssertEqual(pts.last!.chronic, ctl, accuracy: 1e-9)
+        XCTAssertEqual(pts.last!.acute!, atl, accuracy: 1e-9)
+        XCTAssertEqual(pts.last!.chronic!, ctl, accuracy: 1e-9)
         XCTAssertTrue(pts[5].lowConfidence, "still priming")
         XCTAssertFalse(pts[9].lowConfidence)
     }
@@ -61,17 +61,31 @@ final class BoutTRIMPLoadTests: XCTestCase {
         var days = (0..<10).map { d($0, true, 60) }
         days.append(d(10, false, nil))
         let pts = BoutTRIMPLoad.trainingLoad(days: days)
-        XCTAssertEqual(pts[10].acute, pts[9].acute, accuracy: 1e-12, "carried, not decayed toward 0")
+        XCTAssertEqual(pts[10].acute!, pts[9].acute!, accuracy: 1e-12, "carried, not decayed toward 0")
         XCTAssertTrue(pts[10].lowConfidence)
         var rest = (0..<10).map { d($0, true, 60) }
         rest.append(d(10, true, 0))
         let r = BoutTRIMPLoad.trainingLoad(days: rest)
-        XCTAssertLessThan(r[10].acute, r[9].acute, "a worn rest day is a real 0 and decays")
+        XCTAssertLessThan(r[10].acute!, r[9].acute!, "a worn rest day is a real 0 and decays")
         XCTAssertFalse(r[10].lowConfidence)
         // The flag lasts one acute window (7 days) after the gap.
         days += (11..<18).map { d($0, true, 60) }
         let later = BoutTRIMPLoad.trainingLoad(days: days)
         XCTAssertTrue(later[16].lowConfidence)
         XCTAssertFalse(later[17].lowConfidence)
+    }
+
+    /// Ravi/Quinn: a not-worn gap of more than 7 days resets to unprimed (nil) until re-primed.
+    func testTenDayGapResetsToUnprimed() {
+        var days = (0..<10).map { d($0, true, 60) }
+        days += (10..<20).map { d($0, false, nil) }          // 10 days not worn
+        days += (20..<27).map { d($0, true, 80) }            // 7 worn days re-prime
+        let pts = BoutTRIMPLoad.trainingLoad(days: days)
+        XCTAssertEqual(pts[16].acute!, pts[9].acute!, accuracy: 1e-12, "7th gap day: still carried")
+        XCTAssertNil(pts[17].acute, "8th consecutive gap day: reset to unprimed")
+        XCTAssertNil(pts[25].chronic, "still re-priming")
+        XCTAssertEqual(pts[26].acute!, 80, accuracy: 1e-12, "re-primed on the new days only, not the old 60s")
+        XCTAssertTrue(pts[25].lowConfidence, "unprimed while re-priming")
+        XCTAssertFalse(pts[26].lowConfidence, "re-primed, and 7 days past the last gap day")
     }
 }

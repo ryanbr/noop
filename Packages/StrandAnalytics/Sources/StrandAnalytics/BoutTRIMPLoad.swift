@@ -33,9 +33,16 @@ public enum BoutTRIMPLoad {
                                           StrainScorer.banisterCoefficients(sexF: sexF))
     }
 
+    /// A not-worn gap longer than this many consecutive days resets the model to unprimed: a carried CTL is
+    /// stale after a week, and the person may have trained or rested meanwhile (board, Ravi).
+    public static let maxCarriedGapDays = 7
+
     public struct Day: Equatable, Sendable {
         public let day: String
-        /// The caller's existing wear rule decided this day was worn.
+        /// The caller decided this day was worn. Source of truth for off-wrist time is
+        /// `AnalyticsEngine.offWristIntervals`; no day-level coverage threshold exists to reuse.
+        /// ponytail: `worn` is a caller input until StrandAnalytics owns ONE day-level wear rule; add it
+        /// there (from offWristIntervals coverage) when a second caller needs the same decision.
         public let worn: Bool
         /// Bout TRIMP for the day; nil when it could not be computed (unknown sex/RHR/HRmax).
         public let trimp: Double?
@@ -44,8 +51,9 @@ public enum BoutTRIMPLoad {
 
     public struct Point: Equatable, Sendable {
         public let day: String
-        public let acute: Double
-        public let chronic: Double
+        /// nil while unprimed (cold start, or after a not-worn gap longer than `maxCarriedGapDays`).
+        public let acute: Double?
+        public let chronic: Double?
         /// A not-worn or uncomputable day inside the acute window, or the model is still priming.
         public let lowConfidence: Bool
     }
@@ -60,9 +68,16 @@ public enum BoutTRIMPLoad {
         let window = Int(configuration.acuteTimeConstantDays.rounded())
         var atl = 0.0, ctl = 0.0, primed = false, primeBuf: [Double] = []
         var lastUnusable = Int.min / 2
+        var gapRun = 0
         var out: [Point] = []
         for (i, d) in days.enumerated() {
             let load: Double? = d.worn ? d.trimp : nil
+            if load == nil {
+                gapRun += 1
+                if gapRun > maxCarriedGapDays { primed = false; primeBuf = []; atl = 0; ctl = 0 }
+            } else {
+                gapRun = 0
+            }
             if let x = load {
                 if primed {
                     atl += aA * (x - atl); ctl += aC * (x - ctl)
@@ -76,7 +91,7 @@ public enum BoutTRIMPLoad {
             } else {
                 lastUnusable = i   // not worn (or no TRIMP): carry the loads, do not feed 0
             }
-            out.append(Point(day: d.day, acute: atl, chronic: ctl,
+            out.append(Point(day: d.day, acute: primed ? atl : nil, chronic: primed ? ctl : nil,
                              lowConfidence: !primed || i - lastUnusable < window))
         }
         return out
