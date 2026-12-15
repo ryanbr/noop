@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
 import com.noop.analytics.WeeklyDigestEngine
+import com.noop.analytics.WeeklyMetric
+import com.noop.analytics.WeeklyMetricSummary
 import com.noop.data.DailyMetric
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,7 +74,7 @@ import kotlin.math.roundToInt
 private val LIQUID_HERO_RADIUS: Dp = 26.dp
 
 @Composable
-fun TrendsScreen(vm: AppViewModel) {
+fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
     // Reactive cache (oldest → newest) as the immediate backing.
     val reactiveDays by vm.recentDays.collectAsStateWithLifecycle()
 
@@ -194,6 +196,7 @@ fun TrendsScreen(vm: AppViewModel) {
                     activeDevice = activeDevice,
                     loading = if (isRest) rest == null else !historyLoaded && !historyFailed && chart.points.isEmpty(),
                     failed = if (isRest) rest?.isFailure == true else historyFailed && chart.points.isEmpty(),
+                    onOpenDetail = { onOpenMetric(metric.detailKey) },
                 )
             }
         }
@@ -209,6 +212,7 @@ fun TrendsScreen(vm: AppViewModel) {
                     stringResource(R.string.trends_recovery_history_daily),
                     stringResource(R.string.trends_score_unit), history, Palette.chargeColor,
                     bar = true, format = { it.roundToInt().toString() }, activeDevice = activeDevice,
+                    onOpenDetail = { onOpenMetric(DailyTrendMetric.Charge.detailKey) },
                 )
             }
         }
@@ -276,6 +280,7 @@ private fun WeeklyDigestNav(
     val scope = rememberCoroutineScope()
     val hostView = LocalView.current
     var cardBounds by remember { mutableStateOf<Rect?>(null) }
+    var detail by remember(anchorDay) { mutableStateOf<WeeklyMetricSummary?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WeekNavBar(weekOffset = weekOffset, minWeekOffset = minWeekOffset, onStep = onStep)
@@ -286,7 +291,7 @@ private fun WeeklyDigestNav(
             )
         } else {
             Box(modifier = Modifier.onGloballyPositioned { cardBounds = it.boundsInRoot() }) {
-                NoopCard { WeeklyDigestContent(digest = digest, compact = true) }
+                NoopCard { WeeklyDigestContent(digest = digest, compact = true, onMetricClick = { detail = it }) }
             }
             NoopButton(
                 text = "Share recap",
@@ -299,6 +304,26 @@ private fun WeeklyDigestNav(
                 },
             )
         }
+    }
+    detail?.let { summary ->
+        val effortScale = UnitPrefs.effortScale(context)
+        val hasReading = summary.thisWeek.n > 0
+        MetricReadingDetail(
+            weeklyExplanationMetric(summary.metric),
+            MetricExplanationContext(
+                value = DisplayText.Dynamic(meanText(summary, effortScale)).takeIf { hasReading },
+                unit = if (summary.metric == WeeklyMetric.EFFORT) {
+                    DisplayText.Dynamic("/${UnitFormatter.effortScaleMax(effortScale)}")
+                } else null,
+                period = DisplayText.Dynamic("${digest.weekStart} – ${digest.weekEnd}"),
+                method = MetricMethod.Calculated.takeIf { hasReading },
+                methodDetail = DisplayText.Resource(
+                    R.string.metric_explanation_weekly_mean, listOf(summary.thisWeek.n),
+                ).takeIf { hasReading },
+                availability = if (hasReading) MetricAvailability.Available else MetricAvailability.Missing,
+            ),
+            onDismiss = { detail = null },
+        )
     }
 }
 

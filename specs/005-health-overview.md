@@ -120,11 +120,8 @@ The [design system](../docs/DESIGN_SYSTEM.md) governs layout and state presentat
    would require a second resolver or broad refactor. Use per-reading dates
    because local day, wake day and last valid night can differ. The existing
    detail controls own history and ranges.
-3. Bind each visible value to Feature 003’s registry and shared sheet with a
-   separately focusable explanation action. Recommend a text action such as
-   “About sleep duration” for the overview, with the exact label localized.
-   Use the approved labeled text treatment once Feature 003 is integrated. The wearer requested
-   removal of the earlier information icons. Attach the actual reading,
+3. Route each visible metric to its existing detail. Use Feature 003’s top-right
+   detail header information icon to open the shared sheet. Attach the actual reading,
    period, applicable source and availability to the shared context. A missing
    field may retain the detail row with concise state copy. Reuse shared state
    messages for loading and gaps. Avoid recreating detail charts or actions.

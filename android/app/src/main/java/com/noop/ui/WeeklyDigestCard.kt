@@ -4,6 +4,7 @@ import com.noop.R
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,7 +157,11 @@ private val DISPLAY_ORDER = listOf(
  * grid to the headline rows for the card; the full screen shows everything plus a footer.
  */
 @Composable
-fun WeeklyDigestContent(digest: WeeklyDigest, compact: Boolean = false) {
+fun WeeklyDigestContent(
+    digest: WeeklyDigest,
+    compact: Boolean = false,
+    onMetricClick: ((WeeklyMetricSummary) -> Unit)? = null,
+) {
     // #268/#463: the Effort row follows the Effort display-scale toggle like every other Effort
     // read-out in the app (Swift's DigestScoreCard already does). Read once here, threaded to the
     // rows, so a 0-21 user can't see "Effort 22" beside a Trends chart reading 4.6.
@@ -194,7 +199,10 @@ fun WeeklyDigestContent(digest: WeeklyDigest, compact: Boolean = false) {
         val rows = (if (compact) listOf(WeeklyMetric.CHARGE, WeeklyMetric.EFFORT, WeeklyMetric.REST)
         else DISPLAY_ORDER).mapNotNull { digest.summary(it) }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            rows.forEach { MetricRow(it, effortScale) }
+            rows.forEach { summary ->
+                val action = onMetricClick?.let { open -> Modifier.clickable { open(summary) } } ?: Modifier
+                MetricRow(summary, effortScale, action)
+            }
         }
 
         if (!compact) {
@@ -236,9 +244,9 @@ private fun FocalRow(line: String) {
 }
 
 @Composable
-private fun MetricRow(s: WeeklyMetricSummary, effortScale: EffortScale) {
+private fun MetricRow(s: WeeklyMetricSummary, effortScale: EffortScale, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { contentDescription = rowAccessibility(s, effortScale) },
         verticalAlignment = Alignment.CenterVertically,

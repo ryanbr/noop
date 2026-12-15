@@ -181,9 +181,19 @@ fun HydrationScreen(viewModel: AppViewModel) {
     // LIQUID: the day-of-sky sits behind the header via the scaffold's topBackground slot (the pilot
     // pattern — LiquidScreenSky.kt), replacing the classic flat canvas. Gated on the day-cycle pref, so an
     // opted-out user still gets the plain surface. Mirrors the liquid Today scaffold.
+    val explanation = rememberMetricExplanationState()
+    MetricExplanationSheet(explanation)
     LazyScreenScaffold(
         title = uiString(R.string.l10n_hydration_screen_hydration_bdfb040f),
         subtitle = "Your fluid intake today, on this phone only.",
+        trailing = {
+            MetricExplanationAction(
+                MetricId.Hydration,
+                vitalDetailExplanation(String.format(Locale.US, "%.1f", totalMl / 1000.0), null, "L", null)
+                    .copy(method = MetricMethod.Calculated),
+                explanation,
+            )
+        },
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way
         // down (Today / Trends / Sleep / metric-detail parity - same two prefs, same two behaviours).

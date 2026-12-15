@@ -27,6 +27,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,18 +124,20 @@ private data class MetricSpec(
      *  stored 0–100 value + unit onto WHOOP's 0–21 axis. Default 0–100 leaves every other column alone. */
     val effortScale: EffortScale = EffortScale.HUNDRED,
 ) {
+    val identity get() = key to seriesSource
+
     /** True for the Effort column when the user picked WHOOP's 0–21 scale (the only value-converting case). */
     private val whoopEffort: Boolean get() = key == "strain" && effortScale == EffortScale.WHOOP
 
     /** The unit label, swapped to "/21" for the Effort column on the WHOOP scale. */
     val displayUnit: String get() = if (whoopEffort) "/21" else unit
 
-    fun format(v: Double): String {
+    fun format(v: Double, includeUnit: Boolean = true): String {
         if (!v.isFinite()) return ","
         // Effort (#268): the stored value is 0–100; convert to 0–21 for display when that scale is picked.
         val shown = if (whoopEffort) UnitFormatter.effortValue(v, EffortScale.WHOOP) else v
         val n = if (decimals == 0) "${shown.roundToInt()}" else String.format(Locale.US, "%.${decimals}f", shown)
-        return if (displayUnit.isEmpty()) n else "$n $displayUnit"
+        return if (!includeUnit || displayUnit.isEmpty()) n else "$n $displayUnit"
     }
 }
 
@@ -237,6 +240,7 @@ private fun statOf(values: List<Double>): Stat {
 
 // MARK: - Screen
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrendsExploreScreen(vm: AppViewModel) {
     // The Deep Timeline (#575) is presented INLINE from Explore , no NavHost route needed, so this stays
@@ -312,9 +316,9 @@ fun TrendsExploreScreen(vm: AppViewModel) {
     // follow the toggle through every read-out (hero, footer stats, Y-axis). Display-only.
     val effortScale = UnitPrefs.effortScale(LocalContext.current)
 
-    var selectedKey by remember { mutableStateOf(builtInMetrics.first().key) }
+    var selectedKey by remember { mutableStateOf(builtInMetrics.first().identity) }
     var range by remember { mutableStateOf(ExploreRange.Month) }
-    val selected = (metrics.firstOrNull { it.key == selectedKey } ?: metrics.first())
+    val selected = (metrics.firstOrNull { it.identity == selectedKey } ?: metrics.first())
         .copy(effortScale = effortScale)
 
     // Build the full ascending series for the selected metric. Built-ins come off the daily history;
@@ -325,15 +329,15 @@ fun TrendsExploreScreen(vm: AppViewModel) {
     // ~RECENT_DAYS_CAP days; until it lands (and for every shallow range) use the cheap bounded `recentDays`
     // flow, so the default dashboard refresh path is unchanged and the cap is not raised.
     val builtInDays = if (range.reachesDeep) (fullHistory ?: recentDays) else recentDays
-    var seriesKeyLoaded by remember { mutableStateOf<String?>(null) }
+    var seriesKeyLoaded by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var loadedSeries by remember { mutableStateOf<List<SeriesPoint>>(emptyList()) }
-    LaunchedEffect(selected.key, builtInDays) {
+    LaunchedEffect(selected.identity, builtInDays) {
         val pick = selected.dailyPick
         if (pick != null) {
             loadedSeries = builtInDays.mapNotNull { d ->
                 pick(d)?.takeIf { it.isFinite() }?.let { SeriesPoint(d.day, it) }
             }
-            seriesKeyLoaded = selected.key
+            seriesKeyLoaded = selected.identity
         } else if (selected.seriesKey != null) {
             // Series-backed metrics live under their own source id when imported/checked-in (nutrition-csv,
             // noop-mood): read from that source. A STRAP series (seriesSource == null) is read across the
@@ -357,21 +361,23 @@ fun TrendsExploreScreen(vm: AppViewModel) {
                 }
             }.getOrDefault(emptyList())
             loadedSeries = rows
-            seriesKeyLoaded = selected.key
+            seriesKeyLoaded = selected.identity
         } else {
             loadedSeries = emptyList()
-            seriesKeyLoaded = selected.key
+            seriesKeyLoaded = selected.identity
         }
     }
 
     // Resolve the active window with the macOS sparse-widen rule.
-    val series = if (seriesKeyLoaded == selected.key) loadedSeries else emptyList()
+    val series = if (seriesKeyLoaded == selected.identity) loadedSeries else emptyList()
     val effectiveRange = remember(series, range) {
         if (series.isEmpty()) range
         else range.widening.firstOrNull { series.windowFor(it).isNotEmpty() } ?: ExploreRange.All
     }
     val windowed = remember(series, effectiveRange) { series.windowFor(effectiveRange) }
     val fellBack = effectiveRange != range
+    val detailMetric = exploreMetricId(selected.key)
+    var showMetricDetail by remember(selected.identity) { mutableStateOf(false) }
 
     // PERF (#707): lazy scaffold so only the on-screen rows (the hero chart card especially) compose +
     // are accessibility-walked on scroll. Each top-level child is one `item { }` in the same order; the
@@ -449,6 +455,11 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             fellBack = fellBack,
         )
         }
+        item {
+            TextButton(onClick = { showMetricDetail = true }) {
+                Text(stringResource(R.string.metric_explanation_open_detail, selected.title))
+            }
+        }
 
         // STAT ROW , Average / Min / Max / Latest / Δ vs previous window.
         item {
@@ -459,6 +470,16 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             effectiveRange = effectiveRange,
         )
         }
+    }
+    if (showMetricDetail) {
+        val latest = windowed.lastOrNull()
+        val value = latest?.let { selected.format(it.value, includeUnit = false) }
+        MetricReadingDetail(
+            detailMetric,
+            vitalDetailExplanation(value, latest?.day, selected.displayUnit, null)
+                .copy(title = DisplayText.Dynamic(selected.title)),
+            onDismiss = { showMetricDetail = false },
+        )
     }
 }
 
@@ -505,7 +526,7 @@ private fun DeepTimelineEntry(onClick: () -> Unit) {
 private fun MetricDropdown(
     metrics: List<MetricSpec>,
     selected: MetricSpec,
-    onSelect: (String) -> Unit,
+    onSelect: (Pair<String, String?>) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val grouped = remember(metrics) { metrics.groupBy { it.category } }
@@ -564,7 +585,7 @@ private fun MetricDropdown(
                     Overline(category, color = Palette.accent)
                 }
                 items.forEach { metric ->
-                    val isSelected = metric.key == selected.key
+                    val isSelected = metric.identity == selected.identity
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -589,7 +610,7 @@ private fun MetricDropdown(
                                 }
                             }
                         },
-                        onClick = { onSelect(metric.key); expanded = false },
+                        onClick = { onSelect(metric.identity); expanded = false },
                         modifier = if (isSelected) {
                             Modifier.background(Palette.accent.copy(alpha = StrandAlpha.selectedFill))
                         } else Modifier,

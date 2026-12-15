@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-14. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-15. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -8,7 +8,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 |---|---|---|---|---|
 | [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
-| [003 Metric explanations](../specs/003-metric-explanations.md) | Slice 1 registry and shared sheet implemented on `codex/003-metric-explanations` | Slice 1 verification below. AC-01–AC-04 pending feature-wide verification. | 001 and 002 integrated. | Bind Today and Health to the registry and sheet in slice 2. |
+| [003 Metric explanations](../specs/003-metric-explanations.md) | Shared registry and sheet merged in PR #6. Detail-header rollout and Today, Health and Trends coverage pass are on `codex/003-hrv-detail`. | HRV verified by the wearer. AC-01–AC-04 remain pending feature-wide verification. | 001 and 002 integrated. | Walk the expanded routes in seeded Demo and verify accessibility and coverage gaps. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
@@ -17,13 +17,81 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
 
+## 003 Today, Health and Trends coverage on 2026-12-15
+
+| Surface | Detail entry points exercised by the source audit |
+|---|---|
+| Today | The Charge breakdown and the existing shared vital details carry the header action. Sleep and Stress shortcuts retain their destinations. Weight opens a detail using the displayed value and identifying imported health data or the profile. |
+| Health | Vital Signs and Health Monitor use the same vital details. The seven existing Sleep metric drill-ins and the Stress and Hydration detail screens carry the shared header action. The Sleep landing page and Health overviews have no info action. |
+| Trends | The daily chart selector and Recovery history link to the shared vital details. Weekly rows open details for the selected week and its reading count. Training load has individual drill-ins for chronic load, acute load and balance. Explore opens a reading detail for known and unrecognized series. Unrecognized series explain which metadata is unavailable. |
+
+The new labels use English and German resources. The Sleep consistency explanation
+identifies that the detail chart uses sleep duration and the overview can use a
+separate sleep-timing score. Calculations and source selection were preserved.
+All 24 focused Full Debug JVM tests passed after regenerating the ignored Room
+schema fixture. All 204 explanation resource keys and placeholders match across
+English and German. The Full Debug APK assembled and was installed in place on
+the USB Samsung. The original installation time was retained and populated
+metric history was visible. German explanations opened for Stress, Energy from
+the Trends chart, and Sleep Efficiency. The German Close button returned to
+Stress detail. System Back returned to Energy detail and the Sleep Efficiency
+detail sheet. A follow-up on the same device verified German explanations and
+return to the owning detail for Hydration, the Today Charge breakdown, and all
+three Training Load metrics. These checks cover button and system Back
+dismissal. Accessibility focus and feature-wide coverage remain open.
+
+The final German coverage pass added explanations for Today Weight, the three
+weekly Trends rows, and unrecognized Explore series. The Full Debug APK
+assembled and 24 focused JVM tests passed. All 210 explanation resource keys
+and placeholders match in English and German. The same Samsung retained its
+original installation after the update. German explanations opened and returned
+to the detail for Weight, weekly Charge, Effort and Rest, and the unrecognized
+Sleep mark series. The overview screens showed no info action in these flows.
+
+## 003 HRV detail follow-up on 2026-12-14
+
+Started `codex/003-hrv-detail` from `main` at `e23d1749`. The top-right
+information action on HRV detail opens the existing shared sheet. It uses
+the latest reading in the active detail range and the chart's trusted
+personal baseline. The merged daily row cannot establish field-level
+provenance, so the sheet reports that the source and method are unavailable.
+The existing Today and Health overview routes still open the detail.
+
+Independent reviewer `review_hrv_detail` found no source blocker in the
+working diff. Narrow-screen appearance and TalkBack focus remain pending.
+
+The wearer verified the HRV action on the Samsung. The follow-up extends
+the same header action to all 13 routes handled by `VitalDetailScreen`.
+Overview entry points continue to open the existing detail. The sheet uses
+the latest visible reading or Steps bucket and only attributes a source
+when the projection retains that evidence. Device verification of the
+additional routes remains pending.
+Eight focused JVM tests passed after regenerating the Room schema fixture,
+and the Full debug APK assembled. The independent recheck confirmed the
+VO₂ max per-minute unit and source-aware Steps and active energy estimates.
+
+The Full Debug build was updated in place on the USB-connected Samsung
+SM-S938B (API 37). Live UI checks confirmed that Today, Health and the Vital
+Signs overview stayed free of new info actions. HRV, resting heart rate,
+respiratory rate and skin temperature opened the correct sheet from the
+top-right header. Both Close and system Back returned to the metric detail.
+The installed app kept its original install time. Steps was not exercised
+on the phone. The Full instrumentation APK could not build because its
+runtime dependency lock lacked `kotlin-stdlib-common:1.9.24`.
+
+The shared explanation sheet and info button accessibility labels have complete
+German resources. All 196 keys and format placeholders matched the English
+resources. Other locales use the English fallback for explanations. The Full
+Debug APK assembled and was updated in place on the Samsung. The German HRV
+info label, sheet title, description and Close action were visible on-device.
+
 ## 010 main integration on 2026-12-14
 
 Fetched and verified `origin/main` at merge commit `ea43096b` ([PR #15](https://github.com/kravalli/proactive_noop/pull/15)).
 The validated implementation commit `33428dff` is an ancestor of main.
 The acceptance evidence below is for that implementation. The roadmap has no
 Feature 011. The next unfinished dependency is Feature 003, starting with the
-Today and Health explanation bindings and the feature-wide acceptance checks.
+the HRV detail header action and the feature-wide acceptance checks.
 
 ## 010 acceptance verification on 2026-12-14
 

@@ -2,6 +2,7 @@ package com.noop.ui
 
 import androidx.annotation.StringRes
 import com.noop.R
+import com.noop.analytics.WeeklyMetric
 
 internal enum class MetricId(val key: String) {
     Recovery("recovery"),
@@ -19,6 +20,8 @@ internal enum class MetricId(val key: String) {
     SleepNeed("sleep_need"),
     SleepDebt("sleep_debt"),
     SleepConsistency("sleep_consistency"),
+    SleepNeedCoverage("sleep_need_coverage"),
+    RestorativeSleepShare("restorative_sleep_share"),
     Hrv("hrv"),
     RestingHr("resting_hr"),
     RespiratoryRate("respiratory_rate"),
@@ -50,6 +53,28 @@ internal enum class MetricId(val key: String) {
     SessionActiveEnergy("session_active_energy"),
     SessionHr("session_hr"),
     SessionCount("session_count"),
+    UnrecognizedSeries("unrecognized_series"),
+}
+
+internal fun exploreMetricId(key: String): MetricId = when (key) {
+    "sleep" -> MetricId.SleepDuration
+    "efficiency" -> MetricId.SleepEfficiency
+    "avg_hr" -> MetricId.AverageHr
+    "max_hr" -> MetricId.PeakHr
+    "calories_in" -> MetricId.EnergyIntake
+    "protein_g" -> MetricId.Protein
+    "carbs_g" -> MetricId.Carbohydrate
+    "fat_g" -> MetricId.Fat
+    "mood" -> MetricId.Mood
+    else -> vitalDetailMetricId(key) ?: MetricId.UnrecognizedSeries
+}
+
+internal fun weeklyExplanationMetric(metric: WeeklyMetric): MetricId = when (metric) {
+    WeeklyMetric.CHARGE -> MetricId.Recovery
+    WeeklyMetric.EFFORT -> MetricId.Effort
+    WeeklyMetric.REST -> MetricId.RestScore
+    WeeklyMetric.HRV -> MetricId.Hrv
+    WeeklyMetric.RHR -> MetricId.RestingHr
 }
 
 internal enum class MetricDirection(@StringRes val label: Int) {
@@ -95,6 +120,8 @@ internal data class MetricExplanationContext(
     val availability: MetricAvailability = MetricAvailability.Available,
     val stale: Boolean = false,
     val demo: Boolean = false,
+    val title: DisplayText? = null,
+    val methodDetail: DisplayText? = null,
 ) {
     fun evidenceFor(metric: MetricId): MetricMethodEvidence? =
         evidence?.takeIf { it.metric == metric && (method == null || it.method == method) }
@@ -113,6 +140,12 @@ internal data class MetricExplanation(
 
 internal object MetricExplanationRegistry {
     operator fun get(id: MetricId): MetricExplanation = when (id) {
+        MetricId.UnrecognizedSeries -> MetricExplanation(
+            R.string.metric_explanation_series_name,
+            R.string.metric_explanation_series_unit,
+            R.string.metric_explanation_series_meaning,
+            R.string.metric_explanation_series_interpretation,
+        )
         MetricId.Recovery -> MetricExplanation(
             R.string.metric_explanation_recovery_name,
             R.string.metric_explanation_unit_score_100,
@@ -206,6 +239,18 @@ internal object MetricExplanationRegistry {
             R.string.metric_explanation_unit_percent,
             R.string.metric_explanation_sleep_consistency_meaning,
             R.string.metric_explanation_sleep_consistency_interpretation,
+        )
+        MetricId.SleepNeedCoverage -> MetricExplanation(
+            R.string.metric_explanation_sleep_coverage_name,
+            R.string.metric_explanation_unit_percent,
+            R.string.metric_explanation_sleep_coverage_meaning,
+            R.string.metric_explanation_sleep_coverage_interpretation,
+        )
+        MetricId.RestorativeSleepShare -> MetricExplanation(
+            R.string.metric_explanation_restorative_share_name,
+            R.string.metric_explanation_unit_percent,
+            R.string.metric_explanation_restorative_share_meaning,
+            R.string.metric_explanation_restorative_share_interpretation,
         )
         MetricId.Hrv -> MetricExplanation(
             R.string.metric_explanation_hrv_name,

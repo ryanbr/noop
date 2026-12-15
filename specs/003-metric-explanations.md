@@ -11,12 +11,13 @@ Provide one consistent, source-aware explanation surface for user-facing health 
 
 ## Functional requirements
 
-- FR-01: Every supported metric entry point opens a shared explanation bottom sheet with meaning, unit/scale, method/provenance, aggregation or calculation only when verified, directionality only when supported, personal baseline only when available, interpretation context and limitations.
+- FR-01: Every supported metric detail screen has a top-right information icon that opens the shared explanation bottom sheet with meaning, unit/scale, method/provenance, aggregation or calculation only when verified, directionality only when supported, personal baseline only when available, interpretation context and limitations.
 - FR-02: Content is sourced from METRIC_CATALOG.md and implementation; unknown method details are stated as undocumented rather than inferred.
 - FR-03: Show actual record source and freshness where they vary; separate personal baseline from population guidance.
 - FR-04: Support missing, stale, estimated, calibration and permission states; do not imply diagnosis or universal thresholds.
 - FR-05: Use stable metric identifiers and localization-ready content; validate explanation coverage for metrics exposed by redesigned screens.
 - FR-06: Dismissal restores focus and preserves underlying scroll/navigation state.
+- FR-07: On Today and other overview surfaces, tapping a metric opens its existing detail route. Overview cards, rings, rows and charts have no separate information icon. On the detail screen, the icon is a trailing header action (top-right in left-to-right layouts) with an accessible label, “About {metric}”.
 
 ## Non-functional requirements
 
@@ -31,8 +32,9 @@ In scope: explanation metadata, shared sheet and entry affordances. Out of scope
 ## UI wireframe
 
 ```text
-Metric card [HRV · value/unit · source · info]
-  → Explanation sheet
+Today or Health [HRV · value/unit · source]
+  → HRV detail                         [ⓘ]
+    → Explanation sheet
      Meaning | Measurement/method | Personal baseline
      Direction/context | Limitations | Source and freshness
 ```
@@ -62,18 +64,15 @@ the Goals destination and its progress semantics.
    Keep display variants and the original formatters for units and scales. Require evidence for
    a method, a directional claim or a reference period. A translation can reorder complete
    sentences and formatted quantities. Use existing resource and i18n conventions.
-2. **Today and Health.** Bind the explanation to the same selected value and resolved evidence
-   used by the card, including a carried day or selected reading. Add the common information
-   action to score, detail, row and configurable/hosted card headers. Keep card navigation,
-   score breakdowns, calibration and permission actions on their existing paths. Cover health
-   contributors and gated cards as well as default ones.
-3. **Trends and reuse.** Bind chart/summary headers and metric pickers to the selected metric,
-   effective interval and the actual evidence retained by the chart. Apply the same action to
-   Today workout summaries and representative existing workout detail statistics. Remaining
-   workout surfaces consume the pattern in 007 and goal fields in 008. A goal supplies its
-   existing target, period and observed-progress context to the same metric ID. Target/progress
-   wording uses goal configuration and works for missing progress. Goals and workouts can add
-   IDs for fields with independent meanings, such as session count and elapsed time.
+2. **Today and Health.** Start with the existing HRV detail route and its shared header.
+   Add the icon in the trailing header slot. Bind it to the detail's selected reading or
+   range. Preserve the existing card navigation, score breakdowns and settings actions.
+   Cover the remaining supported detail routes using the same pattern.
+3. **Trends and reuse.** Reuse the detail-header action for supported chart metrics, workout
+   statistics and goal progress. Bind the sheet to the selected metric, effective interval
+   and available evidence. Keep overview and summary layouts free of new info icons.
+   Feature 008's existing Goals card button is a legacy placement to reconcile as part
+   of Goals integration.
 
 Keep a small runtime context beside the static registry. Pass the selected day/instant or
 effective range, displayed value/unit, winning source where retained, method and independent
@@ -102,7 +101,7 @@ dependencies, analytics or storage changes, new permissions, or BLE commands.
 
 ## Measurable acceptance criteria
 
-- AC-01: Every metric shown on redesigned Today, Health and Trends screens has a working explanation affordance.
+- AC-01: Every supported metric shown on Today, Health and Trends can reach its explanation through a metric detail. The detail header has one trailing information icon and overview surfaces have none.
 - AC-02: All required fields are populated from verified implementation or explicitly identify undocumented/ unavailable information.
 - AC-03: No universal cutoff, formula, or baseline is introduced without evidence.
 - AC-04: Bottom sheet is reachable and dismissible by touch, Back and accessibility action; focus returns to opener.
@@ -111,7 +110,7 @@ dependencies, analytics or storage changes, new permissions, or BLE commands.
 
 | Criterion | Automated and review evidence | Demo or connected evidence |
 |---|---|---|
-| AC-01 | Compare registry keys with independently enumerated production card, tile, detail and chart definitions, including hidden/hosted variants and selected metrics. Fail on missing keys, duplicates or silent generic fallbacks. Compose tests open real entry points and verify the corresponding heading. | Walk Today default and customized cards, Health contributors and vital detail, Trends weekly/daily cards and metric selectors. Include a workout summary. |
+| AC-01 | Compare registry keys with independently enumerated production card, tile, detail and chart definitions, including hidden/hosted variants and selected metrics. Fail on missing keys, duplicates or silent generic fallbacks. Compose tests verify the overview has no information icon, opening HRV reaches its detail, and the trailing action opens the correct sheet. At narrow width and 180% font scale, the icon remains visible, unclipped and separate from the title and other actions. | Walk Today default and customized cards, Health contributors and vital detail, Trends weekly/daily cards and metric selectors. Include a workout summary. |
 | AC-02 | Validate required resources and explicit unknown modes. Test alternate winners for the same ID, calculated score versus its input provider, calibrated versus candidate SpO₂, imported versus estimated steps, carried day and timestamp retention, mixed versus unattributed chart intervals, and baseline present/absent. Model missing, calibration and denied permissions independently. | Inspect populated data offline with stock Demo seed. Use deterministic test fixtures for unavailable states and alternate providers the stock seed does not contain. Compare sheet text to the actual row/day and selected chart range. |
 | AC-03 | Review each method/window and directional or reference claim against the catalog and cited producer. Test context-dependent direction, unsupported method fallback, and unchanged unit conversions. Review the diff for unchanged values, calculations and source selection. | Verify Effort scale changes explain the displayed scale, and verify an age estimate, a sparse trend and an unverified estimate lack unsupported judgments. |
 | AC-04 | Connected tests exercise accessible names, 48 dp hit targets, opening, Close, Back, semantics dismissal, focus return to a specific opener, and retained navigation and scroll. Test long translated text at narrow width and 180% scale. | Walk Dark and Light on seeded Demo, TalkBack and keyboard, long content through the last paragraph, and dismissal from scrolled/selected detail and chart contexts. Capture evidence under ignored `android/captures/003/`. |
@@ -129,7 +128,7 @@ Label seeded values as Demo even when they exercise a named provider or calculat
 
 | Scenario | Expected evidence |
 |---|---|
-| Today with stock Demo data, a selected earlier day, and customized tiles/hosted cards | Charge and Rest bind to the visible day. Effort follows the chosen scale. One of the optional vital cards and the hosted card share the same explanation as their native entry. Opening from a workout row preserves its detail action. |
+| Today with stock Demo data, a selected earlier day, and customized tiles/hosted cards | Charge and Rest bind to the visible day. Effort follows the chosen scale. Tap a metric card to reach its existing detail. The overview keeps its layout and the top-right detail action opens the explanation. |
 | Health Monitor, Sleep and vital history | Selected latest/history rows use their own date and provider. Skin temperature states whether the shown value is absolute or a deviation. Compare one visual and one TalkBack walkthrough. |
 | Trends week selection and Explore range selection | Sheet describes the shown week, effective chart range, and what the count/mean summarizes. Dismissal restores focus to the same chart header and keeps window and scroll. Include a deterministic sparse history override for widening. |
 | Deterministic Demo test variants for states the stock seed does not guarantee | Swap same-day provider winners, show candidate SpO₂, remove usable calibration nights, pin a carry to its original date, leave an empty metric and simulate an existing permission denial. Verify attribution, actionable state where supported, and access to explanation without a reading. |
