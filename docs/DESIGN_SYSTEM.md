@@ -107,7 +107,7 @@ Important actions must not depend on gestures alone. Confirm discarding or endin
 
 ## Metric cards and progress rings
 
-A metric card contains the metric name and explanation affordance, value with unit and time context, source/freshness qualifier when material, compact trend or baseline only when available, and explicit missing/stale/estimated/calibration state. Never show missing as zero. Distinguish imported value, on-device calculation, sensor measurement and estimate.
+A metric card contains the metric name, value with unit and time context, source/freshness qualifier when material, compact trend or baseline only when available, and explicit missing/stale/estimated/calibration state. Never show missing as zero. Distinguish imported value, on-device calculation, sensor measurement and estimate.
 
 Reuse GlowRing/RecoveryRing as drawing primitives. Keep the ring secondary to the value. Accessible labels include name, value, unit, reference context and state. If there is no verified target or meaningful denominator, do not draw a completion ring.
 
@@ -131,7 +131,7 @@ Goal cards show the user-defined target, unit, period, observed progress and rem
 
 ## Metric explanation bottom sheet
 
-Use one scrollable modal sheet opened from metric cards, charts, workout statistics and goal metrics. Provide a close action and restore focus on dismissal. Include:
+Use one scrollable modal sheet. Open it from the trailing header information icon on a metric detail screen. Overview cards and charts route to the detail. Provide a close action and restore focus on dismissal. Include:
 
 1. Meaning: plain-language definition and metric name.
 2. Value and unit: actual unit/scale, or “unitless score” only when established.

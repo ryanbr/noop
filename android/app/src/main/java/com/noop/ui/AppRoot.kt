@@ -785,7 +785,9 @@ internal fun AppRoot(
                         onBreathe = { nav.navigate(Destination.Breathe.route) },
                     )
                 }
-                composable(Destination.Trends.route) { TrendsScreen(viewModel) }
+                composable(Destination.Trends.route) {
+                    TrendsScreen(viewModel, onOpenMetric = { nav.navigate("vital_detail/$it") })
+                }
                 composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigate(Destination.InsightsHub.route) }) }
                 composable(Destination.Compare.route) { CompareScreen(viewModel) }
                 composable(Destination.HealthHome.route) {

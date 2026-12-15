@@ -21,6 +21,17 @@ internal data class SleepMetricSpec(
     val format: (Double) -> String,
 )
 
+internal fun sleepDetailMetricId(key: String): MetricId? = when (key) {
+    "performance" -> MetricId.RestScore
+    "efficiency" -> MetricId.SleepEfficiency
+    "consistency" -> MetricId.SleepConsistency
+    "hours_vs_needed" -> MetricId.SleepNeedCoverage
+    "restorative" -> MetricId.RestorativeSleepShare
+    "respiratory" -> MetricId.RespiratoryRate
+    "sleep_debt" -> MetricId.SleepDebt
+    else -> null
+}
+
 internal fun sleepMetricSpec(key: String): SleepMetricSpec = when (key) {
     "performance"     -> SleepMetricSpec("Rest", "%", Palette.restColor) { "${it.roundToInt()}" }
     "efficiency"      -> SleepMetricSpec("Sleep Efficiency", "%", Palette.statusPositive) { "${it.roundToInt()}" }

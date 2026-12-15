@@ -191,10 +191,20 @@ fun StressScreen(vm: AppViewModel, onBreathe: () -> Unit = {}) {
     // Rebuild the model only when the inputs (days, stored) actually change — the
     // derivation is O(n) over the full history, so we memoize on the inputs.
     val model = remember(days, stored) { StressModel.build(days, stored) }
+    val explanation = rememberMetricExplanationState()
 
     LazyScreenScaffold(
         title = uiString(R.string.l10n_stress_screen_stress_bad33342),
         subtitle = uiString(R.string.stress_screen_subtitle),
+        trailing = {
+            MetricExplanationAction(
+                MetricId.Stress,
+                vitalDetailExplanation(
+                    model?.let { String.format(Locale.US, "%.1f", it.score) }, null, null, null,
+                ).copy(method = MetricMethod.Calculated.takeIf { model?.usingStored == false }),
+                explanation,
+            )
+        },
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + hero vessel, full-bleed (full-width, up behind the
         // status bar via the scaffold's topBackground plumbing), and the cards float OVER it on the flat
@@ -213,6 +223,7 @@ fun StressScreen(vm: AppViewModel, onBreathe: () -> Unit = {}) {
             else -> item { StressEmpty() }
         }
     }
+    MetricExplanationSheet(explanation)
 }
 
 /**

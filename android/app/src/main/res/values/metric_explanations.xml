@@ -79,7 +79,8 @@
     <string name="metric_explanation_sleep_debt_meaning">Summarizes estimated sleep shortfall over the period covered by the model.</string>
     <string name="metric_explanation_sleep_debt_interpretation">Interpret it alongside recent sleep and the available history.</string>
     <string name="metric_explanation_sleep_consistency_name">Sleep consistency</string>
-    <string name="metric_explanation_sleep_consistency_meaning">Summarizes regularity of sleep timing.</string>
+    <string name="metric_explanation_sleep_consistency_meaning">Summarizes regularity of a sleep pattern.</string>
+    <string name="metric_explanation_sleep_consistency_history">This detail chart uses changes in sleep duration across up to 14 daily records. The sleep overview can use a separate score based on sleep timing.</string>
     <string name="metric_explanation_sleep_consistency_interpretation">Compare periods with similar coverage.</string>
     <string name="metric_explanation_hrv_name">Heart rate variability</string>
     <string name="metric_explanation_hrv_meaning">Describes how much the time between heartbeats varies.</string>
@@ -196,4 +197,17 @@
     <string name="metric_explanation_unit_grams">Grams</string>
     <string name="metric_explanation_unit_mood">Rating out of 5</string>
     <string name="metric_explanation_unit_distance">Distance</string>
+    <string name="metric_explanation_open_detail">View %1$s details</string>
+    <string name="metric_explanation_sleep_coverage_name">Hours vs Needed</string>
+    <string name="metric_explanation_sleep_coverage_meaning">Shows how much of the reference sleep duration you reached, capped at 100%.</string>
+    <string name="metric_explanation_sleep_coverage_interpretation">This chart uses a reference derived from the available sleep history. The value indicates how close the night came to that reference.</string>
+    <string name="metric_explanation_restorative_share_name">Restorative Sleep</string>
+    <string name="metric_explanation_restorative_share_meaning">The share of recorded sleep classified as deep or REM sleep.</string>
+    <string name="metric_explanation_restorative_share_interpretation">Compare nights recorded with the same method. Sleep-stage estimates can differ by device and method.</string>
+    <string name="metric_explanation_series_name">Stored series</string>
+    <string name="metric_explanation_series_unit">Unit unavailable</string>
+    <string name="metric_explanation_series_meaning">Explore displays the stored readings for this series. The meaning of the readings is undocumented.</string>
+    <string name="metric_explanation_series_interpretation">The unit, method and meaning of higher or lower readings depend on the source. These details are unavailable for this series.</string>
+    <string name="metric_explanation_weight_import">Imported health data</string>
+    <string name="metric_explanation_weekly_mean">The weekly value averages the available daily readings from Monday through Sunday (%1$d readings).</string>
 </resources>

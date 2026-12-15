@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
 import com.noop.R
 import com.noop.analytics.TrainingLoadEngine
 import com.noop.data.DailyMetric
@@ -37,13 +44,16 @@ import kotlin.math.max
  * Effort/strain — not TRIMP. Long-horizon by nature, so it models the full history (not the range
  * window) and shows an honest "needs N more days" state until 14+ contiguous days exist.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainingLoadCard(days: List<DailyMetric>, modifier: Modifier = Modifier) {
     // Model straight from the training-load engine — NOT the paired evaluateWithTrainingLoad, which
     // would also run the full Readiness synthesis this card never uses. DailyMetric.strain is the load.
-    val loads = days.map { TrainingLoadEngine.DailyLoad(it.day, it.strain) }
-    val result = TrainingLoadEngine.evaluate(loads)
+    val result = remember(days) {
+        TrainingLoadEngine.evaluate(days.map { TrainingLoadEngine.DailyLoad(it.day, it.strain) })
+    }
     val latest = result.points.lastOrNull()
+    var detail by remember { mutableStateOf<MetricId?>(null) }
 
     val subtitle = when (result.state) {
         TrainingLoadEngine.State.ESTABLISHED -> stringResource(R.string.trends_tl_established)
@@ -100,7 +110,45 @@ fun TrainingLoadCard(days: List<DailyMetric>, modifier: Modifier = Modifier) {
                     Stat(stringResource(R.string.trends_days), "${result.contiguousDays}")
                 }
             }
+            listOf(MetricId.ChronicLoad, MetricId.AcuteLoad, MetricId.TrainingBalance).forEach { metric ->
+                TextButton(onClick = { detail = metric }) {
+                    Text(stringResource(
+                        R.string.metric_explanation_open_detail,
+                        stringResource(MetricExplanationRegistry[metric].name),
+                    ))
+                }
+            }
         }
+    }
+    val metric = detail ?: return
+    ModalBottomSheet(onDismissRequest = { detail = null }, containerColor = Palette.surfaceRaised) {
+        val explanation = rememberMetricExplanationState()
+        val value = latest?.let {
+            when (metric) {
+                MetricId.ChronicLoad -> fmt(it.chronicLoad)
+                MetricId.AcuteLoad -> fmt(it.acuteLoad)
+                MetricId.TrainingBalance -> signed(it.balance)
+                else -> error("Unsupported training load detail: ${metric.key}")
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(Metrics.space24)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    stringResource(MetricExplanationRegistry[metric].name),
+                    Modifier.weight(1f), style = NoopType.title2, color = Palette.textPrimary,
+                )
+                MetricExplanationAction(
+                    metric,
+                    vitalDetailExplanation(value, latest?.day, null, null).copy(method = MetricMethod.Calculated.takeIf { value != null }),
+                    explanation,
+                )
+            }
+            Text(latest?.day ?: subtitle, style = NoopType.body, color = Palette.textSecondary)
+            if (value != null) {
+                Text(value, style = NoopType.chartValue, color = Palette.textPrimary)
+            }
+        }
+        MetricExplanationSheet(explanation)
     }
 }
 

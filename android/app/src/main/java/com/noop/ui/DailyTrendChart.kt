@@ -46,13 +46,14 @@ import kotlin.math.roundToInt
 
 internal enum class DailyTrendMetric(
     @StringRes val title: Int,
+    val detailKey: String,
     val value: (DailyMetric) -> Double?,
 ) {
-    Charge(R.string.trends_charge, { it.recovery }),
-    Effort(R.string.trends_effort, { it.strain }),
-    Rest(R.string.trends_rest, { null }),
-    Hrv(R.string.trends_hrv_full, { it.avgHrv }),
-    RestingHr(R.string.trends_resting_hr_full, { it.restingHr?.toDouble() }),
+    Charge(R.string.trends_charge, "recovery", { it.recovery }),
+    Effort(R.string.trends_effort, "strain", { it.strain }),
+    Rest(R.string.trends_rest, "rest", { null }),
+    Hrv(R.string.trends_hrv_full, "hrv", { it.avgHrv }),
+    RestingHr(R.string.trends_resting_hr_full, "rhr", { it.restingHr?.toDouble() }),
 }
 
 internal data class DailyTrendPoint(val day: LocalDate, val value: Double, val source: String? = null)
@@ -165,6 +166,7 @@ internal fun DailyTrendCard(
     activeDevice: String,
     loading: Boolean = false,
     failed: Boolean = false,
+    onOpenDetail: (() -> Unit)? = null,
 ) {
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
     var announceSelection by remember { mutableStateOf(false) }
@@ -180,6 +182,11 @@ internal fun DailyTrendCard(
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
             Text(stringResource(R.string.trends_metric_unit, title, unit), style = NoopType.headline, color = Palette.textPrimary)
+            if (onOpenDetail != null) {
+                TextButton(onClick = onOpenDetail, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
+                    Text(stringResource(R.string.metric_explanation_open_detail, title))
+                }
+            }
             if (loading || failed || bounds == null) {
                 Text(
                     stringResource(R.string.trends_date_bounds, formatDay(window.start), formatDay(window.end)),

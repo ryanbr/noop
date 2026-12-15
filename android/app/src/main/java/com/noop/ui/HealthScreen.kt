@@ -1960,6 +1960,22 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
         buildVitalDetail(days, key, tempUnit, effortScale, spo2CandidateByDay, skinTempPreferred)
     }
     var range by remember { mutableStateOf(VitalDetailRange.MONTH) }
+    val unlockedRanges = remember(detail) { unlockedVitalRanges(vitalHistorySpanDays(detail?.points.orEmpty())) }
+    val effectiveRange = coercedVitalRange(range, unlockedRanges)
+    val filteredReadings = remember(detail, effectiveRange, isStepsDetail) {
+        val readings = detail?.readings.orEmpty()
+        if (isStepsDetail) filterStepReadings(readings, effectiveRange)
+        else filterVitalReadings(readings, effectiveRange)
+    }
+    // The trusted personal baseline comes from the full history and stays fixed when the range changes.
+    val baseline = remember(detail, key) { vitalBaseline(key, detail?.readings.orEmpty()) }
+    val stepsSeries = remember(detail, effectiveRange, isStepsDetail) {
+        if (isStepsDetail && detail != null) projectStepsDetail(detail.readings, effectiveRange) else null
+    }
+    val explanationMetric = vitalDetailMetricId(key)
+    val detailExplanation = androidx.compose.runtime.key(key) {
+        if (explanationMetric != null) rememberMetricExplanationState() else null
+    }
 
     // The subtitle tracks how much history the metric has, so we never promise a "historical trend" the
     // view isn't showing: Fitness Age with no reading yet -> what it still needs; ANY metric with a single
@@ -1979,6 +1995,46 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
             loadedPoints == 1 -> "Your latest reading — trend to follow."
             else -> "Historical trend from cached daily metrics."
         },
+        trailing = if (detailExplanation != null && explanationMetric != null) {
+            {
+                val latest = filteredReadings.lastOrNull()
+                val stepsPoint = stepsSeries?.points?.lastOrNull()
+                val value = if (stepsSeries != null) {
+                    stepsPoint?.let { stepsBucketValueLabel(it.second, stepsSeries.granularity) }
+                } else {
+                    latest?.let { detail?.format?.invoke(it.value) }
+                }
+                // A merged daily row can borrow a field. Only a source-resolved point or an
+                // explicit candidate token can identify the reading's source.
+                val singleReading = stepsSeries == null ||
+                    (stepsSeries.granularity == com.noop.analytics.StepsDetailGranularity.DAILY &&
+                        stepsPoint?.first == latest?.day)
+                val rawSource = latest?.source?.takeIf { source ->
+                    source == SPO2_CANDIDATE_ATTRIBUTION_SOURCE || (isSeriesBacked && singleReading)
+                }
+                MetricExplanationAction(
+                    explanationMetric,
+                    vitalDetailExplanation(
+                        value = value,
+                        period = if (stepsSeries != null) stepsSeries.selectionLabels.lastOrNull() else latest?.day,
+                        unit = when (explanationMetric) {
+                            MetricId.Effort -> if (effortScale == EffortScale.WHOOP) "0–21" else "0–100"
+                            MetricId.Vo2Max -> null
+                            else -> detail?.unit
+                        },
+                        baseline = baseline?.let { detail?.format?.invoke(it) },
+                        rawSource = rawSource,
+                        activeDeviceId = activeStrapId,
+                        estimated = value != null && when (explanationMetric) {
+                            MetricId.FitnessAge, MetricId.Vitality, MetricId.Vo2Max -> true
+                            MetricId.ActiveEnergy, MetricId.Steps -> singleReading && latest?.isEstimate == true
+                            else -> false
+                        },
+                    ).copy(demo = com.noop.BuildConfig.ENABLE_DEMO),
+                    detailExplanation,
+                )
+            }
+        } else null,
         topBackground = screenBackdropSlot(showDayCycleBackground, skyBehindCards),
         // Sky-behind-cards needs the full-viewport container too — the band container's status-bar
         // offset left the lower cards on plain canvas (tester report).
@@ -2066,21 +2122,9 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
             return@ScreenScaffold
         }
 
-        // #943 (ryanbr): gate the range chips by available history so short history can't draw six
-        // byte-identical charts. A locked selection (e.g. the MONTH default during the first week)
-        // coerces DOWN to the largest unlocked range so a calibrating user always has a live chart.
-        val unlockedRanges = remember(detail) { unlockedVitalRanges(vitalHistorySpanDays(detail.points)) }
-        val effectiveRange = coercedVitalRange(range, unlockedRanges)
         // The trend chart, the "N readings" header, AND the readings table all derive from this ONE
         // windowed list, so the count and the rows can never disagree (task #8). filteredPoints is just
         // its (day, value) projection for the existing chart/stat code.
-        val filteredReadings = remember(detail, effectiveRange, isStepsDetail) {
-            if (isStepsDetail) filterStepReadings(detail.readings, effectiveRange)
-            else filterVitalReadings(detail.readings, effectiveRange)
-        }
-        val stepsSeries = remember(detail, effectiveRange, isStepsDetail) {
-            if (isStepsDetail) projectStepsDetail(detail.readings, effectiveRange) else null
-        }
         val filteredPoints = stepsSeries?.points ?: filteredReadings.map { it.day to it.value }
         if (filteredPoints.isEmpty() || (!isStepsDetail && filteredPoints.size < 2)) {
             DataPendingNote(
@@ -2166,10 +2210,6 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                 // label for each, and on the ALL range that is hundreds of both. The slot count follows the
                 // RANGE rather than the metric, so a sparse series costs no more than a daily one.
                 val chartStyle = UnitPrefs.trendChartStyle(LocalContext.current)
-                // Folded over the FULL history, not the visible window: the reference is the reader's
-                // normal, which does not change because they narrowed the range to a week. Null for every
-                // metric but HRV and resting HR, and null until the baseline is trusted.
-                val baseline = remember(detail.readings, key) { vitalBaseline(key, detail.readings) }
                 val bars = remember(filteredReadings, stepsSeries, key, chartStyle) {
                     when {
                         stepsSeries != null -> stepsSeries.points
@@ -2300,6 +2340,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
         }
         VitalReadingsTable(rows = readingRows)
     }
+    detailExplanation?.let { MetricExplanationSheet(it) }
 }
 
 /** The readings table below a vital's chart: one row per windowed reading (newest first), each showing
@@ -2625,7 +2666,7 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
             strapDeviceId = vm.activeStrapId)
             .points.asSequence()
             .filter { it.value.isFinite() && it.value >= 0.0 }
-            .associateBy({ it.day }, { VitalReading(it.day, it.value, it.source) })
+            .associateBy({ it.day }, { VitalReading(it.day, it.value, it.source, isEstimate = true) })
         VitalDetailModel(
             key = key,
             title = uiString(R.string.l10n_health_screen_steps_cdde4f20),
@@ -2645,7 +2686,7 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
         // so the chart + Readings agree, while keeping every imported day in the union.
         val real = vm.repo.resolvedSeries("active_kcal", "my-whoop", "0000-00-00", "9999-99-99",
             strapDeviceId = vm.activeStrapId)
-            .points.associateBy({ it.day }, { VitalReading(it.day, it.value, it.source) })
+            .points.associateBy({ it.day }, { VitalReading(it.day, it.value, it.source, isEstimate = it.source.endsWith("-noop")) })
         val imported = LinkedHashMap<String, VitalReading>()
         for (r in vm.repo.appleDaily("apple-health", "0000-01-01", "9999-12-31") +
             vm.repo.appleDaily("health-connect", "0000-01-01", "9999-12-31")) {

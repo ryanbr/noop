@@ -33,7 +33,7 @@ In scope: trend selection, presentation and accessible interaction. Out of scope
 Trends · Metric [selector] · Period [range]
 [Chart: labeled time axis, unit axis, real gaps]
 Accessible summary · selected point date/value/source
-[Explanation] [Details]
+[Details → metric detail with top-right ⓘ]
 ```
 
 ## Existing reusable components

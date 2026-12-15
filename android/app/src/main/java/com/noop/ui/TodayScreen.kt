@@ -5391,6 +5391,8 @@ internal fun ChargeBreakdownSheet(
     // not offer to.
     onOpenTrend: (() -> Unit)? = null,
 ) {
+    val explanation = rememberMetricExplanationState()
+    val chargeDay = carriedDay ?: displayDay
     Surface(modifier = Modifier.fillMaxSize(), color = Palette.surfaceBase) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -5408,7 +5410,15 @@ internal fun ChargeBreakdownSheet(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Filled.Close, contentDescription = uiString(R.string.l10n_today_screen_close_bbfa773e), tint = Palette.textSecondary)
                 }
+                MetricExplanationAction(
+                    MetricId.Recovery,
+                    vitalDetailExplanation(
+                        chargeDay?.recovery?.roundToInt()?.toString(), chargeDay?.day, null, null,
+                    ).copy(stale = carriedDay != null),
+                    explanation,
+                )
             }
+            MetricExplanationSheet(explanation)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -6205,7 +6215,7 @@ private fun MetricGrid(
     // with a windowed series: Recovery/Effort/Rest open their new trend details; the vitals +
     // Steps/Calories open the same vital_detail trends the Health cards use. Today's Charge DRIVERS stay
     // on the hero ring's breakdown sheet (its existing home) — the tile is the history view.
-    // Weight has no windowed detail yet -> not tappable (null keeps the tile inert rather than lying).
+    var showWeightDetail by remember { mutableStateOf(false) }
     fun tapFor(metric: KeyMetric): (() -> Unit)? = when (metric) {
         KeyMetric.CHARGE -> ({ onOpenMetric("recovery") })
         KeyMetric.EFFORT -> ({ onOpenMetric("strain") })
@@ -6216,7 +6226,7 @@ private fun MetricGrid(
         KeyMetric.RESPIRATORY -> ({ onOpenMetric("resp") })
         KeyMetric.STEPS -> if (stepsOpenCalibration) onOpenStepsCalibration else ({ onOpenMetric("steps_est") })
         KeyMetric.CALORIES -> ({ onOpenMetric("active_kcal") })
-        KeyMetric.WEIGHT -> null
+        KeyMetric.WEIGHT -> ({ showWeightDetail = true })
         // Same "skin" vital_detail key `dashboardCardMetricKey(DashboardCard.SKIN_TEMP)` already routes
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.
@@ -6226,6 +6236,22 @@ private fun MetricGrid(
     // (#251); only the tail folds behind the expander. Mirrors the iOS visibleKeyMetrics prefix(cap).
     val hasOverflow = allTiles.size > METRICS_COLLAPSED_CAP
     val tiles = if (metricsExpanded || !hasOverflow) allTiles else allTiles.take(METRICS_COLLAPSED_CAP)
+    if (showWeightDetail) {
+        val weight = weightTile(latestWeightKg, profileWeightKg, unitSystem)
+        MetricReadingDetail(
+            MetricId.BodyWeight,
+            MetricExplanationContext(
+                value = DisplayText.Dynamic(weight.value),
+                unit = DisplayText.Dynamic(if (unitSystem == UnitSystem.IMPERIAL) "lb" else "kg"),
+                source = DisplayText.Resource(
+                    if (latestWeightKg != null) R.string.metric_explanation_weight_import
+                    else R.string.today_weight_from_profile,
+                ),
+                method = MetricMethod.Imported.takeIf { latestWeightKg != null },
+            ),
+            onDismiss = { showWeightDetail = false },
+        )
+    }
 
     // iOS `keyMetricsSection` LazyVGrid: 3 columns, spacing 8. Build from rows so tile heights tile uniformly
     // and a partial last row pads with empty weight so the columns stay aligned.
