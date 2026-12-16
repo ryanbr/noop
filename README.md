@@ -622,6 +622,8 @@ That's it — copy away.
 - [`ATTRIBUTION.md`](ATTRIBUTION.md) — full credits and licensing notes.
 - [`docs/SCOPE.md`](docs/SCOPE.md) — which WHOOP-app features stay out of scope (and why) versus their local, on-device equivalents.
 - [`project.yml`](project.yml) — XcodeGen project definition (source of `Strand.xcodeproj`).
+- [`docs/MIBAND_SUPPORT.md`](docs/MIBAND_SUPPORT.md) — verified Mi Band support boundary and fail-closed production status.
+- [`docs/MIBAND_CAPTURE_TEMPLATE.md`](docs/MIBAND_CAPTURE_TEMPLATE.md) — evidence template for future lawfully obtained Mi Band BLE captures.
 
 ---
 
