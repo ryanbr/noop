@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.noop.BuildConfig
+import com.noop.R
 import com.noop.data.DemoSeeder
 import com.noop.data.GoalStore
 import com.noop.data.WhoopDatabase
@@ -88,6 +90,18 @@ class GoalsScreenTest {
             }
             awaitText("1 saved workout counted")
             compose.onNodeWithText("1 saved workout counted").performScrollTo().assertIsDisplayed()
+            val goalTitle = context.getString(R.string.goal_workout_type)
+            val detailLabel = context.getString(R.string.metric_explanation_open_detail, goalTitle)
+            val infoLabel = context.getString(R.string.metric_explanation_about, goalTitle)
+            compose.onNodeWithContentDescription(infoLabel).assertDoesNotExist()
+            compose.onNodeWithText(detailLabel).performScrollTo().performClick()
+            compose.onNodeWithContentDescription(infoLabel).performClick()
+            compose.onNodeWithText(context.getString(R.string.goal_count_rule)).assertExists()
+            compose.onNodeWithText(context.getString(R.string.metric_explanation_close)).performClick()
+            compose.onNodeWithContentDescription(infoLabel).assertExists()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithText(detailLabel).assertExists()
+            compose.onNodeWithContentDescription(infoLabel).assertDoesNotExist()
             capture("008-dark-progress.png")
             val progressNode = compose.onNodeWithText("1 saved workout counted")
             val defaultHeight = progressNode.fetchSemanticsNode().boundsInRoot.height

@@ -3,6 +3,7 @@ package com.noop.ui
 import com.noop.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -221,6 +222,11 @@ fun StressScreen(vm: AppViewModel, onBreathe: () -> Unit = {}) {
             )
             !storedLoaded -> item { StressLoading() }
             else -> item { StressEmpty() }
+        }
+        if (daytime != null && (model == null || daytime?.scored.isNullOrEmpty())) {
+            item {
+                DaytimeExplanationLink(daytimePeakReading(daytime), daytimeUsesPersonalBaseline)
+            }
         }
     }
     MetricExplanationSheet(explanation)
@@ -601,14 +607,60 @@ private fun StressAdvancedCard(
 private const val staleTimelineSeconds: Long = 150L * 60L
 
 @Composable
+private fun DaytimeExplanationLink(
+    peak: DaytimeStress.HourPoint?,
+    usesPersonalBaseline: Boolean,
+) {
+    var showDetail by remember { mutableStateOf(false) }
+    val peakLevel = peak?.level
+    val baselineCaption = if (usesPersonalBaseline) R.string.stress_timeline_caption_personal
+        else R.string.stress_timeline_caption_day
+    if (showDetail) {
+        MetricReadingDetail(
+            MetricId.DaytimeStress,
+            MetricExplanationContext(
+                value = if (peak != null && peakLevel != null) {
+                    DisplayText.Resource(
+                        R.string.stress_peak_summary,
+                        listOf(String.format(Locale.getDefault(), "%.1f", peakLevel), hourLabel(peak.hour)),
+                    )
+                } else null,
+                period = peak?.let {
+                    DisplayText.Dynamic("${Instant.ofEpochSecond(it.startTs).atZone(ZoneId.systemDefault()).toLocalDate()} · ${pointTimeLabel(it.startTs)}")
+                },
+                unit = DisplayText.Dynamic("0–3"),
+                method = MetricMethod.Calculated.takeIf { peakLevel != null },
+                methodDetail = DisplayText.Resource(baselineCaption).takeIf { peakLevel != null },
+                availability = if (peakLevel == null) MetricAvailability.Missing else MetricAvailability.Available,
+            ),
+            onDismiss = { showDetail = false },
+        )
+    }
+    TextButton(onClick = { showDetail = true }) {
+        Text(stringResource(
+            R.string.metric_explanation_open_detail,
+            stringResource(MetricExplanationRegistry[MetricId.DaytimeStress].name),
+        ))
+    }
+}
+
+private fun daytimePeakReading(day: DaytimeStress.Result?): DaytimeStress.HourPoint? =
+    day?.timeline?.filter { it.level != null }?.maxByOrNull { it.level!! }
+
+@Composable
 private fun StressDaytimeSection(
     day: DaytimeStress.Result,
     usesPersonalBaseline: Boolean,
     onBreathe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val peak = daytimePeakReading(day)
+    val peakLevel = peak?.level
+    val baselineCaption = if (usesPersonalBaseline) R.string.stress_timeline_caption_personal
+        else R.string.stress_timeline_caption_day
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader("Today's Timeline", overline = "Intraday", trailing = timelineTrailing(day))
+        DaytimeExplanationLink(peak, usesPersonalBaseline)
 
         NoopCard(tint = Palette.stressColor) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -622,8 +674,6 @@ private fun StressDaytimeSection(
                     // reading `day.peak` here would caption the line with a number below its visible
                     // maximum. Everything that COUNTS hours still reads `hours`; a maximum is not a
                     // count, and this one has to describe the picture it sits above.
-                    val peak = day.timeline.filter { it.level != null }.maxByOrNull { it.level!! }
-                    val peakLevel = peak?.level
                     if (peak != null && peakLevel != null) {
                         Text(
                             uiString(
@@ -660,13 +710,7 @@ private fun StressDaytimeSection(
                 }
 
                 Text(
-                    uiString(
-                        if (usesPersonalBaseline) {
-                            R.string.stress_timeline_caption_personal
-                        } else {
-                            R.string.stress_timeline_caption_day
-                        }
-                    ),
+                    uiString(baselineCaption),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )

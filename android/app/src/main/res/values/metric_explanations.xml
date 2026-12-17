@@ -210,4 +210,26 @@
     <string name="metric_explanation_series_interpretation">The unit, method and meaning of higher or lower readings depend on the source. These details are unavailable for this series.</string>
     <string name="metric_explanation_weight_import">Imported health data</string>
     <string name="metric_explanation_weekly_mean">The weekly value averages the available daily readings from Monday through Sunday (%1$d readings).</string>
+    <string name="metric_explanation_charge_input_provider">Input provider for this score: %1$s</string>
+    <string name="metric_explanation_workout_manual">Manually logged workout</string>
+    <string name="metric_explanation_workout_lifting">Imported strength workout</string>
+    <string name="metric_explanation_nutrition_import">Nutrition CSV import</string>
+    <string name="metric_explanation_mood_log">Local mood log</string>
+    <string name="metric_explanation_explore_reading_period">Reading from %1$s. Displayed readings cover %2$s to %3$s (%4$d readings).</string>
+    <string name="metric_explanation_readiness_method">NOOP combines available signals from heart rate variability, resting heart rate, and breathing rate with recent training load and its variation.</string>
+    <string name="metric_explanation_explore_calendar_window">The displayed calendar window covers %1$d days, from %2$s to %3$s. Days without readings remain empty.</string>
+    <string name="metric_explanation_explore_window_all">The effective chart window includes all available history.</string>
+    <string name="metric_explanation_skin_absolute">This detail shows the recorded skin temperature in the selected unit.</string>
+    <string name="metric_explanation_skin_deviation">This detail shows how far skin temperature differed from the reference used to compute the recorded deviation.</string>
+    <string name="metric_explanation_workout_hr_bucket">Each plotted reading is an average of heart rate samples within a short interval of this workout.</string>
+    <string name="metric_explanation_workout_zones_import">Time in each zone comes from the session’s stored percentages and duration.</string>
+    <string name="metric_explanation_workout_zones_estimate">NOOP estimates time in each zone from the available strap heart rate samples during the workout.</string>
+    <string name="metric_explanation_session_steps_name">Workout steps</string>
+    <string name="metric_explanation_session_steps_meaning">Shows the steps counted during this workout.</string>
+    <string name="metric_explanation_session_steps_interpretation">The count depends on available samples during the session. Use it to compare workouts of a similar type.</string>
+    <string name="metric_explanation_session_steps_method">NOOP uses the change in the strap’s step counter over the workout and applies the configured ticks-per-step factor.</string>
+    <string name="metric_explanation_health_connect_access">Health Connect read access for this metric is unavailable. Saved readings and other sources can still be displayed.</string>
+    <string name="metric_explanation_explore_widened">There were no readings in the requested interval, so the chart widened to %1$s.</string>
+    <string name="metric_explanation_explore_widened_caption">%1$d readings · widened to %2$s</string>
+    <string name="metric_explanation_explore_range_caption">%1$d readings · %2$s</string>
 </resources>

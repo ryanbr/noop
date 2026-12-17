@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_goals">Ziele</string>
+    <string name="goal_create">Ziel erstellen</string>
+    <string name="goal_edit">Ziel bearbeiten</string>
+    <string name="goal_save">Speichern</string>
+    <string name="goal_pause">Pausieren</string>
+    <string name="goal_resume">Fortsetzen</string>
+    <string name="goal_delete">Löschen</string>
+    <string name="goal_delete_title">Dieses Ziel löschen?</string>
+    <string name="goal_delete_body">Das Ziel und sein Verlauf werden gelöscht. Deine gespeicherten Trainings bleiben im Trainingsverlauf erhalten.</string>
+    <string name="goal_workout_type">Gespeicherte Trainings pro Woche</string>
+    <string name="goal_target_input">Mindestanzahl an Trainings</string>
+    <string name="goal_invalid_target">Gib eine positive ganze Zahl ein.</string>
+    <string name="goal_period_rule">Eine Woche geht von Montag bis Sonntag in der Zeitzone, die beim Erstellen des Ziels gespeichert wurde.</string>
+    <string name="goal_edit_timing">Das neue Ziel gilt ab dem nächsten Montag.</string>
+    <string name="goal_source">Trainingsverlauf</string>
+    <string name="goal_count_rule">Abgeschlossene Trainings zählen einmal in der Woche ihres Beginns. Übereinstimmende Kopien werden im Trainingsverlauf zusammengeführt. Nur Trainings, die während eines aktiven Ziels begonnen wurden, zählen. Nicht erfasste Trainings können nicht gezählt werden.</string>
+    <string name="goal_week_zone">%1$s · %2$s</string>
+    <string name="goal_week_range">%1$s–%2$s</string>
+    <string name="goal_next_target">Nächste Woche · %1$s</string>
+    <string name="goal_paused">Ziel pausiert</string>
+    <string name="goal_empty">Lege dein eigenes Wochenziel für gespeicherte Trainings fest.</string>
+    <string name="goal_loading">Wird geladen…</string>
+    <string name="goal_load_error">Deine Ziele konnten nicht geladen werden. Öffne diesen Bildschirm erneut.</string>
+    <string name="goal_workout_load_error">Der Trainingsverlauf konnte nicht geladen werden. Öffne diesen Bildschirm erneut.</string>
+    <string name="goal_save_error">Dein Ziel konnte nicht aktualisiert werden. Versuche es erneut.</string>
+    <string name="goal_in_progress">Laufende Woche</string>
+    <string name="goal_untracked">Ziel war die ganze Woche pausiert</string>
+    <string name="goal_partial">Ziel war nur während eines Teils der Woche aktiv</string>
+    <string name="goal_no_records">Keine anrechenbaren Trainings aufgezeichnet</string>
+    <string name="goal_met">Ziel erreicht</string>
+    <string name="goal_missed">Ziel laut gespeicherten Trainings nicht erreicht</string>
+    <string name="goal_history">Vorherige Woche anzeigen</string>
+    <string name="goal_older">Ältere Woche</string>
+    <string name="goal_newer">Neuere Woche</string>
+    <plurals name="goal_target">
+        <item quantity="one">Ziel · mindestens %d Training pro Woche</item>
+        <item quantity="other">Ziel · mindestens %d Trainings pro Woche</item>
+    </plurals>
+    <plurals name="goal_observed">
+        <item quantity="one">%d gespeichertes Training gezählt</item>
+        <item quantity="other">%d gespeicherte Trainings gezählt</item>
+    </plurals>
+</resources>

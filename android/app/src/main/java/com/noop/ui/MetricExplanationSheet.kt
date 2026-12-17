@@ -154,6 +154,7 @@ internal fun MetricExplanationSheet(
                 stringResource(R.string.metric_explanation_source),
                 context.source?.resolve() ?: stringResource(R.string.metric_explanation_unknown_source),
             )
+            context.sourceAccessNote?.let { Text(it.resolve(), style = NoopType.body) }
             ExplanationSection(
                 stringResource(R.string.metric_explanation_method),
                 context.methodDetail?.resolve()

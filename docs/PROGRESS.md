@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-15. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-17. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -8,7 +8,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 |---|---|---|---|---|
 | [001 Design foundation](../specs/001-design-foundation.md) | Accepted and integrated on `main` | Full JVM suite and both debug builds passed. Five Compose tests passed on API 34. Seeded appearance relaunch verified and Demo approved. | Legacy Today visual issues are tracked in 004. | Use the integrated foundation for 002. |
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
-| [003 Metric explanations](../specs/003-metric-explanations.md) | Shared registry and sheet merged in PR #6. Detail-header rollout and Today, Health and Trends coverage pass are on `codex/003-hrv-detail`. | HRV verified by the wearer. AC-01–AC-04 remain pending feature-wide verification. | 001 and 002 integrated. | Walk the expanded routes in seeded Demo and verify accessibility and coverage gaps. |
+| [003 Metric explanations](../specs/003-metric-explanations.md) | Acceptance checks completed for the agreed Android detail-screen scope. Final follow-up is in the working tree on `codex/003-hrv-detail`. | Full JVM regression, both debug APKs, eight connected checks across runs, German walkthroughs, localization gate and independent review passed. | TalkBack excluded by the wearer. | Commit and integrate on approval. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | Planned | Pending | 001–003 | Map existing dashboard data and states to the spec. |
 | [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
@@ -48,6 +48,99 @@ original installation after the update. German explanations opened and returned
 to the detail for Weight, weekly Charge, Effort and Rest, and the unrecognized
 Sleep mark series. The overview screens showed no info action in these flows.
 
+### Acceptance recheck of `22bc3136`
+
+Independent review by `acceptance_review` and USB verification on the Samsung
+SM-S938B with German UI and Android API 37.
+
+| Criterion | Result |
+|---|---|
+| AC-01 | Open. Workout details have no shared explanation action. Readiness and Daytime Stress have registry entries without production openers. Today ring labels can still open the legacy guide directly. |
+| AC-02 | Open. Charge breakdown omits the provider and calibration already resolved by Today. Explore does not retain the selected reading's source or show the effective window in the explanation. A one-reading Sleep history is treated as missing. |
+| AC-03 | Open. Review found no changes to analytics, stored values, or calculations. Skin temperature still needs to state the mode of the shown reading. Manual Effort scale, age estimate, sparse history, and candidate SpO₂ checks remain open. |
+| AC-04 | Partial pass. API 34 verified keyboard focus return on Close and Back, 48 dp targets, and a German Stress walkthrough at 180% text. The wider theme and dismissal walkthrough remains open. TalkBack verification was removed from Feature 003 acceptance by the wearer. The earlier phone observation remains in ignored `android/captures/003/talkback-stress-close-return.png`. |
+
+Both debug APKs and the Demo instrumentation APK assembled. Full Debug JVM
+reported 6,815 tests, six skipped and zero failures or errors. On API 34,
+`MetricExplanationSheetTest` passed the 48 dp size assertions and Compose
+input-focus return on Close and Back. A seeded German Stress walkthrough at
+180% text showed an unclipped info button and reached the last paragraph and
+Close. Evidence is in ignored `android/captures/003/demo-stress-german-180-*.png`.
+The localization audit passed its Android focus-locale checks. Its wider gate
+reported allowance gaps in Italian, Polish, Russian and Chinese locale files,
+which were untouched by this revision.
+
+### Coverage and reading-context follow-up on 2026-12-16
+
+| Criterion | Evidence |
+|---|---|
+| AC-01 | Workout duration has the shared detail-header action. Workout HR, zones, distance, energy, Effort and steps link to their metric details. The Today ring labels lead to metric details. German Workout Duration, Readiness and Daytime Stress opened and dismissed in seeded API 34 Demo. Daytime Stress has an explanation on days with no usable timeline. |
+| AC-02 | Charge uses only a provider matching the displayed score and day, and passes its existing calibration and carry state. Vital and Explore chart scrubbing provides the selected reading. Explore keeps source and effective window where known. Sleep can explain a single available reading. |
+| AC-03 | Skin temperature specifies absolute or deviation mode. Workout labels distinguish a saved session's source from derived chart data and leave undocumented attribution unavailable. The change is confined to presentation and tests. |
+| AC-04 | The final API 34 run passed both connected tests. They verified chart selection, missing-bar handling, 48 dp targets and keyboard focus return after Close and Back. The test waits for the host window focus handoff. TalkBack is outside Feature 003 acceptance. The wider theme and dismissal walkthrough remains open. |
+
+Independent review by `review_finish` checked the working diff and prompted
+corrections to chart selection, device and day scoping, and workout attribution.
+The German and English explanation XML files have 228 matching keys and format
+placeholders. Full and Demo debug APKs and the Demo instrumentation APK
+assembled. The final Full JVM run reported 6,816 tests, six skipped and zero
+failures or errors. The complete seeded provenance and permission scenario
+matrix remains open. The first wider localization audit reported gaps in the
+Italian, Polish, Russian and Chinese locale files.
+
+### Full acceptance follow-up on 2026-12-16
+
+| Criterion | Added evidence and remaining work |
+|---|---|
+| AC-01 | Independent recheck found no material blocker in the new detail routes. The exhaustive production card and host inventory is still open, including the legacy Goals card placement. |
+| AC-02 | API 34 connected fixtures passed in Light and Dark for candidate SpO₂ versus imported SpO₂, stale imported data, calibration and permission unavailable. The permission case simulates the state at the sheet boundary. A production permission-denial route and the remaining seeded source combinations still need end-to-end verification. |
+| AC-03 | Existing Full JVM coverage includes source resolution, Steps density and estimates, and sleep debt. German explanations showed both 0–100 and 0–21 Effort scales in Demo. Explore limits the number of readings, so the explanation now distinguishes the reading limit from the dates actually covered. The sparse calendar-window widening requested by the spec needs an owner decision because the current chart does not implement that behavior. The age-estimate walkthrough also remains open. |
+| AC-04 | All three connected tests passed on API 34 after clearing a System UI ANR dialog. They cover keyboard focus return, chart selection and semantic dismissal. German Stress passed on a narrow emulator at 180% text in Light and Dark. Daytime Stress returned to the same scroll position after closing its explanation and backing out of its detail. Captures are in ignored `android/captures/003/`. |
+
+Both app APKs and the Demo instrumentation APK assembled. The four locale
+files now include the existing workout import label and timestamp format. The
+repository-wide i18n gate passed without raising locale allowances.
+TalkBack remains outside acceptance. Feature 003 stays open until the remaining
+production scenarios have evidence.
+
+### Remaining acceptance implementation on 2026-12-17
+
+The wearer requested the calendar-range correction and Goals detail relocation.
+Explore now anchors a requested interval to the current local day, widens an
+empty range to the smallest larger interval with historical readings, and
+compares against the preceding equal-length calendar interval. Future readings
+are excluded. The chart uses calendar positions and breaks segments across
+missing days. The stored readings and their source IDs are preserved.
+
+Goals now opens a workout-count reading detail from the card. The explanation
+uses the saved goal week and tracking state. German goal resources cover the
+detail title, count rule, source, statuses, and existing card labels. Vital
+details report Health Connect access only for a relevant permission that is
+selected, previously requested and confirmed denied by the system. The source
+note is independent of saved values and other sources.
+
+The independent review by `review_finish` checked these changes and identified
+calendar axes, future-row filtering and exact fixture restoration, which were
+addressed. German Goals resources match all 36 default keys, resource types,
+plural quantities and placeholders. Full Debug assembled and its JVM suite
+reported 6,822 cases, six skipped and zero failures or errors. The localization
+gate passed. Demo Debug and its instrumentation APK also assembled.
+
+| Criterion | Final acceptance evidence |
+|---|---|
+| AC-01 | Today, Health and Trends detail-route audit and prior device walkthroughs, plus the production Goals test and German card walkthrough. The Goals overview has no information action. The workout-count detail opens the German count rule and returns through Close and Back. Summary-only statistics without an existing standalone detail remain part of the future overview redesigns. |
+| AC-02 | Production vital-detail tests confirmed the same-day active-energy winner changing from Health Connect to Apple Health, the row date, imported qualifier, and the estimated fitness-age reading. An actual denied Health Connect read grant was observed and its message was asserted in the production HRV explanation on API 34. Previous connected source/availability cases covered calibration, stale and missing readings and imported versus candidate SpO₂. |
+| AC-03 | Sparse Explore production test confirmed two dated imported protein readings widen W to M with the 30-calendar-day interval and import source. Five JVM window tests cover sparse, empty, future and discontinuous data, including blank edges. The stored fitness-age estimate and both Effort scales were exercised. Independent review confirmed the changed presentation and no changes to metric formulas or persisted values. |
+| AC-04 | All three shared connected checks passed for keyboard focus return, semantic dismissal, chart selection and Light/Dark source states. Earlier German Stress checks at narrow width and 180% text confirmed scroll and dismissal. German Goals was verified through the overview, detail, explanation, Close and Back at normal text scale. Captures: `android/captures/003/goals-overview-de.png`, `goals-detail-de.png` and `goals-explanation-de.png`. TalkBack was explicitly excluded. |
+
+Eight connected acceptance cases passed across runs. The first combined run had
+six passes and two failures. The source assertion was corrected to require the
+sheet to add an additional matching source label, then passed on clean Demo.
+The Goals test passed separately on clean Demo after a Room/Compose thread error
+and duplicate cards left in the disposable test database. The user's phone and
+imported data were not touched. The final implementation awaits commit and
+integration approval.
+
 ## 003 HRV detail follow-up on 2026-12-14
 
 Started `codex/003-hrv-detail` from `main` at `e23d1749`. The top-right
@@ -58,7 +151,7 @@ provenance, so the sheet reports that the source and method are unavailable.
 The existing Today and Health overview routes still open the detail.
 
 Independent reviewer `review_hrv_detail` found no source blocker in the
-working diff. Narrow-screen appearance and TalkBack focus remain pending.
+working diff. The acceptance recheck above records the subsequent accessibility results.
 
 The wearer verified the HRV action on the Samsung. The follow-up extends
 the same header action to all 13 routes handled by `VitalDetailScreen`.

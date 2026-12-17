@@ -210,4 +210,26 @@
     <string name="metric_explanation_series_interpretation">Einheit, Methode und Bedeutung höherer oder niedrigerer Werte hängen von der Quelle ab. Für diese Messreihe fehlen diese Angaben.</string>
     <string name="metric_explanation_weight_import">Importierte Gesundheitsdaten</string>
     <string name="metric_explanation_weekly_mean">Der Wochenwert ist der Durchschnitt der verfügbaren Tageswerte von Montag bis Sonntag (%1$d Werte).</string>
+    <string name="metric_explanation_charge_input_provider">Datenquelle der Eingabewerte für diesen Punktwert: %1$s</string>
+    <string name="metric_explanation_workout_manual">Manuell erfasstes Training</string>
+    <string name="metric_explanation_workout_lifting">Importiertes Krafttraining</string>
+    <string name="metric_explanation_nutrition_import">CSV-Import für Ernährungsdaten</string>
+    <string name="metric_explanation_mood_log">Lokales Stimmungstagebuch</string>
+    <string name="metric_explanation_explore_reading_period">Wert vom %1$s. Die angezeigten Werte reichen vom %2$s bis zum %3$s (%4$d Werte).</string>
+    <string name="metric_explanation_readiness_method">NOOP kombiniert verfügbare Hinweise aus Herzfrequenzvariabilität, Ruhepuls und Atemfrequenz mit der jüngsten Trainingsbelastung und deren Schwankungen.</string>
+    <string name="metric_explanation_explore_calendar_window">Der angezeigte Kalenderzeitraum umfasst %1$d Tage vom %2$s bis zum %3$s. Tage ohne Messwert bleiben leer.</string>
+    <string name="metric_explanation_explore_window_all">Der verwendete Diagrammzeitraum umfasst den gesamten verfügbaren Verlauf.</string>
+    <string name="metric_explanation_skin_absolute">Dieses Detail zeigt die aufgezeichnete Hauttemperatur in der gewählten Einheit.</string>
+    <string name="metric_explanation_skin_deviation">Dieses Detail zeigt, wie weit die Hauttemperatur von dem Referenzwert abwich, der für die gespeicherte Abweichung verwendet wurde.</string>
+    <string name="metric_explanation_workout_hr_bucket">Jeder Punkt im Diagramm ist der Durchschnitt der Herzfrequenzmessungen in einem kurzen Abschnitt dieses Trainings.</string>
+    <string name="metric_explanation_workout_zones_import">Die Zeit in jeder Zone ergibt sich aus den gespeicherten Prozentwerten und der Dauer des Trainings.</string>
+    <string name="metric_explanation_workout_zones_estimate">NOOP schätzt die Zeit in jeder Zone aus den verfügbaren Herzfrequenzmessungen des Bands während des Trainings.</string>
+    <string name="metric_explanation_session_steps_name">Schritte im Training</string>
+    <string name="metric_explanation_session_steps_meaning">Zeigt die während dieses Trainings gezählten Schritte.</string>
+    <string name="metric_explanation_session_steps_interpretation">Die Zahl hängt von den verfügbaren Messdaten des Trainings ab. Vergleiche damit Trainings derselben Art.</string>
+    <string name="metric_explanation_session_steps_method">NOOP nutzt die Veränderung des Schrittzählers am Band während des Trainings und rechnet sie mit dem eingestellten Faktor für Zählerimpulse pro Schritt um.</string>
+    <string name="metric_explanation_health_connect_access">Für diesen Messwert fehlt der Lesezugriff auf Health Connect. Gespeicherte Messwerte und andere Datenquellen können weiterhin angezeigt werden.</string>
+    <string name="metric_explanation_explore_widened">Im gewünschten Zeitraum gab es keine Messwerte. Das Diagramm wurde deshalb auf %1$s erweitert.</string>
+    <string name="metric_explanation_explore_widened_caption">%1$d Messwerte · erweitert auf %2$s</string>
+    <string name="metric_explanation_explore_range_caption">%1$d Messwerte · %2$s</string>
 </resources>

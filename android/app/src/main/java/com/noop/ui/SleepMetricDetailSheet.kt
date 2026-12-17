@@ -48,7 +48,7 @@ internal fun SleepMetricDetailSheetContent(
     val filteredPoints = remember(allPoints, range) { filterSleepMetricPoints(allPoints, range) }
     val explanation = rememberMetricExplanationState()
     val metric = sleepDetailMetricId(key)
-    val latest = filteredPoints.lastOrNull()?.takeIf { filteredPoints.size >= 2 }
+    val latest = filteredPoints.lastOrNull()
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Metrics.space24, vertical = Metrics.space8),
@@ -87,7 +87,7 @@ internal fun SleepMetricDetailSheetContent(
                 style = NoopType.subhead, color = Palette.textSecondary,
             )
             Spacer(Modifier.height(Metrics.space16))
-        } else if (latest == null) {
+        } else if (latest == null || filteredPoints.size < 2) {
             SegmentedPillControl(
                 items = SleepMetricRange.entries,
                 selection = range,

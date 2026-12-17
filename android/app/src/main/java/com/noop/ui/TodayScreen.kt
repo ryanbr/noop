@@ -1005,8 +1005,11 @@ fun TodayScreen(
     // imported-WHOOP > NOOP-computed > Apple-Health precedence the dashboard merge uses field-by-field
     // (WhoopRepository.mergeDaily), then computed rows resolve through durable input provenance so the
     // card-level badge names the sensor/import providers rather than where NOOP ran the math.
-    var providerByMetric by remember { mutableStateOf<Map<String, ScoreInputProvider>>(emptyMap()) }
-    LaunchedEffect(days, selectedDayKey, viewModel.activeStrapId) {
+    val displayedRecovery = displayMetric?.recovery
+    var providerByMetric by remember(days, selectedDayKey, viewModel.activeStrapId, displayedRecovery) {
+        mutableStateOf<Map<String, ScoreInputProvider>>(emptyMap())
+    }
+    LaunchedEffect(days, selectedDayKey, viewModel.activeStrapId, displayedRecovery) {
         val resolved = mutableMapOf<String, ScoreInputProvider>()
         for (key in listOf("recovery", "strain", "sleep_performance")) {
             val win = runCatching {
@@ -1014,7 +1017,7 @@ fun TodayScreen(
                     strapDeviceId = viewModel.activeStrapId)
                     .points.lastOrNull { it.day == selectedDayKey }
             }.getOrNull()
-            if (win != null) {
+            if (win != null && (key != "recovery" || win.value == displayedRecovery)) {
                 viewModel.scoreInputProvider(win.source, win.day, key)?.let {
                     resolved[key] = it
                 }
@@ -1166,8 +1169,10 @@ fun TodayScreen(
             prior.recovery?.let { LastCharge(it, carriedChargeCaption.orEmpty()) }
         }
     }
-    var carriedRecoveryProvider by remember { mutableStateOf<ScoreInputProvider?>(null) }
-    LaunchedEffect(lastScoredRecoveryDay?.day, viewModel.activeStrapId) {
+    var carriedRecoveryProvider by remember(lastScoredRecoveryDay, viewModel.activeStrapId) {
+        mutableStateOf<ScoreInputProvider?>(null)
+    }
+    LaunchedEffect(lastScoredRecoveryDay, viewModel.activeStrapId) {
         val carriedDay = lastScoredRecoveryDay?.day
         carriedRecoveryProvider = if (carriedDay == null) {
             null
@@ -1175,7 +1180,7 @@ fun TodayScreen(
             runCatching {
                 viewModel.repo.resolvedSeries("recovery", "my-whoop", carriedDay, carriedDay,
                     strapDeviceId = viewModel.activeStrapId)
-                    .points.lastOrNull { it.day == carriedDay }
+                    .points.lastOrNull { it.day == carriedDay && it.value == lastScoredRecoveryDay?.recovery }
                     ?.let { viewModel.scoreInputProvider(it.source, it.day, "recovery") }
             }.getOrNull()
         }
@@ -1737,7 +1742,6 @@ fun TodayScreen(
                                     effortScale = effortScale,
                                     liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
                                     heroSourceLabel = heroSourceLabel,
-                                    onScoreInfo = openGuide,
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records
                                     // not yet offloaded — show "Pending sync" instead of a number that moves.
@@ -1763,12 +1767,6 @@ fun TodayScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
-                                    Icon(
-                                        Icons.Filled.Info,
-                                        contentDescription = null,
-                                        tint = Palette.effortColor,
-                                        modifier = Modifier.size(Metrics.iconSmall),
-                                    )
                                     Text(
                                         uiString(R.string.l10n_today_screen_no_cardio_load_yet_effort_builds_e952006c),
                                         style = NoopType.footnote,
@@ -1864,7 +1862,6 @@ fun TodayScreen(
                                         historyPendingSync = live.historyPendingSync,
                                         isTodaySelected = selectedDayOffset == 0,
                                     ),
-                                    onScoreInfo = openGuide,
                                     metricsExpanded = metricsExpanded,
                                     onToggleMetrics = { metricsExpanded = !metricsExpanded },
                                     detailed = keyMetricsDetailed,
@@ -2055,6 +2052,8 @@ fun TodayScreen(
                 displayDay = displayMetric,
                 carriedDay = lastScoredRecoveryDay,
                 showReadiness = selectedDayOffset == 0,
+                recoveryProvider = if (lastScoredRecoveryDay != null) carriedRecoveryProvider else providerByMetric["recovery"],
+                recoveryCalibration = recoveryCalibration,
                 onClose = { showChargeBreakdown = false },
                 // "How Charge is calculated" → close the breakdown and open the scoring guide at the Charge
                 // section, the same target the per-ring ⓘ buttons use. Mirrors the iOS NavigationLink to
@@ -3033,7 +3032,6 @@ private fun ScoreHeroRow(
     liveTodayStrain: Double? = null,
     // One card-level provenance label derived from the three REAL per-metric merge winners upstream.
     heroSourceLabel: String? = null,
-    onScoreInfo: (ScoreSection) -> Unit,
     // A1 (#514/#706): tapping the Charge ring opens the breakdown sheet. A small chevron cue overlays the
     // ring's bottom edge INSIDE the ring frame, so it adds no stacked height (the #762 self-sizing parity).
     onChargeTap: (() -> Unit)? = null,
@@ -3106,7 +3104,6 @@ private fun ScoreHeroRow(
                 HeroRingColumn(
                     modifier = Modifier.width(col),
                     domain = DomainTheme.Charge,
-                    onInfo = { onScoreInfo(ScoreSection.CHARGE) },
                     onRingTap = onChargeTap,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -3148,7 +3145,6 @@ private fun ScoreHeroRow(
                 HeroRingColumn(
                     modifier = Modifier.width(col),
                     domain = DomainTheme.Effort,
-                    onInfo = { onScoreInfo(ScoreSection.EFFORT) },
                     onRingTap = effortRingTap,
                     ringTapLabel = uiString(
                         R.string.today_action_open_detail,
@@ -3180,7 +3176,6 @@ private fun ScoreHeroRow(
                     HeroRingColumn(
                         modifier = Modifier.width(col),
                         domain = DomainTheme.Rest,
-                        onInfo = { onScoreInfo(ScoreSection.REST) },
                         onRingTap = restRingTap,
                         ringTapLabel = uiString(
                             R.string.today_action_open_detail,
@@ -3248,7 +3243,6 @@ private fun ScoreHeroRow(
 @Composable
 private fun HeroRingColumn(
     domain: DomainTheme,
-    onInfo: () -> Unit,
     modifier: Modifier = Modifier,
     // A1: when non-null the ring is tappable. Charge opens the breakdown sheet; Effort and Rest open
     // their metric detail (#1995). The chevron cue is overlaid by the caller INSIDE the ring box so it
@@ -3317,7 +3311,7 @@ private fun HeroRingColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .clickable { onInfo() }
+                .then(if (onRingTap != null) Modifier.clickable(onClick = onRingTap) else Modifier)
                 .padding(vertical = Metrics.space2),
             contentAlignment = Alignment.Center,
         ) {
@@ -3342,9 +3336,9 @@ private fun HeroRingColumn(
                 minScale = 0.7f,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Icon(
+            if (onRingTap != null) Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = uiString(R.string.l10n_today_screen_how_domain_label_is_calculated_8897768c, domainLabel),
+                contentDescription = null,
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -5390,6 +5384,8 @@ internal fun ChargeBreakdownSheet(
     // navigation at all, so a link there would be a dead one. A host that cannot go somewhere should
     // not offer to.
     onOpenTrend: (() -> Unit)? = null,
+    recoveryProvider: ScoreInputProvider? = null,
+    recoveryCalibration: Int? = null,
 ) {
     val explanation = rememberMetricExplanationState()
     val chargeDay = carriedDay ?: displayDay
@@ -5414,7 +5410,23 @@ internal fun ChargeBreakdownSheet(
                     MetricId.Recovery,
                     vitalDetailExplanation(
                         chargeDay?.recovery?.roundToInt()?.toString(), chargeDay?.day, null, null,
-                    ).copy(stale = carriedDay != null),
+                    ).copy(
+                        source = recoveryProvider?.takeIf { chargeDay?.recovery != null }?.let {
+                            DisplayText.Resource(
+                                R.string.metric_explanation_charge_input_provider,
+                                listOf(todayScoreProviderLabel(it).localized()),
+                            )
+                        },
+                        availability = when {
+                            chargeDay?.recovery != null -> MetricAvailability.Available
+                            recoveryCalibration != null -> MetricAvailability.Calibrating
+                            else -> MetricAvailability.Missing
+                        },
+                        methodDetail = recoveryCalibration?.takeIf { chargeDay?.recovery == null }?.let {
+                            DisplayText.Resource(R.string.today_synthesis_learning_baseline, listOf(it, Baselines.minNightsSeed))
+                        },
+                        stale = carriedDay != null,
+                    ),
                     explanation,
                 )
             }
@@ -6009,7 +6021,6 @@ private fun MetricGrid(
     // #1164: today's Rest is provisional while the strap has banked records not yet offloaded — the Rest
     // tile shows "Pending sync" instead of a number that will change. Past days are final.
     restPendingSync: Boolean = false,
-    onScoreInfo: (ScoreSection) -> Unit = {},
     // S5: cap the grid to the first METRICS_COLLAPSED_CAP tiles behind a "Show all metrics" expander,
     // collapsing OVERFLOW only (never dropping or reordering a user-selected tile, #251). Defaults keep the
     // grid fully expanded for any caller that doesn't opt into the cap.
@@ -7656,7 +7667,28 @@ private fun ReadinessSection(days: List<DailyMetric>, carriedDay: DailyMetric? =
     // it's the real prior read; today's own readiness wins the instant tonight is scored.
     val anchorKey = carriedDay?.day ?: logicalDayKeyNow()
     val readiness = remember(days, anchorKey) { ReadinessEngine.evaluate(days, today = anchorKey) }
-    if (readiness.level == ReadinessEngine.Level.INSUFFICIENT) return
+    var showDetail by remember(anchorKey) { mutableStateOf(false) }
+    val available = readiness.level != ReadinessEngine.Level.INSUFFICIENT
+    val title = uiString(R.string.today_readiness_title)
+    TextButton(onClick = { showDetail = true }) {
+        Text(uiString(R.string.metric_explanation_open_detail, title))
+    }
+    if (showDetail) {
+        MetricReadingDetail(
+            MetricId.Readiness,
+            MetricExplanationContext(
+                title = DisplayText.Dynamic(title),
+                value = DisplayText.Dynamic(readinessCopy(readiness.headlineRes)).takeIf { available },
+                period = DisplayText.Dynamic(anchorKey),
+                method = MetricMethod.Calculated.takeIf { available },
+                methodDetail = DisplayText.Resource(R.string.metric_explanation_readiness_method).takeIf { available },
+                availability = if (available) MetricAvailability.Available else MetricAvailability.Missing,
+                stale = carriedDay != null,
+            ),
+            onDismiss = { showDetail = false },
+        )
+    }
+    if (!available) return
 
     val overline = carriedDay?.let { carriedCaption(it.day).localized() }
         ?: uiString(R.string.today_should_you_push)
