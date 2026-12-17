@@ -18,7 +18,7 @@ class MetricExplanationRegistryTest {
             "active_energy", "body_weight", "hydration", "stress", "daytime_stress", "vo2_max",
             "fitness_age", "vitality", "energy_intake", "protein", "carbohydrate", "fat", "mood",
             "session_duration", "session_distance", "session_active_energy", "session_hr", "session_count",
-            "unrecognized_series",
+            "unrecognized_series", "session_steps",
         )
         val keys = MetricId.entries.map { it.key }
         assertEquals(auditedKeys.size, keys.size)

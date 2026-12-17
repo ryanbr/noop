@@ -52,6 +52,7 @@ internal enum class MetricId(val key: String) {
     SessionDistance("session_distance"),
     SessionActiveEnergy("session_active_energy"),
     SessionHr("session_hr"),
+    SessionSteps("session_steps"),
     SessionCount("session_count"),
     UnrecognizedSeries("unrecognized_series"),
 }
@@ -122,6 +123,7 @@ internal data class MetricExplanationContext(
     val demo: Boolean = false,
     val title: DisplayText? = null,
     val methodDetail: DisplayText? = null,
+    val sourceAccessNote: DisplayText? = null,
 ) {
     fun evidenceFor(metric: MetricId): MetricMethodEvidence? =
         evidence?.takeIf { it.metric == metric && (method == null || it.method == method) }
@@ -435,6 +437,12 @@ internal object MetricExplanationRegistry {
             R.string.metric_explanation_unit_bpm,
             R.string.metric_explanation_session_hr_meaning,
             R.string.metric_explanation_session_hr_interpretation,
+        )
+        MetricId.SessionSteps -> MetricExplanation(
+            R.string.metric_explanation_session_steps_name,
+            R.string.metric_explanation_unit_count,
+            R.string.metric_explanation_session_steps_meaning,
+            R.string.metric_explanation_session_steps_interpretation,
         )
         MetricId.SessionCount -> MetricExplanation(
             R.string.metric_explanation_session_count_name,

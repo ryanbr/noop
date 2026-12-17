@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,31 +70,11 @@ import kotlin.math.roundToInt
 // We expose exactly those as the picker, so there is no faked data: every chartable
 // metric maps to a real cached series.
 //
-// macOS "sparse-window" rule preserved: a window is taken RELATIVE TO THE LATEST data
-// point (not "now"); if the selected window holds ≥1 point we show it, and only when it
-// holds ZERO points do we auto-widen to the smallest larger range that does. The hero
-// always reads the latest available point + "as of <day>".
+// The requested window is a calendar interval ending today. If it has no readings,
+// widen to the smallest larger interval with data. The hero reports the latest reading
+// in that interval.
 
 // MARK: - Window range (W / M / 3M / 6M / 1Y / ALL)
-
-private enum class ExploreRange(val days: Int?, val label: String, val windowName: String) {
-    Week(7, "W", "week"),
-    Month(30, "M", "month"),
-    Quarter(90, "3M", "quarter"),
-    Half(180, "6M", "6 months"),
-    Year(365, "1Y", "year"),
-    All(null, "ALL", "all time");
-
-    /** This range plus every larger range, ascending , the auto-widen search order. */
-    val widening: List<ExploreRange>
-        get() = entries.dropWhile { it != this }
-
-    /** True when this range can reach PAST the bounded dashboard cap (WhoopRepository.RECENT_DAYS_CAP),
-     *  so the built-in series must come from the UNCAPPED full history rather than the bounded `recentDays`
-     *  flow to avoid silently truncating a deep import (#797 Explore-'All' follow-up). Only the open-ended
-     *  'All' range ([days] == null) does; every fixed range is ≤ the cap, so it keeps using the cheap flow. */
-    val reachesDeep: Boolean get() = days == null || days > WhoopRepository.RECENT_DAYS_CAP
-}
 
 // MARK: - Metric descriptor (Android analogue of MetricCatalog's MetricDescriptor)
 
@@ -216,18 +197,6 @@ private val knownSeriesMetrics: Map<String, MetricSpec> = mapOf(
 
 // MARK: - A loaded series point (day string + value), oldest first.
 
-private data class SeriesPoint(val day: String, val value: Double)
-
-/** Lightweight ordinal day index for slicing windows without date parsing. The series is
- *  already sorted ascending by day (YYYY-MM-DD), so the trailing N entries are the window;
- *  we slice by RELATIVE-TO-LATEST count, matching the macOS day-distance window closely
- *  enough for the per-day daily cache (one row per day). */
-private fun List<SeriesPoint>.windowFor(range: ExploreRange): List<SeriesPoint> {
-    val days = range.days ?: return this
-    if (isEmpty()) return emptyList()
-    return takeLast(days)
-}
-
 // MARK: - Summary stats over a window
 
 private data class Stat(val n: Int, val mean: Double, val min: Double, val max: Double)
@@ -260,13 +229,17 @@ fun TrendsExploreScreen(vm: AppViewModel) {
     // #797 follow-up (Explore 'All' truncation): `recentDays` is the BOUNDED dashboard flow (capped at
     // WhoopRepository.RECENT_DAYS_CAP), so a 3000+ day import would silently show only the most-recent ~800
     // days under the 'All' / 1Y ranges, which have no other full-history escape hatch. Mirror the uncapped
-    // full-history path TrendsScreen already uses: load the merged daily history ONCE, and back the built-in
-    // series off it whenever the effective range reaches into the deep past. Until it lands we fall back to
-    // `recentDays` so the screen is populated on the first frame; the default (shallow-range) refresh keeps
-    // using the cheap bounded flow, so the cap is NOT raised (#797 stays fixed). Same merge as the dashboard.
-    var fullHistory by remember { mutableStateOf<List<DailyMetric>?>(null) }
-    LaunchedEffect(deviceId) {
-        fullHistory = runCatching { vm.repo.daysMerged(deviceId) }.getOrNull()
+    // full-history path TrendsScreen already uses. Refresh it with the bounded flow and use that flow
+    // as the first-frame fallback. Same merge as the dashboard.
+    var fullHistory by remember(deviceId) { mutableStateOf<List<DailyMetric>?>(null) }
+    LaunchedEffect(deviceId, recentDays) {
+        try {
+            fullHistory = vm.repo.daysMerged(deviceId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            fullHistory = null
+        }
     }
 
     // Extra long-format keys from the metricSeries table (anything beyond the built-ins) , from the
@@ -324,14 +297,12 @@ fun TrendsExploreScreen(vm: AppViewModel) {
     // Build the full ascending series for the selected metric. Built-ins come off the daily history;
     // metricSeries-backed metrics are loaded on demand.
     //
-    // #797 Explore-'All' fix: for a deep range ([ExploreRange.reachesDeep]) back the built-in series off the
-    // UNCAPPED `fullHistory` once it has loaded, so 'All' shows the WHOLE import instead of the most-recent
-    // ~RECENT_DAYS_CAP days; until it lands (and for every shallow range) use the cheap bounded `recentDays`
-    // flow, so the default dashboard refresh path is unchanged and the cap is not raised.
-    val builtInDays = if (range.reachesDeep) (fullHistory ?: recentDays) else recentDays
-    var seriesKeyLoaded by remember { mutableStateOf<Pair<String, String?>?>(null) }
-    var loadedSeries by remember { mutableStateOf<List<SeriesPoint>>(emptyList()) }
-    LaunchedEffect(selected.identity, builtInDays) {
+    // A sparse range can widen to All and the previous calendar period may extend past the dashboard
+    // cache. Use the complete history once loaded; keep the bounded flow as the first-frame fallback.
+    val builtInDays = fullHistory ?: recentDays
+    var seriesKeyLoaded by remember(deviceId) { mutableStateOf<Pair<String, String?>?>(null) }
+    var loadedSeries by remember(deviceId) { mutableStateOf<List<SeriesPoint>>(emptyList()) }
+    LaunchedEffect(selected.identity, builtInDays, deviceId) {
         val pick = selected.dailyPick
         if (pick != null) {
             loadedSeries = builtInDays.mapNotNull { d ->
@@ -348,16 +319,16 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             val rows = runCatching {
                 if (explicitSource != null) {
                     vm.repo.metricSeries(explicitSource, selected.seriesKey, "0000-00-00", "9999-99-99")
-                        .map { SeriesPoint(it.day, it.value) }
+                        .map { SeriesPoint(it.day, it.value, explicitSource) }
                 } else {
-                    val byDay = LinkedHashMap<String, Double>()
+                    val byDay = LinkedHashMap<String, SeriesPoint>()
                     // Active id first ⇒ wins the day; canonical only fills days the active id lacks.
                     for (id in WhoopRepository.importedSourceIdsFor(deviceId)) {
                         for (r in vm.repo.metricSeries(id, selected.seriesKey, "0000-00-00", "9999-99-99")) {
-                            byDay.putIfAbsent(r.day, r.value)
+                            byDay.putIfAbsent(r.day, SeriesPoint(r.day, r.value, id))
                         }
                     }
-                    byDay.entries.sortedBy { it.key }.map { SeriesPoint(it.key, it.value) }
+                    byDay.values.sortedBy { it.day }
                 }
             }.getOrDefault(emptyList())
             loadedSeries = rows
@@ -370,14 +341,14 @@ fun TrendsExploreScreen(vm: AppViewModel) {
 
     // Resolve the active window with the macOS sparse-widen rule.
     val series = if (seriesKeyLoaded == selected.identity) loadedSeries else emptyList()
-    val effectiveRange = remember(series, range) {
-        if (series.isEmpty()) range
-        else range.widening.firstOrNull { series.windowFor(it).isNotEmpty() } ?: ExploreRange.All
-    }
-    val windowed = remember(series, effectiveRange) { series.windowFor(effectiveRange) }
+    val today = LocalDate.now()
+    val window = remember(series, range, today) { resolveExploreWindow(series, range, today) }
+    val effectiveRange = window.range
+    val windowed = window.readings
     val fellBack = effectiveRange != range
     val detailMetric = exploreMetricId(selected.key)
-    var showMetricDetail by remember(selected.identity) { mutableStateOf(false) }
+    var showMetricDetail by remember(selected.identity, deviceId) { mutableStateOf(false) }
+    var selectedReading by remember(selected.identity, windowed, deviceId) { mutableStateOf<Int?>(null) }
 
     // PERF (#707): lazy scaffold so only the on-screen rows (the hero chart card especially) compose +
     // are accessibility-walked on scroll. Each top-level child is one `item { }` in the same order; the
@@ -449,10 +420,12 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         HeroChartCard(
             metric = selected,
             windowed = windowed,
-            latest = series.lastOrNull(),
+            latest = windowed.lastOrNull(),
             effectiveRange = effectiveRange,
             range = range,
             fellBack = fellBack,
+            today = today,
+            onReadingSelected = { selectedReading = it },
         )
         }
         item {
@@ -468,16 +441,48 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             series = series,
             windowed = windowed,
             effectiveRange = effectiveRange,
+            today = today,
         )
         }
     }
     if (showMetricDetail) {
-        val latest = windowed.lastOrNull()
-        val value = latest?.let { selected.format(it.value, includeUnit = false) }
+        val last = windowed.lastOrNull()
+        val reading = selectedReading?.let(windowed::getOrNull) ?: last
+        val value = reading?.let { selected.format(it.value, includeUnit = false) }
+        val source = when (reading?.source) {
+            NutritionCsvImporter.SOURCE_ID -> DisplayText.Resource(R.string.metric_explanation_nutrition_import)
+            MoodStore.MOOD_DEVICE_ID -> DisplayText.Resource(R.string.metric_explanation_mood_log)
+            else -> reading?.source?.let { provenanceDisplayLabel(it) }
+                ?.takeIf { it is DisplayText.Resource }
+        }
+        val first = windowed.firstOrNull()
+        val calendarDays = effectiveRange.days
+        val period = if (first != null && last != null && reading != null) {
+            DisplayText.Resource(
+                R.string.metric_explanation_explore_reading_period,
+                listOf(reading.day, first.day, last.day, windowed.size),
+            )
+        } else null
         MetricReadingDetail(
             detailMetric,
-            vitalDetailExplanation(value, latest?.day, selected.displayUnit, null)
-                .copy(title = DisplayText.Dynamic(selected.title)),
+            vitalDetailExplanation(value, null, selected.displayUnit, null, reading?.source, deviceId)
+                .copy(
+                    title = DisplayText.Dynamic(selected.title),
+                    source = source,
+                    period = period,
+                    method = if (reading?.source == NutritionCsvImporter.SOURCE_ID) MetricMethod.Imported
+                        else importedMetricExplanationMethod(reading?.source),
+                    methodDetail = if (first == null) null else if (calendarDays != null) {
+                        DisplayText.Resource(
+                            R.string.metric_explanation_explore_calendar_window,
+                            listOf(calendarDays, today.minusDays(calendarDays.toLong() - 1).toString(), today.toString()),
+                        )
+                    } else DisplayText.Resource(R.string.metric_explanation_explore_window_all),
+                    limitation = DisplayText.Resource(
+                        R.string.metric_explanation_explore_widened,
+                        listOf(effectiveRange.label),
+                    ).takeIf { fellBack },
+                ),
             onDismiss = { showMetricDetail = false },
         )
     }
@@ -631,6 +636,8 @@ private fun HeroChartCard(
     effectiveRange: ExploreRange,
     range: ExploreRange,
     fellBack: Boolean,
+    today: LocalDate,
+    onReadingSelected: (Int?) -> Unit,
 ) {
     val heroValue = latest?.let { metric.format(it.value) } ?: ","
     val asOf = latest?.let { "as of ${it.day}" } ?: "no readings yet"
@@ -661,6 +668,8 @@ private fun HeroChartCard(
                 // Y-labels reuse the metric's own formatter but drop the unit suffix to keep the
                 // narrow left gutter compact.
                 val values = windowed.map { it.value }
+                val timestamps = exploreTimestamps(windowed)
+                val xDomain = exploreChartDomain(effectiveRange, windowed, today)
                 val maxV = values.max()
                 val avgV = values.average()
                 val minV = values.min()
@@ -687,7 +696,12 @@ private fun HeroChartCard(
                                 color = metric.accent,
                                 fill = true,
                                 selectionEnabled = true,
+                                onReadingSelected = onReadingSelected,
                                 selectionLabels = windowed.map { prettyExploreDate(it.day) },
+                                timestamps = timestamps,
+                                xDomain = xDomain,
+                                segmentIds = exploreGapSegments(windowed),
+                                showsPoints = true,
                                 // #1662, and here it was worse than a decimal: `values` are the RAW
                                 // stored numbers, and `MetricSpec.format` is what rescales Effort to the
                                 // WHOOP 0–21 axis. The Y labels and the hero went through it; the scrub
@@ -696,17 +710,27 @@ private fun HeroChartCard(
                                 // the chart agree with itself.
                                 formatValue = metric::format,
                             )
-                            ExploreGlowEndCap(values = values, tipColor = metric.accent)
+                            ExploreGlowEndCap(values = values, tipColor = metric.accent,
+                                xFraction = xFractions(values.size, timestamps, xDomain).last())
                         }
                     }
-                    val days = windowed.map { it.day }
+                    val days = if (xDomain == null) listOf(windowed.first().day, windowed.last().day) else {
+                        val start = xDomain.first / 86_400L
+                        val end = xDomain.last / 86_400L
+                        listOf(start, start + (end - start) / 2, end).map { LocalDate.ofEpochDay(it).toString() }
+                    }
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf(days.first(), days.getOrNull(days.lastIndex / 2), days.last()).forEach { d ->
+                        days.forEachIndexed { index, d ->
                             Text(
                                 prettyExploreDate(d),
                                 style = NoopType.footnote,
                                 color = Palette.textTertiary,
                                 modifier = Modifier.weight(1f),
+                                textAlign = when (index) {
+                                    0 -> TextAlign.Start
+                                    days.lastIndex -> TextAlign.End
+                                    else -> TextAlign.Center
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -771,7 +795,7 @@ private fun domainTint(category: String): Color = when (category) {
  * curve's final point. Drawn as a sibling overlay , the shared LineChart stays untouched.
  */
 @Composable
-private fun ExploreGlowEndCap(values: List<Double>, tipColor: Color) {
+private fun ExploreGlowEndCap(values: List<Double>, tipColor: Color, xFraction: Float) {
     val clean = remember(values) { values.filter { it.isFinite() } }
     if (clean.size < 2) return
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -780,10 +804,10 @@ private fun ExploreGlowEndCap(values: List<Double>, tipColor: Color) {
         val bottomPad = strokePx + 4f
         val minV = clean.min()
         val maxV = clean.max()
-        val span = (maxV - minV).takeIf { it > 0.0 } ?: 1.0
+        val span = maxV - minV
         val usableH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
-        val norm = ((clean.last() - minV) / span).toFloat().coerceIn(0f, 1f)
-        val center = Offset(size.width, topPad + (1f - norm) * usableH)
+        val norm = if (span > 0.0) ((clean.last() - minV) / span).toFloat().coerceIn(0f, 1f) else 0.5f
+        val center = Offset(size.width * xFraction, topPad + (1f - norm) * usableH)
         drawCircle(color = tipColor.copy(alpha = 0.30f), radius = 9f, center = center)
         drawCircle(color = tipColor.copy(alpha = 0.65f), radius = 5.5f, center = center)
         drawCircle(color = Palette.tipCore, radius = 2.4f, center = center)
@@ -798,13 +822,13 @@ private fun StatRow(
     series: List<SeriesPoint>,
     windowed: List<SeriesPoint>,
     effectiveRange: ExploreRange,
+    today: LocalDate,
 ) {
     val values = windowed.map { it.value }
     val s = statOf(values)
-    val latest = series.lastOrNull()
+    val latest = windowed.lastOrNull()
 
-    // Δ vs the previous equal-length window (by point count), tinted by higherIsBetter.
-    val prev = remember(series, windowed) { previousWindow(series, windowed) }
+    val prev = remember(series, effectiveRange, today) { previousExploreWindow(series, effectiveRange, today) }
     val prevStat = statOf(prev.map { it.value })
     val hasDelta = s.n > 0 && prevStat.n > 0
     val delta = if (hasDelta) s.mean - prevStat.mean else Double.NaN
@@ -872,25 +896,12 @@ private fun StatRow(
 
 // MARK: - Window / formatting helpers
 
-/** The window immediately preceding [windowed] (equal length, by point count). */
-private fun previousWindow(
-    series: List<SeriesPoint>,
-    windowed: List<SeriesPoint>,
-): List<SeriesPoint> {
-    val size = windowed.size
-    if (size == 0 || series.size <= size) return emptyList()
-    val firstDay = windowed.firstOrNull()?.day ?: return emptyList()
-    val lo = series.indexOfFirst { it.day == firstDay }
-    if (lo <= 0) return emptyList()
-    val prevLo = (lo - size).coerceAtLeast(0)
-    return series.subList(prevLo, lo)
-}
-
 private fun signed(metric: MetricSpec, delta: Double): String {
     val sign = if (delta >= 0) "+" else "−"
     return sign + metric.format(abs(delta))
 }
 
+@Composable
 private fun rangeCaption(
     series: List<SeriesPoint>,
     windowed: List<SeriesPoint>,
@@ -899,8 +910,7 @@ private fun rangeCaption(
     fellBack: Boolean,
 ): String {
     if (series.isEmpty()) return ","
-    val n = windowed.size
-    val unit = if (n == 1) "reading" else "readings"
-    return if (fellBack) "$n $unit · sparse , widened to ${effectiveRange.windowName}"
-    else "$n $unit · ${range.windowName}"
+    return if (fellBack) stringResource(
+        R.string.metric_explanation_explore_widened_caption, windowed.size, effectiveRange.label,
+    ) else stringResource(R.string.metric_explanation_explore_range_caption, windowed.size, range.label)
 }

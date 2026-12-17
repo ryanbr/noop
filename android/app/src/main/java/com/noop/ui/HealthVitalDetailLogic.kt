@@ -61,14 +61,17 @@ internal fun vitalDetailExplanation(
             ?.takeIf { it is DisplayText.Resource },
         method = when {
             estimated || candidate -> MetricMethod.Estimated
-            rawSource == WhoopRepository.APPLE_HEALTH_SOURCE ||
-                rawSource == WhoopRepository.HEALTH_CONNECT_SOURCE -> MetricMethod.Imported
-            else -> null
+            else -> importedMetricExplanationMethod(rawSource)
         },
         evidence = MetricMethodEvidence.UnverifiedSpo2.takeIf { candidate },
         availability = if (value == null) MetricAvailability.Missing else MetricAvailability.Available,
     )
 }
+
+internal fun importedMetricExplanationMethod(rawSource: String?): MetricMethod? =
+    MetricMethod.Imported.takeIf {
+        rawSource == WhoopRepository.APPLE_HEALTH_SOURCE || rawSource == WhoopRepository.HEALTH_CONNECT_SOURCE
+    }
 
 internal const val VO2_MAX_ATTRIBUTION_PREFIX = "vo2max-estimator:"
 

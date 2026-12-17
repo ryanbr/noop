@@ -138,11 +138,12 @@ internal fun pointsFor(
     bottomPad: Float,
     yDomain: ClosedFloatingPointRange<Double>? = null,
     timestamps: List<Long>? = null,
+    xDomain: LongRange? = null,
 ): List<Offset> {
     val clean = values.filter { it.isFinite() }
     if (clean.size < 2 || width <= 0f || height <= 0f) return emptyList()
     val (lo, hi) = yBounds(clean, yDomain) ?: return emptyList()
-    return pointsFor(clean, width, height, topPad, bottomPad, timestamps, lo, hi)
+    return pointsFor(clean, width, height, topPad, bottomPad, timestamps, lo, hi, xDomain)
 }
 
 /**
@@ -208,12 +209,13 @@ private fun pointsFor(
     timestamps: List<Long>?,
     minV: Double,
     maxV: Double,
+    xDomain: LongRange? = null,
 ): List<Offset> {
     if (values.size < 2 || width <= 0f || height <= 0f) return emptyList()
 
     val span = (maxV - minV)
     val usableH = (height - topPad - bottomPad).coerceAtLeast(1f)
-    val fractions = xFractions(values.size, timestamps)
+    val fractions = xFractions(values.size, timestamps, xDomain)
 
     return values.mapIndexed { i, v ->
         val x = fractions[i] * width
@@ -403,6 +405,8 @@ fun LineChart(
     // draws nothing, so every existing caller is byte-identical. A value outside the plotted range draws
     // nothing either: `yForValue` returns null rather than clamping a rule to an edge it does not sit on.
     baselineValue: Double? = null,
+    onReadingSelected: ((Int?) -> Unit)? = null,
+    xDomain: LongRange? = null,
 ) {
     val cleanValues = remember(values) { values.filter { it.isFinite() } }
     // Timestamps filtered by the SAME finiteness cut as cleanValues so indices stay aligned;
@@ -423,12 +427,17 @@ fun LineChart(
         if (segmentIds == null || segmentIds.size != values.size) null
         else values.indices.filter { values[it].isFinite() }.map { segmentIds[it] }
     }
-    var selectedIndex by remember(cleanValues) { mutableIntStateOf(-1) }
+    var selectedIndex by remember(cleanValues, cleanSelectionLabels, cleanTimestamps) { mutableIntStateOf(-1) }
+    if (onReadingSelected != null) {
+        androidx.compose.runtime.LaunchedEffect(values, cleanSelectionLabels, cleanTimestamps, selectedIndex) {
+            onReadingSelected(values.indices.filter { values[it].isFinite() }.getOrNull(selectedIndex))
+        }
+    }
     // Hoisted, not recomputed per gesture event: the drag handler fires every frame and this allocates a
     // list the length of the series. Keyed on both inputs so the gesture handlers can be keyed on IT:
     // keying them on `cleanValues` alone would let a timestamp change leave them hit-testing against
     // stale positions, highlighting one day while labelling another.
-    val xFracs = remember(cleanValues, cleanTimestamps) { xFractions(cleanValues.size, cleanTimestamps) }
+    val xFracs = remember(cleanValues, cleanTimestamps, xDomain) { xFractions(cleanValues.size, cleanTimestamps, xDomain) }
     val interactiveModifier = if (selectionEnabled) {
         Modifier
             .pointerInput(cleanValues, xFracs) {
@@ -522,7 +531,7 @@ fun LineChart(
                     val strokePx = 2.5f
                     val topPad = strokePx + 4f
                     val bottomPad = strokePx + 4f
-                    val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps)
+                    val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps, xDomain)
                     // Same bounds as the series, through the same helper, so the rule cannot end up at a
                     // plausible-looking wrong height if either scale ever changes.
                     val baselineY = baselineValue?.let {
@@ -636,7 +645,7 @@ fun LineChart(
                         val strokePx = 2.5f
                         val topPad = strokePx + 4f
                         val bottomPad = strokePx + 4f
-                        val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps)
+                        val pts = pointsFor(cleanValues, size.width, size.height, topPad, bottomPad, yDomain, cleanTimestamps, xDomain)
                         if (selectedIndex in pts.indices) {
                             val p = pts[selectedIndex]
                             val selectedColor = cleanPointColors?.getOrNull(selectedIndex) ?: color
@@ -732,11 +741,15 @@ fun MultiLineChart(
  * zero span (every reading at the same instant), or a non-ascending sequence. Refusing rather than
  * guessing, the same stance the rest of this file takes.
  */
-internal fun xFractions(count: Int, timestamps: List<Long>?): List<Float> {
+internal fun xFractions(count: Int, timestamps: List<Long>?, xDomain: LongRange? = null): List<Float> {
     if (count <= 1) return List(count) { 0f }
     val indexFractions = { List(count) { it.toFloat() / (count - 1) } }
     if (timestamps == null || timestamps.size != count) return indexFractions()
     if (timestamps.zipWithNext().any { (a, b) -> b < a }) return indexFractions()
+    if (xDomain != null && xDomain.first < xDomain.last && timestamps.all { it in xDomain }) {
+        val span = (xDomain.last - xDomain.first).toDouble()
+        return timestamps.map { ((it - xDomain.first) / span).toFloat() }
+    }
     val span = (timestamps.last() - timestamps.first()).toDouble()
     if (span <= 0.0) return indexFractions()
     return timestamps.map { ((it - timestamps.first()) / span).toFloat() }
@@ -823,6 +836,7 @@ fun BarChart(
     axisStep: Double? = null,
     showValueLabels: Boolean = false,
     largeSelectionReadout: Boolean = false,
+    onReadingSelected: ((Int?) -> Unit)? = null,
 ) {
     val cleanValues = remember(values) { values.map { if (it.isFinite() && it > 0.0) it else 0.0 } }
     // The cleaned list flattens a non-finite value to 0.0 so it draws nothing, which is right for the
@@ -840,6 +854,11 @@ fun BarChart(
     }
     // Selection survives release, but belongs to this dataset (including its dates), not a slot.
     var selectedIndex by remember(values, cleanSelectionLabels) { mutableIntStateOf(-1) }
+    if (onReadingSelected != null) {
+        androidx.compose.runtime.LaunchedEffect(values, selectedIndex) {
+            onReadingSelected(selectedIndex.takeIf { values.getOrNull(it)?.isFinite() == true })
+        }
+    }
     var holding by remember(values, cleanSelectionLabels) { mutableStateOf(false) }
     val density = LocalDensity.current
     val axisWidth = if (axisStep != null && axisStep > 0) with(density) { 54.dp.toPx() } else 0f

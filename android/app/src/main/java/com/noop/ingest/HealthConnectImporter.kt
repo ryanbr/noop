@@ -257,7 +257,7 @@ object HealthConnectImporter {
         categories: Set<ImportCategory>,
     ): Set<String> = permissionsFor(categories) - asked
 
-    private fun askedPermissions(context: Context): Set<String> =
+    internal fun askedPermissions(context: Context): Set<String> =
         prefs(context).getString(PERMISSION_SIGNATURE_KEY, null)
             ?.split(',')
             ?.filterTo(linkedSetOf()) { it.isNotBlank() }

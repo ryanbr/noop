@@ -1795,6 +1795,7 @@ internal data class VitalDetailModel(
     val format: (Double) -> String,
     /** #1847: why the screen is not showing what Settings asked for. Null when it is. */
     val fallbackNote: String? = null,
+    val readingContext: Int? = null,
 ) {
     /** (day, value) projection the trend chart + range helpers consume — SAME order as [readings], so the
      *  chart, the header count, and the table can never drift apart. */
@@ -1972,7 +1973,9 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
     val stepsSeries = remember(detail, effectiveRange, isStepsDetail) {
         if (isStepsDetail && detail != null) projectStepsDetail(detail.readings, effectiveRange) else null
     }
+    var selectedChartDay by remember(key, effectiveRange, filteredReadings) { mutableStateOf<String?>(null) }
     val explanationMetric = vitalDetailMetricId(key)
+    val sourceAccessUnavailable = rememberHealthConnectMetricAccessUnavailable(explanationMetric)
     val detailExplanation = androidx.compose.runtime.key(key) {
         if (explanationMetric != null) rememberMetricExplanationState() else null
     }
@@ -1997,8 +2000,10 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
         },
         trailing = if (detailExplanation != null && explanationMetric != null) {
             {
-                val latest = filteredReadings.lastOrNull()
-                val stepsPoint = stepsSeries?.points?.lastOrNull()
+                val latest = filteredReadings.lastOrNull { it.day == selectedChartDay } ?: filteredReadings.lastOrNull()
+                val stepsPointIndex = stepsSeries?.points?.indexOfLast { it.first == selectedChartDay }
+                    ?.takeIf { it >= 0 } ?: stepsSeries?.points?.lastIndex
+                val stepsPoint = stepsPointIndex?.let { stepsSeries?.points?.getOrNull(it) }
                 val value = if (stepsSeries != null) {
                     stepsPoint?.let { stepsBucketValueLabel(it.second, stepsSeries.granularity) }
                 } else {
@@ -2016,7 +2021,9 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                     explanationMetric,
                     vitalDetailExplanation(
                         value = value,
-                        period = if (stepsSeries != null) stepsSeries.selectionLabels.lastOrNull() else latest?.day,
+                        period = if (stepsSeries != null) {
+                            stepsPointIndex?.let { stepsSeries.selectionLabels.getOrNull(it) }
+                        } else latest?.day,
                         unit = when (explanationMetric) {
                             MetricId.Effort -> if (effortScale == EffortScale.WHOOP) "0–21" else "0–100"
                             MetricId.Vo2Max -> null
@@ -2030,7 +2037,12 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                             MetricId.ActiveEnergy, MetricId.Steps -> singleReading && latest?.isEstimate == true
                             else -> false
                         },
-                    ).copy(demo = com.noop.BuildConfig.ENABLE_DEMO),
+                    ).copy(
+                        demo = com.noop.BuildConfig.ENABLE_DEMO,
+                        limitation = detail?.readingContext?.let { DisplayText.Resource(it) },
+                        sourceAccessNote = DisplayText.Resource(R.string.metric_explanation_health_connect_access)
+                            .takeIf { sourceAccessUnavailable },
+                    ),
                     detailExplanation,
                 )
             }
@@ -2230,6 +2242,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                             color = detail.color,
                             selectionEnabled = true,
                             selectionLabels = barLabels,
+                            onReadingSelected = { index -> selectedChartDay = index?.let { bars?.getOrNull(it)?.first } },
                             axisStep = if (isStepsDetail) 5000.0 else null,
                             showValueLabels = isStepsDetail && (effectiveRange == VitalDetailRange.WEEK || effectiveRange == VitalDetailRange.TWO_WEEK),
                             largeSelectionReadout = isStepsDetail,
@@ -2267,6 +2280,7 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                     // two are equal in length by construction rather than by luck — `LineChart` drops
                     // mismatched labels SILENTLY, which is a failure that looks exactly like doing nothing.
                     selectionLabels = dayLabels,
+                    onReadingSelected = { index -> selectedChartDay = index?.let { filteredReadings.getOrNull(it)?.day } },
                     // Position by DATE, not by reading index: a four-day gap now occupies four days of
                     // width, which is what makes the break across it read as "nothing measured here"
                     // rather than as a chopped line. Days that do not parse fall back to index spacing.
@@ -2551,6 +2565,8 @@ private fun buildVitalDetail(
             color = Palette.metricAmber,
             readings = skinReadings,
             format = { c -> SkinTempDisplay.numberString(c, kind, fahrenheit, decimals = 1) },
+            readingContext = if (kind == SkinTempDisplay.Kind.ABSOLUTE) R.string.metric_explanation_skin_absolute
+                else R.string.metric_explanation_skin_deviation,
             // #1847: Settings asked for a temperature and none of these nights has one, so the screen shows
             // the deviation instead. Say so — silently falling back is why the setting reads as broken.
             // Nights scored before skinTempC shipped kept only the deviation; a scoring pass refills them.

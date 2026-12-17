@@ -1,11 +1,39 @@
 package com.noop.ui
 
+import com.noop.data.WorkoutRow
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VitalDetailExplanationTest {
+    @Test
+    fun permissionRequiresAnOptedInAndPreviouslyAskedSourceWithConfirmedDenial() {
+        val permission = healthConnectMetricPermission(MetricId.Hrv)!!
+        val selected = setOf(permission)
+        val asked = setOf(permission)
+        assertEquals(true, metricSourceAccessUnavailable(permission, selected, asked, emptySet()))
+        assertFalse(metricSourceAccessUnavailable(permission, emptySet(), asked, emptySet()))
+        assertFalse(metricSourceAccessUnavailable(permission, selected, emptySet(), emptySet()))
+        assertFalse(metricSourceAccessUnavailable(permission, selected, asked, selected))
+        assertFalse(metricSourceAccessUnavailable(permission, selected, asked, null))
+        assertNull(healthConnectMetricPermission(MetricId.FitnessAge))
+    }
+    @Test
+    fun workoutSourceStaysWithTheStoredSession() {
+        val row = WorkoutRow("my-whoop", 1_700_000_000, 1_700_001_800, "Running", "health-connect")
+        val imported = workoutExplanationContext(row, "30m")
+        assertEquals(DisplayText.Resource(com.noop.R.string.today_source_health_connect), imported.source)
+        assertEquals(MetricMethod.Imported, imported.method)
+        assertEquals(MetricAvailability.Available, imported.availability)
+
+        val manual = workoutExplanationContext(row.copy(source = "manual"), null)
+        assertEquals(DisplayText.Resource(com.noop.R.string.metric_explanation_workout_manual), manual.source)
+        assertEquals(MetricAvailability.Missing, manual.availability)
+        assertEquals(null, manual.method)
+        assertEquals(null, workoutExplanationContext(row.copy(source = "unknown"), "30m").source)
+    }
     @Test
     fun usesTheReadingDateAndFormatterWithoutBorrowingRowProvenance() {
         val result = vitalDetailExplanation("43", "2026-12-01", "ms", "50")

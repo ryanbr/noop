@@ -1508,6 +1508,11 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
         sheetState = sheetState,
         containerColor = Palette.surfaceOverlay,
     ) {
+        val explanation = rememberMetricExplanationState()
+        var metricDetail by remember(row) { mutableStateOf<Pair<MetricId, MetricExplanationContext>?>(null) }
+        fun metricLink(metric: MetricId, value: String): Modifier = Modifier.heightIn(min = Metrics.minTouchTarget).clickable {
+            metricDetail = metric to workoutExplanationContext(row, value)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1527,21 +1532,48 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                 Column(modifier = Modifier.weight(1f)) {
                     Text(WorkoutEditing.displaySport(row.sport), style = NoopType.title2, color = Palette.textPrimary)
                     Text(dateLabel(row.startTs), style = NoopType.footnote, color = Palette.textTertiary)
+                    val (srcLabel, srcTint) = row.sourceBadge
+                    SourceBadge(srcLabel, tint = srcTint)
                 }
-                val (srcLabel, srcTint) = row.sourceBadge
-                SourceBadge(srcLabel, tint = srcTint)
+                MetricExplanationAction(
+                    MetricId.SessionDuration,
+                    workoutExplanationContext(row, row.durationS?.takeIf { it.isFinite() && it > 0 }?.let(::durationLabel)),
+                    explanation,
+                )
             }
             CardDivider()
             DetailRow("Time", timeRangeLabel(row.startTs, row.endTs))
             DetailRow("Duration", durationLabel(row.durationS))
-            if (row.avgHr != null) DetailRow("Avg HR", "${row.avgHr} bpm")
-            if (row.maxHr != null) DetailRow("Max HR", "${row.maxHr} bpm")
-            if (row.energyKcal != null) DetailRow("Calories", "${grouped(row.energyKcal)} kcal")
+            row.avgHr?.let {
+                val value = "$it bpm"
+                DetailRow("Avg HR", value, metricLink(MetricId.AverageHr, value))
+            }
+            row.maxHr?.let {
+                val value = "$it bpm"
+                DetailRow("Max HR", value, metricLink(MetricId.PeakHr, value))
+            }
+            row.energyKcal?.let {
+                val value = "${grouped(it)} kcal"
+                DetailRow("Calories", value, metricLink(MetricId.SessionActiveEnergy, value))
+            }
             if (row.distanceM != null) {
                 val unitSystem = UnitPrefs.distanceSystem(LocalContext.current)
-                DetailRow("Distance", UnitFormatter.distanceFromKilometers(row.distanceM / 1000.0, unitSystem))
+                val value = UnitFormatter.distanceFromKilometers(row.distanceM / 1000.0, unitSystem)
+                DetailRow("Distance", value, metricLink(MetricId.SessionDistance, value))
             }
-            steps?.let { DetailRow("Steps", "${grouped(it.toDouble())} steps") }  // #398, on-foot sports
+            steps?.let { count ->
+                val value = grouped(count.toDouble())
+                DetailRow(
+                    stringResource(R.string.today_metric_steps), value,
+                    Modifier.heightIn(min = Metrics.minTouchTarget).clickable {
+                        metricDetail = MetricId.SessionSteps to workoutExplanationContext(row, value).copy(
+                            source = null,
+                            method = MetricMethod.Calculated,
+                            methodDetail = DisplayText.Resource(R.string.metric_explanation_session_steps_method),
+                        )
+                    },
+                )
+            }
             if (!row.notes.isNullOrBlank()) DetailRow("Notes", row.notes)
 
             // #796 - per-session Effort contribution. The session's captured strain re-homed from a plain
@@ -1554,12 +1586,26 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                 val effortScale = UnitPrefs.effortScale(LocalContext.current)
                 CardDivider()
                 SessionEffortCard(strain = strain, effortScale = effortScale)
+                TextButton(onClick = {
+                    val effortContext = workoutExplanationContext(
+                        row, UnitFormatter.effortDisplay(strain, effortScale),
+                    ).copy(unit = DisplayText.Dynamic("0–${UnitFormatter.effortScaleMax(effortScale)}"))
+                    metricDetail = MetricId.SessionEffort to if (WorkoutEditing.classify(row.source) == WorkoutSource.MANUAL) {
+                        effortContext.copy(source = null)
+                    } else effortContext
+                }) {
+                    Text(stringResource(
+                        R.string.metric_explanation_open_detail,
+                        stringResource(MetricExplanationRegistry[MetricId.SessionEffort].name),
+                    ))
+                }
             }
 
             // HR curve over the session window (#410). A faint baseline shows under 2 points.
             if (hrCurve.size > 1) {
                 val hrValues = remember(hrCurve) { hrCurve.map { it.avgBpm } }
                 val hrTimes = remember(hrCurve) { hrCurve.map { it.bucket } }
+                var selectedHr by remember(hrCurve) { mutableStateOf<Int?>(null) }
                 val context = LocalContext.current
                 val profile = remember { ProfileStore.from(context.applicationContext) }
                 val zoneSet = remember(profile.hrMax, profile.hrZoneThresholds) { profile.hrZoneSet }
@@ -1599,6 +1645,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                         selectionEnabled = true,
                         selectionLabelTextSize = NoopType.body.fontSize,
                         timestamps = hrTimes,
+                        onReadingSelected = { selectedHr = it },
                         pointColors = if (zoneColorsEnabled) zoneColors else null,
                         formatValue = { value ->
                             val zone = if (zoneColorsEnabled) zoneSet.zoneNumber(value) else 0
@@ -1619,6 +1666,21 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                     MiniStat("Avg", row.avgHr?.let { "$it bpm" } ?: "–", Modifier.weight(1f))
                     MiniStat("Peak", (row.maxHr ?: hi).let { "$it bpm" }, Modifier.weight(1f))
                     MiniStat("Low", "$lo bpm", Modifier.weight(1f))
+                }
+                TextButton(onClick = {
+                    val reading = selectedHr?.let(hrCurve::getOrNull) ?: hrCurve.last()
+                    metricDetail = MetricId.SessionHr to vitalDetailExplanation(
+                        reading.avgBpm.roundToInt().toString(), timeLabel(reading.bucket), "bpm", null,
+                    ).copy(
+                        method = MetricMethod.Calculated,
+                        methodDetail = DisplayText.Resource(R.string.metric_explanation_workout_hr_bucket),
+                        demo = com.noop.BuildConfig.ENABLE_DEMO,
+                    )
+                }) {
+                    Text(stringResource(
+                        R.string.metric_explanation_open_detail,
+                        stringResource(MetricExplanationRegistry[MetricId.SessionHr].name),
+                    ))
                 }
                 // #18: the Avg HR shown above can be EDITED on the manual sheet while the graph, zones and
                 // Effort stay from the recorded session (preservingCaptured keeps the captured strain/zones).
@@ -1663,6 +1725,22 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
+                    TextButton(onClick = {
+                        metricDetail = MetricId.HeartRateZone to workoutExplanationContext(row, null).copy(
+                            source = null,
+                            method = if (zonesFromImport) MetricMethod.Calculated else MetricMethod.Estimated,
+                            methodDetail = DisplayText.Resource(
+                                if (zonesFromImport) R.string.metric_explanation_workout_zones_import
+                                else R.string.metric_explanation_workout_zones_estimate,
+                            ),
+                            availability = MetricAvailability.Available,
+                        )
+                    }) {
+                        Text(stringResource(
+                            R.string.metric_explanation_open_detail,
+                            stringResource(MetricExplanationRegistry[MetricId.HeartRateZone].name),
+                        ))
+                    }
                 }
             }
 
@@ -1711,7 +1789,39 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                 }
             }
         }
+        metricDetail?.let { (metric, context) ->
+            MetricReadingDetail(metric, context, onDismiss = { metricDetail = null })
+        }
+        MetricExplanationSheet(explanation)
     }
+}
+
+internal fun workoutExplanationContext(row: WorkoutRow, value: String?): MetricExplanationContext {
+    val source = when (WorkoutEditing.classify(row.source)) {
+        WorkoutSource.MANUAL -> R.string.metric_explanation_workout_manual
+        WorkoutSource.DETECTED -> R.string.today_source_on_device
+        WorkoutSource.ACTIVITY_FILE -> R.string.today_source_workout_files
+        WorkoutSource.LIFTING -> R.string.metric_explanation_workout_lifting
+        WorkoutSource.WHOOP -> R.string.today_source_whoop
+        WorkoutSource.APPLE -> when (row.source.lowercase(Locale.ROOT)) {
+            "apple-health" -> R.string.today_source_apple_health
+            "health-connect" -> R.string.today_source_health_connect
+            else -> null
+        }
+    }
+    val imported = source in setOf(
+        R.string.today_source_apple_health, R.string.today_source_health_connect,
+        R.string.today_source_workout_files, R.string.metric_explanation_workout_lifting,
+    )
+    return vitalDetailExplanation(
+        value,
+        "${Instant.ofEpochSecond(row.startTs).atZone(ZoneId.systemDefault()).toLocalDate()} · ${timeRangeLabel(row.startTs, row.endTs)}",
+        null, null,
+    ).copy(
+        source = source?.let { DisplayText.Resource(it) },
+        method = MetricMethod.Imported.takeIf { imported && value != null },
+        demo = com.noop.BuildConfig.ENABLE_DEMO,
+    )
 }
 
 /** Per-workout HRR readout (#516). Values are signed bpm changes from the exercise-end HR; missing
@@ -1947,9 +2057,9 @@ private fun SessionEffortCard(strain: Double, effortScale: EffortScale) {
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

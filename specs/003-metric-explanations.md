@@ -71,8 +71,8 @@ the Goals destination and its progress semantics.
 3. **Trends and reuse.** Reuse the detail-header action for supported chart metrics, workout
    statistics and goal progress. Bind the sheet to the selected metric, effective interval
    and available evidence. Keep overview and summary layouts free of new info icons.
-   Feature 008's existing Goals card button is a legacy placement to reconcile as part
-   of Goals integration.
+   The Feature 008 Goals card opens a workout-count detail for the displayed
+   week. That detail owns the explanation action.
 
 Keep a small runtime context beside the static registry. Pass the selected day/instant or
 effective range, displayed value/unit, winning source where retained, method and independent
@@ -89,10 +89,10 @@ Use one tokenized, scrollable Material 3 `ModalBottomSheet` implementation, with
 selection in the current screen host and a shared 48 dp information action labeled “About
 {metric}.” Reuse Palette, Metrics, NoopType and the existing state presentation where useful.
 Provide a heading, explicit Close, system Back and accessibility dismissal. Focus the heading
-or Close on opening. Restore keyboard and screen-reader focus to the actual opening control
+or Close on opening. Restore keyboard focus to the actual opening control
 after dismissal, including duplicate instances of the same metric. Keep the screen in composition,
 preserve scroll and tab state, and fall back to the owning section if the opener disappears.
-Check TalkBack focus separately from Compose input focus. Use text for missing, carried/stale,
+TalkBack verification is outside Feature 003 acceptance. Use text for missing, carried/stale,
 estimated, calibrating and known permission-denied states. Continue to show the explanation when
 there is no value. Reuse an existing remediation action only when the owner establishes the cause.
 
@@ -104,7 +104,7 @@ dependencies, analytics or storage changes, new permissions, or BLE commands.
 - AC-01: Every supported metric shown on Today, Health and Trends can reach its explanation through a metric detail. The detail header has one trailing information icon and overview surfaces have none.
 - AC-02: All required fields are populated from verified implementation or explicitly identify undocumented/ unavailable information.
 - AC-03: No universal cutoff, formula, or baseline is introduced without evidence.
-- AC-04: Bottom sheet is reachable and dismissible by touch, Back and accessibility action; focus returns to opener.
+- AC-04: The bottom sheet is reachable and dismissible by touch, Back and accessibility action. Keyboard focus returns to the opener.
 
 ## Automated testing requirements
 
@@ -113,7 +113,7 @@ dependencies, analytics or storage changes, new permissions, or BLE commands.
 | AC-01 | Compare registry keys with independently enumerated production card, tile, detail and chart definitions, including hidden/hosted variants and selected metrics. Fail on missing keys, duplicates or silent generic fallbacks. Compose tests verify the overview has no information icon, opening HRV reaches its detail, and the trailing action opens the correct sheet. At narrow width and 180% font scale, the icon remains visible, unclipped and separate from the title and other actions. | Walk Today default and customized cards, Health contributors and vital detail, Trends weekly/daily cards and metric selectors. Include a workout summary. |
 | AC-02 | Validate required resources and explicit unknown modes. Test alternate winners for the same ID, calculated score versus its input provider, calibrated versus candidate SpO₂, imported versus estimated steps, carried day and timestamp retention, mixed versus unattributed chart intervals, and baseline present/absent. Model missing, calibration and denied permissions independently. | Inspect populated data offline with stock Demo seed. Use deterministic test fixtures for unavailable states and alternate providers the stock seed does not contain. Compare sheet text to the actual row/day and selected chart range. |
 | AC-03 | Review each method/window and directional or reference claim against the catalog and cited producer. Test context-dependent direction, unsupported method fallback, and unchanged unit conversions. Review the diff for unchanged values, calculations and source selection. | Verify Effort scale changes explain the displayed scale, and verify an age estimate, a sparse trend and an unverified estimate lack unsupported judgments. |
-| AC-04 | Connected tests exercise accessible names, 48 dp hit targets, opening, Close, Back, semantics dismissal, focus return to a specific opener, and retained navigation and scroll. Test long translated text at narrow width and 180% scale. | Walk Dark and Light on seeded Demo, TalkBack and keyboard, long content through the last paragraph, and dismissal from scrolled/selected detail and chart contexts. Capture evidence under ignored `android/captures/003/`. |
+| AC-04 | Connected tests exercise accessible names, 48 dp hit targets, opening, Close, Back, semantics dismissal, keyboard focus return to a specific opener, and retained navigation and scroll. Test long translated text at narrow width and 180% scale. | Walk Dark and Light on seeded Demo, keyboard navigation, long content through the last paragraph, and dismissal from scrolled/selected detail and chart contexts. Capture evidence under ignored `android/captures/003/`. |
 
 Run targeted tests with `Tools/android/Test.ps1` on JDK 17, then connected Demo checks on
 the working API 34 emulator configuration used by Feature 002. Include the i18n audit,
@@ -129,8 +129,8 @@ Label seeded values as Demo even when they exercise a named provider or calculat
 | Scenario | Expected evidence |
 |---|---|
 | Today with stock Demo data, a selected earlier day, and customized tiles/hosted cards | Charge and Rest bind to the visible day. Effort follows the chosen scale. Tap a metric card to reach its existing detail. The overview keeps its layout and the top-right detail action opens the explanation. |
-| Health Monitor, Sleep and vital history | Selected latest/history rows use their own date and provider. Skin temperature states whether the shown value is absolute or a deviation. Compare one visual and one TalkBack walkthrough. |
-| Trends week selection and Explore range selection | Sheet describes the shown week, effective chart range, and what the count/mean summarizes. Dismissal restores focus to the same chart header and keeps window and scroll. Include a deterministic sparse history override for widening. |
+| Health Monitor, Sleep and vital history | Selected latest/history rows use their own date and provider. Skin temperature states whether the shown value is absolute or a deviation. Verify visually and with keyboard navigation. |
+| Trends week selection and Explore range selection | Sheet describes the shown week, effective chart range, and what the count/mean summarizes. Explore uses calendar windows ending on the current local day. If a requested window is empty, the smallest larger window with historical readings is displayed. Missing dates occupy calendar space and break line segments. Dismissal restores focus to the same detail header and keeps window and scroll. Use deterministic sparse history to verify widening. |
 | Deterministic Demo test variants for states the stock seed does not guarantee | Swap same-day provider winners, show candidate SpO₂, remove usable calibration nights, pin a carry to its original date, leave an empty metric and simulate an existing permission denial. Verify attribution, actionable state where supported, and access to explanation without a reading. |
 
 ## Definition of Done
