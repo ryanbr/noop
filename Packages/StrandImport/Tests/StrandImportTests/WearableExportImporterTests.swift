@@ -451,4 +451,15 @@ final class WearableExportImporterTests: XCTestCase {
         XCTAssertNil(d?.steps)                                   // 1e19 out of Int range → dropped
         XCTAssertEqual(d?.activeKcal, 500)                       // the valid field still imports
     }
+
+    func testDateNamedGarminBlobPassesTheWellnessFileGate() {
+        // A file named only by date carries none of the name hints, so it must pass the gate by content.
+        let blob = """
+        { "calendarDate": "2026-07-17", "restingHeartRate": 52, "deepSleepSeconds": 5400 }
+        """
+        XCTAssertTrue(WearableExportImporter.isWellnessFile("2026-07-17.json", data: bytes(blob)),
+                      "a date-named Garmin daily blob must pass the wellness-file gate by content")
+        XCTAssertFalse(WearableExportImporter.isWellnessFile("2026-07-17.json", data: bytes("{\"foo\": 1}")),
+                       "an unrelated JSON blob must still be rejected")
+    }
 }

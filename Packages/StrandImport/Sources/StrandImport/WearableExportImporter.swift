@@ -278,7 +278,11 @@ public struct WearableExportImporter {
         let hints = ["sleep", "heart", "rate", "step", "stress", "activit", "readiness",
                      "wellness", "rhr", "oura", "calorie", "spo2", "respiration", "temperature",
                      "biometric", "summarizedactivities", "di_connect"]
-        return hints.contains(where: { name.contains($0) })
+        if hints.contains(where: { name.contains($0) }) { return true }
+        // A file named only by date (e.g. "2026-07-17.json", as daily export scripts often write) has no
+        // name hint, so it was dropped here before `detectBrand` could look at it. Fall back to the same
+        // content probe `detectBrand` uses, so a recognisable wellness blob still reaches the parser.
+        return brandFromJSONShape(data) != nil
     }
 
     // MARK: - Summary
