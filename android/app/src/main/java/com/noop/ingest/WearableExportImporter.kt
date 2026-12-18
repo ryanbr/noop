@@ -849,7 +849,6 @@ object WearableExportImporter {
     }
 
     /** True if the file is a wellness JSON/CSV we care about (filters out a brand's non-wellness bulk). */
-    @Suppress("UNUSED_PARAMETER") // `data` kept to match the sibling is*File(name, data) probes
     internal fun isWellnessFile(name: String, data: ByteArray): Boolean {
         if (name.endsWith(".csv")) {
             // Includes Oura's generically-named daily-summary CSV (#857) so it reaches the parser.
@@ -861,7 +860,11 @@ object WearableExportImporter {
         if (!name.endsWith(".json")) return false
         val hints = listOf("sleep", "heart", "rate", "step", "stress", "activit", "readiness", "wellness",
             "rhr", "oura", "calorie", "spo2", "respiration", "temperature", "biometric", "summarizedactivities", "di_connect")
-        return hints.any { name.contains(it) }
+        if (hints.any { name.contains(it) }) return true
+        // A file named only by date (e.g. "2026-07-17.json", as daily export scripts often write) has no
+        // name hint, so it was dropped here before `detectBrand` could look at it. Fall back to the same
+        // content probe `detectBrand` uses, so a recognisable wellness blob still reaches the parser.
+        return brandFromJsonShape(data) != null
     }
 
 
