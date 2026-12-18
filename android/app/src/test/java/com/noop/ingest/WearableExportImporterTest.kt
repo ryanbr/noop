@@ -581,4 +581,14 @@ class WearableExportImporterTest {
         assertTrue(!WearableExportImporter.isWellnessFile("device_settings.json", bytes("{}")))
         assertTrue(!WearableExportImporter.isWellnessFile("readme.txt", bytes("hi")))
     }
+
+    @Test
+    fun dateNamedGarminBlobPassesTheWellnessFileGate() {
+        // A file named only by date carries none of the name hints, so it must pass the gate by content.
+        val blob = """
+            { "calendarDate": "2026-07-17", "restingHeartRate": 52, "deepSleepSeconds": 5400 }
+        """
+        assertTrue(WearableExportImporter.isWellnessFile("2026-07-17.json", bytes(blob)))
+        assertTrue(!WearableExportImporter.isWellnessFile("2026-07-17.json", bytes("{\"foo\": 1}")))
+    }
 }
