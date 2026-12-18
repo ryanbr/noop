@@ -1,12 +1,11 @@
 # iOS — Install & Build
 
-> **iOS is now a direct download (v1.96).** Grab **`NOOP-v<version>-ios.ipa`** from the
+> **iOS is now a direct download (v1.96).** Grab **`NOOP-ios-unsigned-v<version>.ipa`** from the
 > [Releases](https://github.com/ryanbr/noop/releases) page and install it with **AltStore** or **SideStore** — see
-> **[Install (sideload)](#install-sideload)** below. No Mac, no Xcode, no App Store, and no Apple
-> Developer account needed — **and NOOP stays anonymous**, because the `.ipa` has no Apple developer
-> signature and **you** sign it on your own iPhone with your own free Apple ID. It carries only a
-> replaceable ad-hoc capability template so the sideloader can provision HealthKit and the App Group
-> shared with the widget. The app target (`NOOPiOS` +
+> **[Install (sideload)](#install-sideload)** below. Initial setup for either sideloader uses a computer.
+> The release needs no Xcode build or paid membership. The sideloader signs NOOP with a
+> personal Apple Account. The downloaded app includes an ad-hoc signature describing the
+> HealthKit and App Group capabilities requested for the app and its widget. The app target (`NOOPiOS` +
 > `NOOPiOSWidgets`) also still builds from source in Xcode if you'd rather (**[Build from source](#build-from-source)**).
 > A CI job ([`app-build.yml`](../.github/workflows/app-build.yml)) compiles both the macOS and iOS
 > targets on every change so iOS can't silently break.
@@ -21,7 +20,7 @@ ID**. Nothing about this touches NOOP's identity or Apple's servers on our side.
 1. **Install a sideloader on your computer** — [AltStore](https://altstore.io) or
    [SideStore](https://sidestore.io) (both free). Follow their one-time setup (it installs a helper +
    AltStore/SideStore onto your iPhone using your own Apple ID).
-2. **Download `NOOP-v<version>-ios.ipa`** from [Releases](https://github.com/ryanbr/noop/releases) to your iPhone (or your
+2. **Download `NOOP-ios-unsigned-v<version>.ipa`** from [Releases](https://github.com/ryanbr/noop/releases) to your iPhone (or your
    computer, then AirDrop/transfer it).
 3. **Open the `.ipa` with AltStore/SideStore** (Share → AltStore, or the app's "+" button). It signs
    and installs NOOP. First launch may need **Settings → General → VPN & Device Management → trust
@@ -69,8 +68,7 @@ hex" line beneath it is the same failure reported by the older-style parser, not
 **What actually works today:**
 
 - **Use [SideStore](https://sidestore.io) instead.** It is a separate implementation that does not go
-  through AltServer's Apple ID sign-in, and NOOP's source works there identically — the same URL, the same
-  auto-updates. This is the practical answer while the upstream bug is open.
+  through AltServer's Apple ID sign-in. Both sideloaders use the same NOOP source URL.
 - **Install the `.ipa` directly** with any sideloader that signs on-device, if you prefer not to add a
   source at all.
 - **Watch the issues above** if you would rather wait for AltStore itself.
@@ -82,10 +80,10 @@ and the two reports that prompted this note were both the upstream bug.
 This is AltStore's own setup rather than anything NOOP controls, but it is the first step of the install,
 so it is written down here rather than left as a dead end.
 
-### Add NOOP as a source (recommended — auto-updates)
+### Add NOOP as a source (recommended)
 
-So you never have to manually re-download, add NOOP's **source** to AltStore/SideStore once — new
-releases then show up (and re-sign) automatically:
+Add the NOOP source once to find new versions in the sideloader. Installing an update
+changes the app version. Refreshing renews the signature on the installed version.
 
 **Source URL:** `https://raw.githubusercontent.com/ryanbr/noop/main/altstore-source.json`
 
@@ -94,18 +92,27 @@ releases then show up (and re-sign) automatically:
 > the raw file — use the `raw.githubusercontent.com` URL above.
 
 - **AltStore:** open AltStore → **Browse** tab → tap **＋** (top-left) → paste the URL → **Add Source**.
-  NOOP appears under the source; tap **Free** / **Get** to install. From then on it updates itself on
-  AltStore's background refresh (you can also pull-to-refresh **My Apps**).
+  Tap **Free** / **Get** under the source to install NOOP.
 - **SideStore:** open SideStore → **Browse** / **Sources** → **＋ Add Source** → paste the same URL → add.
 
-The source always tracks the latest release, so you're one tap from the newest build instead of
-hunting for the `.ipa` each time.
+### Keep NOOP working with free signing
 
-> ### Two honest limitations of free-Apple-ID sideloading
-> - **7-day expiry.** Apps signed with a *free* Apple ID stop launching after 7 days and need
->   re-signing. **AltStore/SideStore refresh this automatically** in the background — keep the
->   sideloader installed and NOOP keeps working.
-> - **Apple-only features require their extensions and capabilities.** Keep the
+Free provisioning profiles last seven days. Check **My Apps** for both NOOP and the
+sideloader. Background refresh can fail. If time is running short, refresh manually
+while both apps still launch.
+
+- **AltStore Classic** needs [AltServer](https://faq.altstore.io/altstore-classic/altserver)
+  running on a computer reachable over the same Wi-Fi network or USB.
+- **SideStore** can refresh on the phone after [initial setup](https://docs.sidestore.io/docs/installation/install).
+  Connect the local VPN used during setup and join a working Wi-Fi network. In **My Apps**,
+  tap the time remaining beside each app and check that both renew. A connected VPN alone
+  does not confirm a successful refresh.
+
+If a refresh fails, keep NOOP installed. Deleting it can erase locally stored history.
+Check the sideloader’s error log and retry on a network where refresh previously worked.
+Keep a recent backup outside the app before changing installations.
+
+> **Apple-only features require their extensions and capabilities.** Keep the
 >   `NOOPWidgets.appex` extension enabled when AltStore/SideStore asks: it renders the Home/Lock-Screen
 >   widgets and Live Activities and shares data through the provisioned App Group. Removing app
 >   extensions while signing disables those surfaces. Other signing tools must likewise preserve and
