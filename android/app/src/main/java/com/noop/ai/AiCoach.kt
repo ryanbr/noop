@@ -68,7 +68,8 @@ class AiCoach(
      *  JOURNAL_DEVICE_ID); used for the opt-in on-device-signals context only. */
     private val journalDeviceId = "noop-journal"
 
-    private val http: OkHttpClient = OkHttpClient.Builder()
+    /** Internal (not private) so a test can script the provider; production never reassigns it. */
+    internal var http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -932,7 +933,7 @@ class AiCoach(
 
     /** Stream an OpenAI-compatible chat (OpenAI + Custom). Same body as [callOpenAiCompatible]'s
      *  standard-params path, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
-    private fun callOpenAiCompatibleStream(
+    internal fun callOpenAiCompatibleStream(
         provider: AiProvider,
         url: String,
         model: String,
