@@ -342,6 +342,15 @@ public struct GravitySample: Equatable, Codable {
     }
 }
 
+/// WHOOP 4.0 v24 frame-92 cumulative u32 motion counter, unknown units (#2945). INSTRUMENTATION ONLY: stored so a later
+/// per-user fit has data, never read as steps (~4x iPhone steps, unstable daily ratio; a pre-registered step-scale fit failed). Kept apart from
+/// `StepSample`, whose table feeds the 5/MG steps analytics. See `StepCounterProbe`.
+public struct StepCounterRawSample: Equatable, Codable {
+    public let ts: Int
+    public let raw: Int
+    public init(ts: Int, raw: Int) { self.ts = ts; self.raw = raw }
+}
+
 /// WHOOP 5/MG cumulative u16 step / motion counter (step_motion_counter@57). APPROXIMATE — the @57
 /// step semantics are unverified against the official WHOOP app (#78). Mirrors Android StepSample.
 ///
@@ -675,6 +684,8 @@ public struct Streams: Equatable, Codable {
     /// Every remaining 5/MG v18 per-second field the decoder produces and this funnel used to discard —
     /// carried verbatim for a later census. Empty on WHOOP 4.0 and on the live path. Nothing reads it.
     public var v18Aux: [V18AuxSample]
+    /// WHOOP 4.0 v24 frame-92 counter (#2945), instrumentation only. Empty on 5/MG and the live path.
+    public var stepCounterRaw: [StepCounterRawSample]
     public var events: [WhoopEvent]
     public var battery: [BatterySample]
     /// #547 diagnostic: how many historical records `extractHistoricalStreams` DROPPED this chunk for an
@@ -799,6 +810,7 @@ public struct Streams: Equatable, Codable {
                 ppgHr: [PpgHrSample] = [], ppgWaveform: [PpgWaveformSample] = [],
                 ecgWaveform: [EcgWaveformSample] = [],
                 v18Aux: [V18AuxSample] = [],
+                stepCounterRaw: [StepCounterRawSample] = [],
                 events: [WhoopEvent] = [], battery: [BatterySample] = []) {
         self.hr = hr; self.rr = rr
         self.spo2 = spo2; self.skinTemp = skinTemp; self.resp = resp; self.gravity = gravity
@@ -806,6 +818,7 @@ public struct Streams: Equatable, Codable {
         self.ppgWaveform = ppgWaveform
         self.ecgWaveform = ecgWaveform
         self.v18Aux = v18Aux
+        self.stepCounterRaw = stepCounterRaw
         self.events = events; self.battery = battery
     }
 
@@ -815,7 +828,7 @@ public struct Streams: Equatable, Codable {
     public var isEmpty: Bool {
         hr.isEmpty && rr.isEmpty && spo2.isEmpty && skinTemp.isEmpty && resp.isEmpty
             && gravity.isEmpty && steps.isEmpty && sleepState.isEmpty && ppgHr.isEmpty
-            && ppgWaveform.isEmpty && ecgWaveform.isEmpty && v18Aux.isEmpty && events.isEmpty
+            && ppgWaveform.isEmpty && ecgWaveform.isEmpty && v18Aux.isEmpty && stepCounterRaw.isEmpty && events.isEmpty
             && battery.isEmpty
     }
 
@@ -826,6 +839,7 @@ public struct Streams: Equatable, Codable {
         case ppgWaveform = "ppg_waveform"
         case ecgWaveform = "ecg_waveform"
         case v18Aux = "v18_aux"
+        case stepCounterRaw = "step_counter_raw"
         case events, battery
     }
 
@@ -845,6 +859,7 @@ public struct Streams: Equatable, Codable {
         ppgWaveform = try c.decodeIfPresent([PpgWaveformSample].self, forKey: .ppgWaveform) ?? []
         ecgWaveform = try c.decodeIfPresent([EcgWaveformSample].self, forKey: .ecgWaveform) ?? []
         v18Aux = try c.decodeIfPresent([V18AuxSample].self, forKey: .v18Aux) ?? []
+        stepCounterRaw = try c.decodeIfPresent([StepCounterRawSample].self, forKey: .stepCounterRaw) ?? []
         events = try c.decodeIfPresent([WhoopEvent].self, forKey: .events) ?? []
         battery = try c.decodeIfPresent([BatterySample].self, forKey: .battery) ?? []
     }

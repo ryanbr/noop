@@ -362,6 +362,11 @@ public func extractHistoricalStreams(_ parsed: [ParsedFrame],
                                                    aux1Raw: p["temp_aux_1_raw"]?.intValue,
                                                    aux2Raw: p["temp_aux_2_raw"]?.intValue))
             }
+            // #2945: WHOOP 4.0 v24 frame-92 counter, stored raw for a later fit; never steps. The key
+            // only exists in the v24 schema, so 5/MG adds nothing here.
+            if let raw = p["step_counter_raw"]?.intValue {
+                out.stepCounterRaw.append(StepCounterRawSample(ts: ts, raw: raw))
+            }
             // step_motion_counter@57 is the WHOOP5 cumulative u16 counter — decoded but, until now,
             // dropped on macOS (Android persists it). APPROXIMATE; semantics unverified vs the app (#78).
             if let c = p["step_motion_counter"]?.intValue {
