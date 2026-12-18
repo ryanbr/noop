@@ -1,4 +1,4 @@
-/// #2945: WHOOP 4.0 v24 frame offset 92 is a cumulative step-like u32 counter. Instrumentation only:
+/// #2945: WHOOP 4.0 v24 frame offset 92 is a cumulative u32 motion counter (unknown units). Instrumentation only:
 /// callers log/store the result behind a default-off flag and never show it as steps. Against
 /// hand-counted walks it read ~21% high and counted arm shaking, so `scale` is a per-user knob
 /// (e.g. 624/755 ≈ 0.83) until the field is understood. Kotlin twin: com.noop.protocol (not yet written).

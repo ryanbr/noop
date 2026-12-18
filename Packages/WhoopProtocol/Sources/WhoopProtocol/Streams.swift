@@ -342,8 +342,8 @@ public struct GravitySample: Equatable, Codable {
     }
 }
 
-/// WHOOP 4.0 v24 frame-92 cumulative u32 step-like counter (#2945). INSTRUMENTATION ONLY: stored so a later
-/// per-user fit has data, never read as steps (it ran ~21% high and counts arm shaking). Kept apart from
+/// WHOOP 4.0 v24 frame-92 cumulative u32 motion counter, unknown units (#2945). INSTRUMENTATION ONLY: stored so a later
+/// per-user fit has data, never read as steps (~4x iPhone steps, unstable daily ratio; a pre-registered step-scale fit failed). Kept apart from
 /// `StepSample`, whose table feeds the 5/MG steps analytics. See `StepCounterProbe`.
 public struct StepCounterRawSample: Equatable, Codable {
     public let ts: Int
