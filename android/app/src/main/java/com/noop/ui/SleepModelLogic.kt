@@ -19,13 +19,15 @@ import kotlin.math.roundToInt
  * night; else the session's own persisted segments (the day row can miss while the
  * segments exist); else null → the honest fallback. Never another night's data. (#160)
  */
-internal fun heroDisplay(model: SleepModel?, night: HeroNight?): HeroDisplay? {
+internal fun heroDisplay(
+    model: SleepModel?, night: HeroNight?, dayEfficiency: Double?,
+): HeroDisplay? {
     if (model != null) {
         return HeroDisplay(model.stages, model.realSegments, model.hypnogramSegments, model.efficiencyText)
     }
     val segments = night?.realSegments ?: return null
     val stages = stagesFromSegments(segments) ?: return null
-    val eff = nightEfficiencyPct(night.session.efficiency, null, stages.asleep, stages.total)
+    val eff = nightEfficiencyPct(night.session.efficiency, dayEfficiency, stages.asleep, stages.total)
         ?.let { "${it.roundToInt()}%" } ?: "—"
     // Timestamped segments for the FILLED chart on the fallback path too: the group's full-night segments
     // when the night is fragmented, else this session's persisted array.

@@ -540,7 +540,8 @@ fun SleepScreen(
             heroStages = night?.groupStages, heroSegments = night?.groupSegments,
             napSleepMinByDay = napSleepMinByDay, sessions = sleeps, is24h = is24h)
     }
-    val display = remember(model, night) { heroDisplay(model, night) }
+    val dayEfficiency = remember(night, days) { wakeDayEfficiency(night, days) }
+    val display = remember(model, night, dayEfficiency) { heroDisplay(model, night, dayEfficiency) }
 
     val resultSnapshot = if (night != null && display != null) SleepResultSnapshot(
         scope = "${vm.activeStrapId}:${(night.heroGroup.ifEmpty { listOf(night.session) }).map { it.deviceId }.distinct().sorted().joinToString(",")}:${night.dayKey}",
