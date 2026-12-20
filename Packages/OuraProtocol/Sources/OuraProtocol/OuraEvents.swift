@@ -67,6 +67,24 @@ public struct OuraHR: Equatable, Sendable, Codable {
     }
 }
 
+/// One decoded `0x76` bedtime_period record: the bed window the ring itself detected, as two ring-times
+/// (OURA_PROTOCOL.md s6.12). The ring restates it as the night goes on: the start holds and the end moves.
+/// It carries no sleep stages.
+public struct OuraBedtimePeriod: Equatable, Sendable, Codable {
+    public let ringTimestamp: UInt32
+    public let startRingTimestamp: UInt32
+    public let endRingTimestamp: UInt32
+    public init(ringTimestamp: UInt32, startRingTimestamp: UInt32, endRingTimestamp: UInt32) {
+        self.ringTimestamp = ringTimestamp
+        self.startRingTimestamp = startRingTimestamp
+        self.endRingTimestamp = endRingTimestamp
+    }
+    /// Whole seconds from the window's start / end back to the record's own time (10 ticks per second).
+    /// Relative on purpose: the consumer already holds the record's anchored wall-clock.
+    public var startSecondsBeforeRecord: Int { Int(ringTimestamp - startRingTimestamp) / 10 }
+    public var endSecondsBeforeRecord: Int { Int(ringTimestamp - endRingTimestamp) / 10 }
+}
+
 /// One decoded 5-minute HRV bucket from the ring's own 0x5D tag (OURA_PROTOCOL.md s6.9): the ring's
 /// OWN average HR and RMSSD for that bucket. The 0x5D body is a run of `(u8 avg HR bpm, u8 avg RMSSD ms)`
 /// pairs, one per 5 min; `index` is the pair's position in the record. This is the ring's open HRV tag,
@@ -502,6 +520,7 @@ public enum OuraEvent: Equatable, Sendable {
     case temp(OuraTemp)
     case battery(OuraBattery)
     case sleepPhase(OuraSleepPhase)
+    case bedtimePeriod(OuraBedtimePeriod)
     case motion(OuraMotion)
     /// A decoded `0x47` motion_events record: the ring's averaged accel vector (Tier-A). Distinct from
     /// `.motion` (the 0x6B period's 2-bit state codes).
@@ -551,6 +570,7 @@ public enum OuraEvent: Equatable, Sendable {
         case .temp(let v): return v.ringTimestamp
         case .battery: return nil
         case .sleepPhase(let v): return v.ringTimestamp
+        case .bedtimePeriod(let v): return v.ringTimestamp
         case .motion(let v): return v.ringTimestamp
         case .motionEvent(let v): return v.ringTimestamp
         case .state(let v): return v.ringTimestamp

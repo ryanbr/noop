@@ -61,6 +61,7 @@ object BackupSettingsCodec {
         "units.skinTempDisplay" to Kind.STRING,   // #1846, carried like the other display units
         "effort.scale" to Kind.STRING,
         "dayCycle.mode" to Kind.STRING,
+        "sleep.timeSource" to Kind.STRING,
         // The ONE layout pref carried (#today-hosted-cards): the Trends/Sleep cards the user chose to host
         // in Today, a JSON [String] of ids. Unlike section order, this is a deliberate composition the user
         // built and expects across a restore. Its POSITION (the addedCards slot in today.sectionOrder) is
@@ -164,6 +165,9 @@ object BackupSettingsBridge {
         if (noop.contains(NoopPrefs.KEY_DAY_CYCLE_MODE)) {
             noop.getString(NoopPrefs.KEY_DAY_CYCLE_MODE, null)?.let { values["dayCycle.mode"] = it }
         }
+        if (noop.contains(NoopPrefs.KEY_SLEEP_TIME_SOURCE)) {
+            noop.getString(NoopPrefs.KEY_SLEEP_TIME_SOURCE, null)?.let { values["sleep.timeSource"] = it }
+        }
         if (noop.contains(HostedCardPrefs.KEY_SELECTION)) {
             noop.getString(HostedCardPrefs.KEY_SELECTION, null)?.let { values[HostedCardPrefs.KEY_SELECTION] = it }
         }
@@ -210,6 +214,7 @@ object BackupSettingsBridge {
         }
         (values["effort.scale"] as? String)?.let { editor.putString(UnitPrefs.KEY_EFFORT_SCALE, it) }
         (values["dayCycle.mode"] as? String)?.let { editor.putString(NoopPrefs.KEY_DAY_CYCLE_MODE, it) }
+        (values["sleep.timeSource"] as? String)?.let { editor.putString(NoopPrefs.KEY_SLEEP_TIME_SOURCE, it) }
         (values[HostedCardPrefs.KEY_SELECTION] as? String)?.let { editor.putString(HostedCardPrefs.KEY_SELECTION, it) }
         // #1361: restore custom behaviours — write the names to the legacy custom key, clear stale hidden,
         // and drop the v2 blob so the next catalog load re-migrates them (restart-gated, #57). Mirrors iOS.

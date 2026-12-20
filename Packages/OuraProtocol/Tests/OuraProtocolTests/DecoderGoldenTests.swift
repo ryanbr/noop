@@ -539,4 +539,35 @@ final class DecoderGoldenTests: XCTestCase {
         // An empty HRV body -> nil.
         XCTAssertNil(OuraDecoders.decodeHRV(OuraRecord(type: 0x5D, ringTimestamp: rt, payload: [])))
     }
+
+    // MARK: - 0x76 bedtime_period
+
+    private func bed(_ rt: UInt32, _ start: UInt32, _ end: UInt32) -> OuraRecord {
+        let le = { (v: UInt32) in (0..<4).map { UInt8(truncatingIfNeeded: v >> (8 * UInt32($0))) } }
+        return OuraRecord(type: OuraEventTag.bedtimePeriod.rawValue, ringTimestamp: rt, payload: le(start) + le(end))
+    }
+
+    func testBedtimePeriodDecodesTheDocumentedRecord() throws {
+        // docs/OURA_PROTOCOL.md, 0x76 sample: rt c2cf7100, body 4c876b00 c0667000.
+        let rec = try XCTUnwrap(OuraFraming.parseRecord(bytes("760cc2cf71004c876b00c0667000")))
+        XCTAssertEqual(OuraDecoders.decodeBedtimePeriod(rec),
+                       OuraBedtimePeriod(ringTimestamp: 7_458_754, startRingTimestamp: 7_046_988,
+                                         endRingTimestamp: 7_366_336))
+        let events = OuraDriver(ringGen: .gen3, authKey: nil).ingest(record: rec)
+        XCTAssertEqual(events.count, 1, "Tier A: emitted without allowTierB")
+    }
+
+    func testBedtimePeriodOffsetsAreWholeSecondsBeforeTheRecord() {
+        let w = OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 700_000, 999_400))
+        XCTAssertEqual(w?.startSecondsBeforeRecord, 30_000)
+        XCTAssertEqual(w?.endSecondsBeforeRecord, 60)
+    }
+
+    func testBedtimePeriodRefusesWhatCannotBeAWindow() {
+        XCTAssertNil(OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 900_000)), "empty")
+        XCTAssertNil(OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 800_000)), "reversed")
+        XCTAssertNil(OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 1_000_001)), "ends after the record")
+        XCTAssertNil(OuraDecoders.decodeBedtimePeriod(
+            OuraRecord(type: OuraEventTag.bedtimePeriod.rawValue, ringTimestamp: 9, payload: [1, 0, 0, 0])), "short")
+    }
 }

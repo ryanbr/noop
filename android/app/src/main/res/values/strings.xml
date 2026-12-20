@@ -2764,6 +2764,11 @@
     <string name="settings_day_cycle_midnight">00:00</string>
     <string name="settings_day_cycle_sleep_description">Default. The cycle follows the beginning of your detected main sleep. Before a main sleep is detected, local midnight is used.</string>
     <string name="settings_day_cycle_midnight_description">Uses a conventional local calendar day from 00:00 to 00:00.</string>
+    <string name="settings_sleep_times_title">Sleep start and end</string>
+    <string name="settings_sleep_times_description">For nights when your Oura ring sends no sleep stages. Nights with the ring\'s own stages do not change.</string>
+    <string name="settings_sleep_times_ring_description">Default. The night starts and ends at the bedtime and wake time the ring measured.</string>
+    <string name="settings_sleep_times_noop_description">The night starts and ends where NOOP finds sleep in your heart rate.</string>
+    <string name="settings_sleep_times_source">Source</string>
     <string name="l10n_settings_screen_bottom_bar_f84098a9">Bottom bar</string>
     <string name="l10n_settings_screen_how_the_navigation_bar_looks_f186b099">How the navigation bar looks — its size, and how much of the screen shows through it.</string>
     <string name="l10n_settings_screen_bar_size_2304bfbb">Bar size</string>

@@ -2721,6 +2721,11 @@
     <string name="settings_day_cycle_midnight">00:00</string>
     <string name="settings_day_cycle_sleep_description">Predefinição. O ciclo segue o início do sono principal detetado. Se os dados de sono estiverem em falta ou não forem fiáveis, é usada a meia-noite local.</string>
     <string name="settings_day_cycle_midnight_description">Usa um dia civil local convencional das 00:00 às 00:00.</string>
+    <string name="settings_sleep_times_title">Início e fim do sono</string>
+    <string name="settings_sleep_times_description">Para as noites em que o teu anel Oura não envia fases do sono. As noites com fases do próprio anel não mudam.</string>
+    <string name="settings_sleep_times_ring_description">Predefinição. A noite começa e termina às horas de deitar e acordar medidas pelo anel.</string>
+    <string name="settings_sleep_times_noop_description">A noite começa e termina onde o NOOP deteta sono na tua frequência cardíaca.</string>
+    <string name="settings_sleep_times_source">Origem</string>
     <string name="l10n_settings_screen_bottom_bar_f84098a9">Barra inferior</string>
     <string name="l10n_settings_screen_how_the_navigation_bar_looks_f186b099">O aspeto da barra de navegação — o seu tamanho e quanto do ecrã se vê através dela.</string>
     <string name="l10n_settings_screen_bar_size_2304bfbb">Tamanho da barra</string>

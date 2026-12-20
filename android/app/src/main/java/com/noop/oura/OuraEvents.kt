@@ -81,6 +81,24 @@ data class OuraIBI(
 data class OuraHR(val ringTimestamp: Long, val bpm: Int, val ibiMs: Int)
 
 /**
+ * One decoded `0x76` bedtime_period record: the bed window the ring itself detected, as two ring-times
+ * (OURA_PROTOCOL.md s6.12). The ring restates it as the night goes on: the start holds and the end moves.
+ * It carries no sleep stages. Twin of Swift OuraBedtimePeriod.
+ */
+data class OuraBedtimePeriod(
+    val ringTimestamp: Long,
+    val startRingTimestamp: Long,
+    val endRingTimestamp: Long,
+) {
+    /**
+     * Whole seconds from the window's start / end back to the record's own time (10 ticks per second).
+     * Relative on purpose: the consumer already holds the record's anchored wall-clock.
+     */
+    val startSecondsBeforeRecord: Int get() = ((ringTimestamp - startRingTimestamp) / 10).toInt()
+    val endSecondsBeforeRecord: Int get() = ((ringTimestamp - endRingTimestamp) / 10).toInt()
+}
+
+/**
  * One decoded 5-min HRV bucket from the ring's own 0x5D tag: the ring's avg HR (bpm) + avg RMSSD (ms),
  * both u8 (no scaling). The 0x5D body is a run of (u8 hr, u8 rmssd) pairs, one per 5 min; [index] is the
  * pair's position in the record (buckets ~5 min apart). Ring's open summary tag, NOT Oura's readiness
@@ -483,6 +501,7 @@ sealed class OuraEvent {
     data class Temp(val value: OuraTemp) : OuraEvent()
     data class Battery(val value: OuraBattery) : OuraEvent()
     data class SleepPhaseEvent(val value: OuraSleepPhase) : OuraEvent()
+    data class BedtimePeriod(val value: OuraBedtimePeriod) : OuraEvent()
     data class MotionEvent(val value: OuraMotion) : OuraEvent()
 
     /**
@@ -547,6 +566,7 @@ sealed class OuraEvent {
             is Temp -> value.ringTimestamp
             is Battery -> null
             is SleepPhaseEvent -> value.ringTimestamp
+            is BedtimePeriod -> value.ringTimestamp
             is MotionEvent -> value.ringTimestamp
             is MotionVectorEvent -> value.ringTimestamp
             is StateEvent -> value.ringTimestamp

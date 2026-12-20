@@ -272,6 +272,18 @@ object NoopPrefs {
         of(context).edit().putString(KEY_DAY_CYCLE_MODE, mode.persistedValue).apply()
     }
 
+    /** Who sets the start and end of a ring night without sleep stages. The ring by default. */
+    const val KEY_SLEEP_TIME_SOURCE = "noop.sleepTimeSource"
+
+    fun sleepTimeSource(context: Context): com.noop.analytics.SleepTimeSource =
+        com.noop.analytics.SleepTimeSource.fromPersisted(
+            of(context).getString(KEY_SLEEP_TIME_SOURCE, null),
+        )
+
+    fun setSleepTimeSource(context: Context, source: com.noop.analytics.SleepTimeSource) {
+        of(context).edit().putString(KEY_SLEEP_TIME_SOURCE, source.persistedValue).apply()
+    }
+
     /** "Continuous HRV capture", when on (AND background connection is on), NOOP holds the dense
      *  realtime HR stream armed even with no Live screen open, so the strap banks beat-to-beat R-R 24/7
      *  for far better overnight HRV/recovery/sleep. Uses more battery (continuous HR streaming). Default

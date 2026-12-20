@@ -299,6 +299,23 @@ object OuraDecoders {
         return if (out.isEmpty()) null else out
     }
 
+    // MARK: - Bed window (0x76; s6.12)
+
+    /**
+     * Decode a 0x76 bedtime_period: start then end, both uint32 LE ring-times. Null on any other length,
+     * on an empty or reversed window, and on an end later than the record itself: the ring reports a
+     * window it has already seen, so a future end is a misread, not a bedtime. Twin of Swift
+     * `OuraDecoders.decodeBedtimePeriod`.
+     */
+    fun decodeBedtimePeriod(rec: OuraRecord): OuraBedtimePeriod? {
+        val b = rec.payload
+        if (b.size != 8) return null
+        val start = u32le(b, 0)
+        val end = u32le(b, 4)
+        if (start >= end || end > rec.ringTimestamp) return null
+        return OuraBedtimePeriod(rec.ringTimestamp, start, end)
+    }
+
     // MARK: - SpO2 per-sample (0x6F; s6.5)
 
     /**

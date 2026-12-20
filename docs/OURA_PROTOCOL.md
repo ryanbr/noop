@@ -866,6 +866,13 @@ like its sibling banked streams (`.hrv`/`.temp`/`.spo2`/`.sleepPhase`) — the f
   0x49 onset `22:55:58`), so the pre-window codes are clipped, symmetric with the end anchor. A clamp
   that would drop EVERY code (a mis-paired 0x49) is ignored, so it can never empty the night.
 - **`0x76` `bedtime_period`**: start/end as uint32 LE ringTimestamps → map to UTC (§5.5). [ringverse]
+  **VALIDATED against NOOP captures**: in 348 records written beside a `0x49`, start and end both fall within
+  1 min of that window (`0x49` is in whole minutes); the end is never later than the record. The ring
+  restates it through the night with the same start and a moving end.
+  **NOOP uses it when the ring sends no hypnogram** (seen on a Gen 3 after a firmware change: `0x76` every
+  night, no `0x49` / `0x4E` / `0x5A`). The ring's window then sets the session bounds. The stages are NOOP's
+  own, from heart rate and R-R, and the session stays marked HR-only. A stored hypnogram always wins.
+  **Settings > Sleep start and end** lets the user choose NOOP's own span instead.
 - Tags `0x48,0x4A–0x4D,0x4F,0x57,0x58` are additional sleep summary/feature variants in the dictionary; layouts **(UNVERIFIED)** - decode only after fixtures. [ringverse]
 
 **NOOP hypnogram reconstruction & persist (implementation).** The whole-night SleepNet phase codes
@@ -1330,7 +1337,7 @@ Tags that appear in the banked stream but NOOP does not decode. Payloads are the
 | `0x6c` | 1750 | 4 | `02020400` | `02 NN 04 00` — small state / counter |
 | `0x5b` | 416 | 10–13 | `030093dd10dbc7c00000` | variable, leading sub-type byte |
 | `0x79` | 100 | 4–14 | `02000000` | `02` + an incrementing index (`00, 01, 02…`) |
-| `0x76` | 8 | 8 | `4c876b00c0667000` | two u32-LE that look like ring-times — a window (start / end)? |
+| `0x76` | 8 | 8 | `4c876b00c0667000` | bed window, start / end ring-times (§6.12) |
 | `0x5c` | 6 | 4 | `284b02b0` | **constant** across every occurrence — a fixed marker / config |
 | `0x56` | 1 | 1 | `01` | singleton |
 

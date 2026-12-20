@@ -44,6 +44,11 @@ public enum OuraStreamMapping {
     /// INSTRUMENTATION: an honest activity signal, never scored and never fed to the sleep stager (0x47 is
     /// movement-gated — a shape mismatch for the gravity-stillness stager, #804). Must match the Kotlin twin.
     public static let motionEventKind = "OURA_MOTION"
+    /// WhoopEvent.kind for the ring's own `0x76` bed window. Payload `start_ts` / `end_ts` in unix seconds.
+    /// One row per record, at the record's time, so a later restatement of the same night adds a row instead
+    /// of being dropped by the (deviceId, ts, kind) key. `SleepStager.bedWindows` reads it back and keeps the
+    /// latest statement. Must match the Kotlin twin exactly.
+    public static let bedWindowEventKind = "OURA_BED_WINDOW"
 
     /// Build a `Streams` from a batch of decoded Oura events, all stamped at the arrival wall-clock `ts`
     /// (unix seconds). Pure → unit-testable. Section-4 table:
@@ -210,6 +215,13 @@ public enum OuraStreamMapping {
                 if let lo = m.lowIntensity { payload["low_intensity"] = .int(lo) }
                 if let hi = m.highIntensity { payload["high_intensity"] = .int(hi) }
                 out.events.append(WhoopEvent(ts: ts, kind: motionEventKind, payload: payload))
+
+            case .bedtimePeriod(let v):
+                // 0x76: bounds only, no stages. Scored solely when the ring sent no hypnogram for the night.
+                out.events.append(WhoopEvent(ts: ts, kind: bedWindowEventKind, payload: [
+                    "start_ts": .int(ts - v.startSecondsBeforeRecord),
+                    "end_ts": .int(ts - v.endSecondsBeforeRecord),
+                ]))
 
             case .sleepPeriodInfo(let v):
                 // 0x6A `breath` → a `respSample` row under the RING's deviceId, and on a ring night that

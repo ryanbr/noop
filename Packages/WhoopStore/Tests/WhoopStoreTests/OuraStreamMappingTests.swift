@@ -411,4 +411,16 @@ final class OuraStreamMappingTests: XCTestCase {
         XCTAssertTrue(s.steps.isEmpty)
         XCTAssertTrue(s.ppgHr.isEmpty)
     }
+
+    // MARK: - Bed window 0x76 -> events[OURA_BED_WINDOW]
+
+    func testBedtimePeriodMapsToOneEventAtTheRecordTime() {
+        let s = OuraStreamMapping.streams(from: [
+            .bedtimePeriod(OuraBedtimePeriod(ringTimestamp: 1_000_000, startRingTimestamp: 700_000,
+                                             endRingTimestamp: 999_400)),
+        ], at: ts)
+        XCTAssertEqual(s.events, [WhoopEvent(ts: ts, kind: "OURA_BED_WINDOW", payload: [
+            "start_ts": .int(ts - 30_000), "end_ts": .int(ts - 60),
+        ])])
+    }
 }

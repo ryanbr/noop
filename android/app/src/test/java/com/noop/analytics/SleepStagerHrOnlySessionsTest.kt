@@ -130,7 +130,7 @@ class SleepStagerHrOnlySessionsTest {
         val expr = src.substring(from, to)
         assertTrue("the fallback must sit inside the absent-gravity gate", expr.contains("grav.size < 2"))
         assertTrue("IntelligenceEngine must call the HR-only fallback",
-            expr.contains("SleepStager.hrOnlySessions("))
+            expr.contains("SleepStager.sessionsWithoutHypnogram("))
         assertTrue("and must only run when the device supplied no hypnogram of its own",
             expr.contains("stored.isNotEmpty()"))
         // The bug this replaced: the fallback inherited #804's `owner != importedDeviceId` exclusion,

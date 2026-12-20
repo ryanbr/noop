@@ -436,6 +436,41 @@
       "identity_sha256": "6aa52285ae46cf0ae75a690feee01765f9401825b6c9845c146163fdf5b2bb3e",
       "platform": "swift",
       "rationale": "A LOCAL binding inside the private v16 ECG decoder (#2847), not a static constant. The ledger's Swift rule treats any four-space `let` in a file-scope function as a candidate `static let`, which is how it finds file-scope constants without parsing, so a local in a top-level `private func` lands in the inventory. The Kotlin twin's equivalent is a local `val` in its own decodeWhoop5HistoricalV16, which the Kotlin rule never inventories because it matches `const val` only, and a Set-valued or object-valued local cannot be `const` in Kotlin at all. There is nothing to pair and nothing to change in either decoder."
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::analyzeRecent/28#1",
+      "identity_sha256": "5ac21b9d48f33cd95888f0962e85e7e37239c9e8a7e8ac4d03590329a2b17b53",
+      "platform": "kotlin",
+      "rationale": "analyzeRecent gained the sleepTimeSource argument, which chooses the ring's bed window or NOOP's own span for a night without a hypnogram. The Swift analyzeRecent in the excluded app layer reads the same setting from UserDefaults at the start of the pass.",
+      "twin_path": "Strand/Data/IntelligenceEngine.swift"
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::analyzeRecentOnCpu/25#1",
+      "identity_sha256": "6a7ddffde66788da6fc985b2079487d74b9055d002a7a1970f870ec8c02468f9",
+      "platform": "kotlin",
+      "rationale": "analyzeRecentOnCpu gained the sleepTimeSource argument, which chooses the ring's bed window or NOOP's own span for a night without a hypnogram. The Swift analyzeRecent in the excluded app layer reads the same setting from UserDefaults at the start of the pass.",
+      "twin_path": "Strand/Data/IntelligenceEngine.swift"
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::readDaySkinAndWristOff/13#1",
+      "identity_sha256": "54d34d0730b740901a4965943c16789371072e60cfb6458e84518d688226abc6",
+      "platform": "kotlin",
+      "rationale": "readDaySkinAndWristOff gained the sleepTimeSource argument, which chooses the ring's bed window or NOOP's own span for a night without a hypnogram. The Swift analyzeRecent in the excluded app layer reads the same setting from UserDefaults at the start of the pass.",
+      "twin_path": "Strand/Data/IntelligenceEngine.swift"
+    },
+    {
+      "type": "platform_specific",
+      "kind": "add-unpaired-constant",
+      "identity": "swift\u0000Packages/StrandAnalytics/Sources/StrandAnalytics/SleepTimeSource.swift::storageKey",
+      "identity_sha256": "8643ac996250caa8714fb2edcccbe6c2853b6fce2a15940fd2ae31078fbb804a",
+      "platform": "swift",
+      "rationale": "The UserDefaults key of the setting, kept beside the enum because the app and the engine both read it, as DayCycleMode.storageKey is. Android keeps the same key string in NoopPrefs.KEY_SLEEP_TIME_SOURCE, in the excluded UI layer."
     }
   ]
 }

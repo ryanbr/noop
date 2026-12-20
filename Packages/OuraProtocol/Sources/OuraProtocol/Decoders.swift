@@ -256,6 +256,21 @@ public enum OuraDecoders {
         return out.isEmpty ? nil : out
     }
 
+    // MARK: - Bed window (0x76; s6.12)
+
+    /// Decode a 0x76 bedtime_period: start then end, both uint32 LE ring-times. Nil on any other length,
+    /// on an empty or reversed window, and on an end later than the record itself: the ring reports a
+    /// window it has already seen, so a future end is a misread, not a bedtime.
+    /// Kotlin twin: `OuraDecoders.decodeBedtimePeriod`.
+    public static func decodeBedtimePeriod(_ rec: OuraRecord) -> OuraBedtimePeriod? {
+        let b = rec.payload
+        guard b.count == 8,
+              let start = UInt32(exactly: u32le(b, 0)), let end = UInt32(exactly: u32le(b, 4)),
+              start < end, end <= rec.ringTimestamp else { return nil }
+        return OuraBedtimePeriod(ringTimestamp: rec.ringTimestamp,
+                                 startRingTimestamp: start, endRingTimestamp: end)
+    }
+
     // MARK: - SpO2 per-sample (0x6F; s6.5)
 
     /// Decode the 0x6F spo2_event: byte6 bits [7:4]=SpO2 base/status field, [3:0]=status flag; then one

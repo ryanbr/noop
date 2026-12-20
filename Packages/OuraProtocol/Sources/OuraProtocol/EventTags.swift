@@ -59,6 +59,9 @@ public enum OuraEventTag: UInt8, Sendable, CaseIterable, Codable {
     case sleepSummaryE    = 0x57   // sleep summary variant, OURA_PROTOCOL.md s6.12 (UNVERIFIED)
     case sleepSummaryF    = 0x58   // sleep summary variant, OURA_PROTOCOL.md s6.12 (UNVERIFIED)
 
+    // --- Bed window (Tier A: cross-checked against the paired 0x49 window, OURA_PROTOCOL.md s6.12) ---
+    case bedtimePeriod    = 0x76   // bedtime_period (start / end ring-times), OURA_PROTOCOL.md s6.12
+
     // --- Sleep period info (Tier B, UNVERIFIED) ---
     case sleepPeriodInfo  = 0x6A   // sleep_period_info (avg HR + breath rate), OURA_PROTOCOL.md s6.12 (UNVERIFIED)
 
@@ -137,6 +140,7 @@ public enum OuraEventTag: UInt8, Sendable, CaseIterable, Codable {
         case .sleepSummaryD: return "SLEEP_SUMMARY_4F"
         case .sleepSummaryE: return "SLEEP_SUMMARY_57"
         case .sleepSummaryF: return "SLEEP_SUMMARY_58"
+        case .bedtimePeriod: return "BEDTIME_PERIOD"
         case .sleepPeriodInfo: return "SLEEP_PERIOD_INFO"
         case .sleepPhaseB: return "SLEEP_PHASE_4B"
         case .sleepPhase: return "SLEEP_PHASE"

@@ -455,6 +455,10 @@ public final class OuraDriver {
         case .sleepPhaseB, .sleepPhase, .sleepPhaseAlt:
             return (OuraDecoders.decodeSleepPhase(record) ?? []).map { OuraEvent.sleepPhase($0) }
 
+        // --- Tier A: Bed window ---
+        case .bedtimePeriod:
+            return OuraDecoders.decodeBedtimePeriod(record).map { [OuraEvent.bedtimePeriod($0)] } ?? []
+
         // --- Tier A: Lifecycle / state / time ---
         case .timeSync:
             // Primary UTC anchor (s5.5): always wins over a secondary RTC-beacon anchor already set.

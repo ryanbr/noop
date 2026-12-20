@@ -1,5 +1,6 @@
 import Foundation
 import WhoopProtocol
+import WhoopStore   // OuraStreamMapping: the event kind the ring's bed window is stored under
 
 // SleepStager.swift — sleep/wake detection + APPROXIMATE 4-class staging.
 //
@@ -725,6 +726,150 @@ public enum SleepStager {
             kept: out.count,
             minSleepMin: minMinutes))
         return out
+    }
+
+    // MARK: - Ring-measured bed window (0x76)
+
+    /// A bed window the ring measured itself, in unix seconds.
+    public struct BedWindow: Equatable, Sendable {
+        public let start: Int
+        public let end: Int
+        public init(start: Int, end: Int) { self.start = start; self.end = end }
+
+        /// Kotlin twin: `BedWindow.overlaps`.
+        func overlaps(_ s: SleepSession) -> Bool { start < s.end && s.start < end }
+    }
+
+    /// Share of a bed window's minutes that must hold heart rate before it is staged. A window is only two
+    /// times; without the heart rate inside it there is nothing to stage.
+    public static let bedWindowMinHrCoverage: Double = 0.5
+
+    /// In bed is not asleep. With no motion the stager labels a restful but awake hour as sleep, so heart
+    /// rate at or above this multiple of the window's own median, held for `raisedHrMinMinutes`, is wake.
+    ///
+    /// Set from 63 ring nights that carried a hypnogram: 1.4 for 20 min marked none of about 24,700 minutes
+    /// the ring called asleep. It catches only unmistakable wake, and a brief awakening stays unseen.
+    public static let raisedHrMult: Double = 1.4
+    public static let raisedHrMinMinutes: Int = 20
+
+    /// Spans where the 5-minute median heart rate stays raised, as `[start, end)` in unix seconds.
+    /// Kotlin twin: `SleepStager.raisedHrSpans`.
+    static func raisedHrSpans(_ hr: [HRSample]) -> [(start: Int, end: Int)] {
+        var byMinute: [Int: [Double]] = [:]
+        for s in hr { byMinute[s.ts / 60, default: []].append(Double(s.bpm)) }
+        if byMinute.isEmpty { return [] }
+        let medians = byMinute.mapValues { HRVAnalyzer.median($0) }
+        let bar = HRVAnalyzer.median(Array(medians.values)) * raisedHrMult
+        let raised = medians.keys.sorted().filter { k in
+            HRVAnalyzer.median((k - 2...k + 2).compactMap { medians[$0] }) >= bar
+        }
+        var spans: [(start: Int, end: Int)] = []
+        var run: [Int] = []
+        // One minute without samples does not end a run; a measured minute below the bar does. The final
+        // sentinel closes the last run.
+        for k in raised + [Int.max] {
+            if let first = run.first, let last = run.last, k != last + 1,
+               k - last > 2 || medians[last + 1] != nil {
+                if run.count >= raisedHrMinMinutes { spans.append((start: first * 60, end: (last + 1) * 60)) }
+                run = []
+            }
+            run.append(k)
+        }
+        return spans
+    }
+
+    /// `stages` with every part inside `spans` relabelled wake. Bounds and order are unchanged.
+    /// Kotlin twin: `SleepStager.overlayWake`.
+    static func overlayWake(_ stages: [StageSegment], spans: [(start: Int, end: Int)]) -> [StageSegment] {
+        if spans.isEmpty { return stages }
+        var pieces: [StageSegment] = []
+        for g in stages {
+            var at = g.start
+            for w in spans where w.end > g.start && w.start < g.end {
+                let from = max(at, w.start), to = min(g.end, w.end)
+                pieces.append(StageSegment(start: at, end: from, stage: g.stage))
+                pieces.append(StageSegment(start: from, end: to, stage: "wake"))
+                at = to
+            }
+            pieces.append(StageSegment(start: at, end: g.end, stage: g.stage))
+        }
+        var out: [StageSegment] = []
+        for p in pieces where p.start < p.end {
+            if let last = out.last, last.stage == p.stage, last.end == p.start {
+                out[out.count - 1] = StageSegment(start: last.start, end: p.end, stage: p.stage)
+            } else {
+                out.append(p)
+            }
+        }
+        return out
+    }
+
+    /// The bed windows among `events`, oldest first. The ring restates one night many times while its end
+    /// moves, so of any windows that overlap only the most recently written is kept. None when the user
+    /// chose NOOP's own sleep times.
+    /// Kotlin twin: `SleepStager.bedWindows`.
+    public static func bedWindows(events: [WhoopEvent], source: SleepTimeSource = .ring) -> [BedWindow] {
+        guard source == .ring else { return [] }
+        var out: [BedWindow] = []
+        let rows = events.filter { $0.kind == OuraStreamMapping.bedWindowEventKind }.sorted { $0.ts > $1.ts }
+        for e in rows {
+            guard let start = e.payload["start_ts"]?.intValue,
+                  let end = e.payload["end_ts"]?.intValue, start < end else { continue }
+            if out.contains(where: { $0.start < end && start < $0.end }) { continue }
+            out.append(BedWindow(start: start, end: end))
+        }
+        return out.sorted { $0.start < $1.start }
+    }
+
+    /// Sessions for the nights the ring timed but sent no hypnogram for. The bounds are the ring's; the
+    /// stages are NOOP's, from heart rate and R-R, so `hrOnly` stays set. A window that overlaps a session in
+    /// `known` is left alone: a hypnogram the ring did send always wins.
+    /// Kotlin twin: `SleepStager.bedWindowSessions`.
+    public static func bedWindowSessions(day: String, windows: [BedWindow], known: [SleepSession] = [],
+                                         hr: [HRSample], rr: [RRInterval], resp: [RespSample],
+                                         minMinutes: Int = minSleepMin,
+                                         traceSink: ((String) -> Void)? = nil) -> [SleepSession] {
+        let open = windows.filter { w in !known.contains { w.overlaps($0) } }
+        if open.isEmpty { return [] }
+        let hrS = hr.sorted { $0.ts < $1.ts }
+        let rrS = rr.sorted { $0.ts < $1.ts }
+        var out: [SleepSession] = []
+        for w in open {
+            let minutes = (w.end - w.start) / 60
+            let inside = hrS.filter { $0.ts >= w.start && $0.ts < w.end }
+            let covered = minutes > 0 ? Double(distinctEpochs(inside)) / Double(minutes) : 0
+            var kept = false
+            if minutes >= minMinutes, covered >= bedWindowMinHrCoverage {
+                let staged = SleepStagerV2.stageSession(start: w.start, end: w.end, grav: [],
+                                                        hr: hrS, rr: rrS, resp: resp)
+                if !staged.isEmpty {
+                    kept = true
+                    let stages = overlayWake(staged, spans: raisedHrSpans(inside))
+                    out.append(SleepSession(start: w.start, end: w.end,
+                                            efficiency: efficiency(start: w.start, end: w.end, stages: stages),
+                                            stages: stages,
+                                            restingHR: sessionRestingHR(start: w.start, end: w.end, hr: hrS),
+                                            avgHRV: sessionAvgHRV(start: w.start, end: w.end, rr: rrS),
+                                            hrOnly: true))
+                }
+            }
+            traceSink?(GateTrace.bedWindowLine(day: day, minutes: minutes,
+                                               hrCoveragePct: Int((covered * 100).rounded()), kept: kept))
+        }
+        return out
+    }
+
+    /// The night when no hypnogram was stored: the ring's bed windows first, then the heart-rate spine for
+    /// whatever they do not cover. A spine run that overlaps a ring window is the same night measured worse.
+    /// Kotlin twin: `SleepStager.sessionsWithoutHypnogram`.
+    public static func sessionsWithoutHypnogram(day: String, windows: [BedWindow],
+                                                hr: [HRSample], rr: [RRInterval], resp: [RespSample],
+                                                traceSink: ((String) -> Void)? = nil) -> [SleepSession] {
+        let timed = bedWindowSessions(day: day, windows: windows, hr: hr, rr: rr, resp: resp,
+                                      traceSink: traceSink)
+        let spine = hrOnlySessions(day: day, hr: hr, rr: rr, resp: resp, traceSink: traceSink)
+            .filter { s in !timed.contains { $0.start < s.end && s.start < $0.end } }
+        return (timed + spine).sorted { $0.start < $1.start }
     }
 
     /// Absorb runs shorter than mergeMin minutes into their neighbours.

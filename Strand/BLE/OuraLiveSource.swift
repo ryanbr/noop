@@ -2259,6 +2259,16 @@ public final class OuraLiveSource: NSObject, ObservableObject {
                     pendingAnchorEvents.append((e, v.ringTimestamp))
                 }
 
+            case .bedtimePeriod(let v):
+                // The ring's own bed window. Kept for a night that arrives without a hypnogram.
+                if let ts = driver.unixSeconds(forRingTimestamp: v.ringTimestamp) {
+                    log("Oura: bed window from the ring (0x76), \((v.startSecondsBeforeRecord - v.endSecondsBeforeRecord) / 60) min")
+                    enqueue([e], ts: ts)
+                    noteStoredHistoryRingTime(v.ringTimestamp)
+                } else {
+                    pendingAnchorEvents.append((e, v.ringTimestamp))
+                }
+
             case .sleepPhase:
                 // Handled at the record level above (hypnogramAssembler): the envelope time marks the
                 // analysis WRITE moment, not the sleep, so per-code enqueue here would mis-place the

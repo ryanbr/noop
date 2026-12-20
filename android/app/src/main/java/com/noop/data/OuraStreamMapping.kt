@@ -44,6 +44,14 @@ object OuraStreamMapping {
     const val EVENT_MOTION = "OURA_MOTION"
 
     /**
+     * The event `kind` for the ring's own `0x76` bed window. Payload `start_ts` / `end_ts` in unix seconds.
+     * One row per record, at the record's time, so a later restatement of the same night adds a row instead
+     * of being dropped by the (deviceId, ts, kind) key. `SleepStager.bedWindows` reads it back and keeps the
+     * latest statement. Must match Swift.
+     */
+    const val BED_WINDOW_EVENT_KIND = "OURA_BED_WINDOW"
+
+    /**
      * Fold a batch of decoded [events] into a protocol [Streams] for one flush. [anchor] maps a
      * ring-clock timestamp to wall-clock unix seconds (null => drop the sample). Pure: no BLE, no DB,
      * no clock, fully JVM-unit-testable. Tier-B events never reach scoring; if any leak in (they only
@@ -213,6 +221,20 @@ object OuraStreamMapping {
                     m.lowIntensity?.let { payload["low_intensity"] = it }
                     m.highIntensity?.let { payload["high_intensity"] = it }
                     out.events.add(WhoopEvent(ts = ts, kind = EVENT_MOTION, payload = payload))
+                }
+
+                is OuraEvent.BedtimePeriod -> {
+                    // 0x76: bounds only, no stages. Scored solely when the ring sent no hypnogram for the night.
+                    val ts = anchor(ev.value.ringTimestamp) ?: continue
+                    out.events.add(
+                        WhoopEvent(
+                            ts = ts, kind = BED_WINDOW_EVENT_KIND,
+                            payload = linkedMapOf(
+                                "start_ts" to ts - ev.value.startSecondsBeforeRecord,
+                                "end_ts" to ts - ev.value.endSecondsBeforeRecord,
+                            ),
+                        ),
+                    )
                 }
 
                 // Motion / state / time-sync / rtc / debug / TierB / ActivityInfo / RealStepsFields never
