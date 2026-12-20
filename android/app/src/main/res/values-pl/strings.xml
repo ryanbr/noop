@@ -1841,6 +1841,10 @@
     <string name="battery_low_body">Naładuj swój WHOOP przed wieczorem.</string>
     <string name="battery_full_title">Pasek w pełni naładowany</string>
     <string name="battery_full_body">Twój WHOOP jest naładowany w 100%.</string>
+    <string name="battery_full_title_device">Ładowanie zakończone</string>
+    <string name="battery_full_body_device">%1$s: 100%%.</string>
+    <string name="battery_low_body_device">%1$s: naładuj przed wieczorem.</string>
+    <string name="battery_stale_title_device">%1$s: niski poziom baterii przy ostatnim kontakcie</string>
     <string name="fgs_title_reconnecting">Ponowne łączenie z WHOOP…</string>
     <string name="fgs_title_syncing">Synchronizowanie historii paska…</string>
     <string name="fgs_title_connected">Połączono z Twoim WHOOP</string>

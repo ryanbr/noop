@@ -1764,6 +1764,10 @@
     <string name="battery_low_body">今晚之前给你的 WHOOP 充电。</string>
     <string name="battery_full_title">手环已充满电</string>
     <string name="battery_full_body">你的 WHOOP 电量为 100%。</string>
+    <string name="battery_full_title_device">已充满电</string>
+    <string name="battery_full_body_device">%1$s 电量为 100%%。</string>
+    <string name="battery_low_body_device">%1$s：请在今晚之前充电。</string>
+    <string name="battery_stale_title_device">%1$s 上次电量偏低</string>
 
     <!-- Foreground-service notification (WhoopConnectionService). Always on screen while the strap is
          connected, and hardcoded English until now: com/noop/ble is outside i18n_audit.py's scan roots,

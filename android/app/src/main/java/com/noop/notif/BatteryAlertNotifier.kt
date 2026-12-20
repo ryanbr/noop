@@ -9,8 +9,11 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.noop.R
+import com.noop.data.PairedDeviceRow
+import com.noop.ui.LiveConsoleReadout
 import com.noop.ui.NoopPrefs
 import com.noop.ui.appLaunchIntent
+import com.noop.ui.displayName
 
 /**
  * Whether a strap NOBODY has heard from is worth warning about (#2556).
@@ -131,6 +134,21 @@ internal object BatteryAlertPolicy {
     }
 }
 
+/** Which device a battery alert is about. */
+internal object BatteryAlertDevice {
+    /**
+     * What to call the active device in an alert, or null for a WHOOP (and for a row that cannot be
+     * resolved), which keeps the WHOOP wording. Every live source reports its charge into the same live
+     * state, so without this a full ring was announced as a full WHOOP.
+     *
+     * Twin of Swift `BatteryNotifier.deviceName`.
+     */
+    fun name(devices: List<PairedDeviceRow>, activeId: String?): String? {
+        if (LiveConsoleReadout.activeIsWhoop(devices, activeId)) return null
+        return devices.firstOrNull { it.id == activeId }?.let { displayName(it) }
+    }
+}
+
 /**
  * Posts battery-state alerts — low battery (≤15%) and charge-complete (100%) — as real system
  * notifications. Mirrors [IllnessAlertNotifier]'s pattern: called from WhoopConnectionService on
@@ -215,6 +233,7 @@ object BatteryAlertNotifier {
         lastCharging: Boolean?,
         nowSec: Long,
         connected: Boolean,
+        deviceName: String?,
     ) {
         if (!NoopPrefs.batteryAlerts(context)) return
         runCatching {
@@ -231,7 +250,10 @@ object BatteryAlertNotifier {
             ensureChannel(context)
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_heart)
-                .setContentTitle(context.getString(R.string.battery_stale_title))
+                .setContentTitle(
+                    deviceName?.let { context.getString(R.string.battery_stale_title_device, it) }
+                        ?: context.getString(R.string.battery_stale_title),
+                )
                 .setContentText(
                     context.getString(
                         R.string.battery_stale_body,
@@ -250,8 +272,9 @@ object BatteryAlertNotifier {
         }
     }
 
+    /** [deviceName] is whose charge this is, from [BatteryAlertDevice.name]; null for a WHOOP. */
     @SuppressLint("MissingPermission") // guarded by areNotificationsEnabled() + runCatching
-    fun onBatteryUpdate(context: Context, currPct: Int?, charging: Boolean?) {
+    fun onBatteryUpdate(context: Context, currPct: Int?, charging: Boolean?, deviceName: String?) {
         if (currPct == null) return
         if (!NoopPrefs.batteryAlerts(context)) return
         // Defensive: never let a notify() throw (revoked POST_NOTIFICATIONS, OEM quirk) crash a collector.
@@ -268,7 +291,10 @@ object BatteryAlertNotifier {
                 val n = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_heart)
                     .setContentTitle(context.getString(R.string.battery_low_title))
-                    .setContentText(context.getString(R.string.battery_low_body))
+                    .setContentText(
+                        deviceName?.let { context.getString(R.string.battery_low_body_device, it) }
+                            ?: context.getString(R.string.battery_low_body),
+                    )
                     .setContentIntent(openAppIntent(context))
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -279,8 +305,16 @@ object BatteryAlertNotifier {
             if (decision.fireFull) {
                 val n = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_heart)
-                    .setContentTitle(context.getString(R.string.battery_full_title))
-                    .setContentText(context.getString(R.string.battery_full_body))
+                    .setContentTitle(
+                        context.getString(
+                            if (deviceName == null) R.string.battery_full_title
+                            else R.string.battery_full_title_device,
+                        ),
+                    )
+                    .setContentText(
+                        deviceName?.let { context.getString(R.string.battery_full_body_device, it) }
+                            ?: context.getString(R.string.battery_full_body),
+                    )
                     .setContentIntent(openAppIntent(context))
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_STATUS)

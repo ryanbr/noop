@@ -48,6 +48,7 @@ class StaleBatteryWorker(
                 // not need to ask the service anything. Should a connected strap ever stop reporting for
                 // that long, the message it produces is still true: it names what was last banked and when.
                 connected = false,
+                deviceName = BatteryAlertDevice.name(app.deviceRegistry.all(), deviceId),
             )
         }
         // Never Result.retry(): a missed wake is covered by the next period, and the persisted

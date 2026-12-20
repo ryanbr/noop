@@ -1835,6 +1835,10 @@
     <string name="battery_low_body">Recarrega o teu WHOOP antes desta noite.</string>
     <string name="battery_full_title">Correia totalmente carregada</string>
     <string name="battery_full_body">O teu WHOOP está a 100%.</string>
+    <string name="battery_full_title_device">Carga completa</string>
+    <string name="battery_full_body_device">%1$s está a 100%%.</string>
+    <string name="battery_low_body_device">%1$s: recarregar antes desta noite.</string>
+    <string name="battery_stale_title_device">%1$s: bateria fraca no último contacto</string>
 
     <!-- Foreground-service notification (WhoopConnectionService). Always on screen while the strap is
          connected, and hardcoded English until now: com/noop/ble is outside i18n_audit.py's scan roots,
