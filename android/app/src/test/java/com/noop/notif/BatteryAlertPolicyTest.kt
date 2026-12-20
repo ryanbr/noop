@@ -1,6 +1,10 @@
 package com.noop.notif
 
+import com.noop.data.PairedDeviceRow
+import com.noop.data.SourceKind
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,5 +140,26 @@ class BatteryAlertPolicyTest {
         val fresh = BatteryAlertPolicy.evaluate(pct = 100, charging = null, lowAlerted = false, fullAlerted = false)
         assertTrue(fresh.fireFull)
         assertFalse(fresh.clearFull)
+    }
+
+    private fun device(
+        id: String, brand: String, model: String, nickname: String? = null, kind: SourceKind = SourceKind.liveBLE,
+    ) = PairedDeviceRow(
+        id = id, brand = brand, model = model, nickname = nickname, sourceKind = kind.name,
+        capabilities = "hr", status = "active", addedAt = 0L, lastSeenAt = 0L,
+    )
+
+    /** A full Oura ring was announced as "Your WHOOP is at 100%". */
+    @Test
+    fun anAlertNamesTheActiveDeviceUnlessItIsAWhoop() {
+        val whoop = device("my-whoop", "WHOOP", "WHOOP 4.0", nickname = "Gym band")
+        val ring = device("oura-1", "Oura", "Oura Ring Gen 3", kind = SourceKind.oura)
+        val strap = device("strap-1", "Polar", "H10", nickname = "Chest strap")
+        val all = listOf(whoop, ring, strap)
+        assertEquals("Oura Ring Gen 3", BatteryAlertDevice.name(all, ring.id))
+        assertEquals("Chest strap", BatteryAlertDevice.name(all, strap.id))
+        assertNull(BatteryAlertDevice.name(all, whoop.id))
+        assertNull(BatteryAlertDevice.name(all, "gone"))
+        assertNull(BatteryAlertDevice.name(emptyList(), null))
     }
 }

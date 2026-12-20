@@ -323,7 +323,11 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             BatteryNotifier.onBatteryUpdate(pct: Int(pct.rounded()),
                                             charging: self.live.charging,
-                                            enabled: self.behavior.batteryAlerts)
+                                            enabled: self.behavior.batteryAlerts,
+                                            deviceName: self.batteryAlertDeviceName)
+            // The alerts below rest on WHOOP figures: its rated battery life and its ~10% cutoff. Neither
+            // holds for a ring or a chest strap, so those keep the 15% and 100% alerts above only.
+            guard self.live.activeIsWhoop else { return }
             // Predictive runtime alert: the same reading just banked into the SoC buffer, so
             // batteryEstimate is fresh here. Nil estimate (no readings yet) is a no-op — the 15%
             // alert above remains the safety net.
@@ -1690,7 +1694,14 @@ final class AppModel: ObservableObject {
             lastCharging: last.charging,
             nowSec: Int(Date().timeIntervalSince1970),
             connected: false,
-            enabled: behavior.batteryAlerts)
+            enabled: behavior.batteryAlerts,
+            deviceName: batteryAlertDeviceName)
+    }
+
+    /// Whose charge a battery alert is about. See `BatteryNotifier.deviceName(devices:activeId:)`.
+    private var batteryAlertDeviceName: String? {
+        BatteryNotifier.deviceName(devices: deviceRegistry?.devices ?? [],
+                                   activeId: deviceRegistry?.activeDeviceId)
     }
 
     func applySmartAlarm() {

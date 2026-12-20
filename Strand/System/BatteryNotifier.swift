@@ -1,6 +1,7 @@
 import Foundation
 import UserNotifications
 import StrandAnalytics
+import WhoopStore
 
 /// Surfaces the strap battery state as a user notification — a LOW warning when the cell falls to
 /// the threshold so the user can top up before tonight's sleep, and a CHARGED note when it reaches
@@ -124,6 +125,16 @@ enum BatteryNotifier {
         }
     }
 
+    /// What to call the active device in an alert, or nil for a WHOOP (and for a row that cannot be
+    /// resolved), which keeps the WHOOP wording. Every live source reports its charge through the one
+    /// `LiveState.setBattery` funnel, so without this a full ring was announced as a full WHOOP.
+    ///
+    /// Twin of Kotlin `BatteryAlertDevice.name`.
+    static func deviceName(devices: [PairedDevice], activeId: String?) -> String? {
+        guard !LiveConsoleReadout.activeIsWhoop(devices: devices, activeId: activeId) else { return nil }
+        return devices.first { $0.id == activeId }?.displayName
+    }
+
     /// Ask up front (called when the user enables the alerts) so the system dialog appears at a
     /// predictable moment, not on the first low-battery crossing.
     static func requestAuthorization() {
@@ -135,7 +146,9 @@ enum BatteryNotifier {
     /// crossing. No-op when the setting is off. The persisted flags are written back ALWAYS (so the
     /// gate advances even if the user declined notifications or delivery is deferred — mirroring how
     /// `IllnessNotifier` marks the day up front).
-    static func onBatteryUpdate(pct: Int, charging: Bool?, enabled: Bool) {
+    ///
+    /// `deviceName` is whose charge this is, from `deviceName(devices:activeId:)`; nil for a WHOOP.
+    static func onBatteryUpdate(pct: Int, charging: Bool?, enabled: Bool, deviceName: String?) {
         guard enabled else { return }
         let d = UserDefaults.standard
         let result = BatteryAlertPolicy.evaluate(
@@ -150,12 +163,15 @@ enum BatteryNotifier {
         if result.fireLow {
             post(identifier: "battery-low",
                  title: String(localized: "Low battery"),
-                 body: String(localized: "Recharge your WHOOP before tonight."))
+                 body: deviceName.map { String(localized: "\($0): recharge before tonight.") }
+                     ?? String(localized: "Recharge your WHOOP before tonight."))
         }
         if result.fireFull {
             post(identifier: "battery-full",
-                 title: String(localized: "Strap fully charged"),
-                 body: String(localized: "Your WHOOP is at 100%."))
+                 title: deviceName == nil ? String(localized: "Strap fully charged")
+                     : String(localized: "Fully charged"),
+                 body: deviceName.map { String(localized: "\($0) is at 100%.") }
+                     ?? String(localized: "Your WHOOP is at 100%."))
         }
         // #514: the strap has dropped below 100% — pull the stale "fully charged" note (delivered
         // banner + any still-pending request) so it can't linger after the cell discharges.
@@ -208,7 +224,8 @@ enum BatteryNotifier {
                                lastCharging: Bool?,
                                nowSec: Int,
                                connected: Bool,
-                               enabled: Bool) {
+                               enabled: Bool,
+                               deviceName: String?) {
         guard enabled else { return }
         let d = UserDefaults.standard
         let decision = StaleBatteryAlertPolicy.evaluate(
@@ -221,7 +238,8 @@ enum BatteryNotifier {
         guard decision.fire, let lastSocPct, let lastTsSec else { return }
         let age = StaleBatteryAlertPolicy.ageLabel(decision.ageSeconds)
         post(identifier: "battery-stale",
-             title: String(localized: "WHOOP last seen low"),
+             title: deviceName.map { String(localized: "\($0) last seen low") }
+                 ?? String(localized: "WHOOP last seen low"),
              body: String(localized: "\(lastSocPct)% when NOOP last heard from it, \(age) ago. Charge it before tonight."),
              interruptionLevel: .timeSensitive)
         // Persisted AFTER posting, keyed on the reading, so a failed post retries on the next wake.

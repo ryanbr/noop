@@ -28,6 +28,7 @@ import com.noop.analytics.RestScorer
 import com.noop.data.DailyMetric
 import com.noop.location.GpsSession
 import com.noop.location.LocationTracker
+import com.noop.notif.BatteryAlertDevice
 import com.noop.notif.BatteryAlertNotifier
 import com.noop.notif.IllnessAlertNotifier
 import com.noop.ui.LiveConsoleReadout
@@ -399,12 +400,17 @@ class WhoopConnectionService : Service() {
                 // work that already decided nothing.
                 val batteryKey = state.batteryPct?.roundToInt() to state.charging
                 if (batteryKey != lastBatteryAlertKey) {
+                    lastBatteryAlertKey = batteryKey
                     // Battery alerts — low (≤15%) and charge-complete (100%). The once-per-crossing
                     // dedupe is persisted in NoopPrefs (BatteryAlertPolicy), so no in-memory pct tracking.
                     BatteryAlertNotifier.onBatteryUpdate(
                         this@WhoopConnectionService,
                         currPct = state.batteryPct?.roundToInt(),
                         charging = state.charging,
+                        deviceName = runCatching {
+                            val app = application as NoopApplication
+                            BatteryAlertDevice.name(app.deviceRegistry.all(), app.activeDeviceId)
+                        }.getOrNull(),
                     )
                     // ESCALATION 1 — critical SoC (iOS/macOS twin: BatteryNotifier.onCriticalBattery). A
                     // SECOND, lower crossing (12%) with its own persisted gate, because the 15% alert above
@@ -412,11 +418,14 @@ class WhoopConnectionService : Service() {
                     // total silence across the final ~3 h down to the ~10% hardware cutoff, and lost the
                     // night. Sits beside onBatteryUpdate rather than in the estimator block below because it
                     // is the same kind of pure SoC policy — no Room read, no slope fit.
-                    BatteryAlertNotifier.onCriticalBattery(
-                        this@WhoopConnectionService,
-                        currPct = state.batteryPct?.roundToInt(),
-                        charging = state.charging,
-                    )
+                    // WHOOP only: the ~10% cutoff it warns about is a WHOOP figure.
+                    if (ble.activeDeviceIsWhoop) {
+                        BatteryAlertNotifier.onCriticalBattery(
+                            this@WhoopConnectionService,
+                            currPct = state.batteryPct?.roundToInt(),
+                            charging = state.charging,
+                        )
+                    }
                 }
 
                 // Predictive runtime alert (iOS/macOS twin: BatteryNotifier.onRuntimeEstimate):
@@ -426,7 +435,8 @@ class WhoopConnectionService : Service() {
                 // live-state emission. Same samples/rated inputs as the Today badge, so the alert can
                 // never disagree with the number on screen.
                 val runtimePct = state.batteryPct?.roundToInt()
-                if (runtimePct != null && runtimePct != lastRuntimeEvalPct) {
+                // WHOOP only, like the critical alert: rated life and cutoff are WHOOP figures.
+                if (ble.activeDeviceIsWhoop && runtimePct != null && runtimePct != lastRuntimeEvalPct) {
                     lastRuntimeEvalPct = runtimePct
                     runCatching {
                         val nowS = System.currentTimeMillis() / 1000

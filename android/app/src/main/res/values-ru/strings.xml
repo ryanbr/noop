@@ -1850,6 +1850,10 @@
     <string name="battery_low_body">Зарядите WHOOP до наступления ночи.</string>
     <string name="battery_full_title">Браслет полностью заряжен</string>
     <string name="battery_full_body">Ваш WHOOP заряжен на 100%.</string>
+    <string name="battery_full_title_device">Полностью заряжено</string>
+    <string name="battery_full_body_device">%1$s: 100%%.</string>
+    <string name="battery_low_body_device">%1$s: зарядите до наступления ночи.</string>
+    <string name="battery_stale_title_device">%1$s: низкий заряд при последнем контакте</string>
     <string name="fgs_title_reconnecting">Переподключение к вашему WHOOP…</string>
     <string name="fgs_title_syncing">Синхронизирую историю браслета…</string>
     <string name="fgs_title_connected">Подключено к вашему WHOOP</string>

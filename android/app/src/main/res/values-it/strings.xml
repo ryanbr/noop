@@ -1940,6 +1940,10 @@
     <string name="battery_low_body">Ricarica il tuo WHOOP prima di stanotte.</string>
     <string name="battery_full_title">Fascia completamente carica</string>
     <string name="battery_full_body">Il tuo WHOOP è al 100%.</string>
+    <string name="battery_full_title_device">Carica completa</string>
+    <string name="battery_full_body_device">%1$s è al 100%%.</string>
+    <string name="battery_low_body_device">%1$s: da ricaricare prima di stanotte.</string>
+    <string name="battery_stale_title_device">%1$s: batteria scarica all\'ultimo contatto</string>
     <string name="fgs_title_reconnecting">Riconnessione al tuo WHOOP…</string>
     <string name="fgs_title_syncing">Sincronizzazione della cronologia della fascia…</string>
     <string name="fgs_title_connected">Collegato al tuo WHOOP</string>

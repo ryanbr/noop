@@ -1874,6 +1874,10 @@
     <string name="battery_low_body">Lade dein WHOOP vor heute Nacht auf.</string>
     <string name="battery_full_title">Strap voll geladen</string>
     <string name="battery_full_body">Dein WHOOP ist bei 100 %.</string>
+    <string name="battery_full_title_device">Vollständig geladen</string>
+    <string name="battery_full_body_device">%1$s ist bei 100 %%.</string>
+    <string name="battery_low_body_device">%1$s: vor heute Nacht aufladen.</string>
+    <string name="battery_stale_title_device">%1$s zuletzt mit wenig Akku</string>
 
     <!-- Foreground-service notification (WhoopConnectionService). Always on screen while the strap is
          connected, and hardcoded English until now: com/noop/ble is outside i18n_audit.py's scan roots,

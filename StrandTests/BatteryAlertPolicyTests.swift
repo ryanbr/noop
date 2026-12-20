@@ -1,5 +1,6 @@
 import XCTest
 import StrandAnalytics
+import WhoopStore
 @testable import Strand
 
 /// `BatteryNotifier.BatteryAlertPolicy` — the pure crossing-with-hysteresis logic behind the strap
@@ -172,5 +173,26 @@ final class BatteryAlertPolicyTests: XCTestCase {
     func testCriticalThresholdSitsBetweenTheLowAlertAndTheHardwareCutoff() {
         XCTAssertLessThan(BatteryEstimator.criticalSocPct, Policy.lowThreshold)
         XCTAssertGreaterThan(Double(BatteryEstimator.criticalSocPct), BatteryEstimator.cutoffSocPct)
+    }
+
+    // MARK: - Whose battery it is
+
+    private func device(_ id: String, _ brand: String, _ model: String, nickname: String? = nil,
+                        _ kind: SourceKind = .liveBLE) -> PairedDevice {
+        PairedDevice(id: id, brand: brand, model: model, nickname: nickname, sourceKind: kind,
+                     capabilities: [.hr], status: .active, addedAt: 0, lastSeenAt: 0)
+    }
+
+    /// A full Oura ring was announced as "Your WHOOP is at 100%".
+    func testAnAlertNamesTheActiveDeviceUnlessItIsAWhoop() {
+        let whoop = device("my-whoop", "WHOOP", "WHOOP 4.0", nickname: "Gym band")
+        let ring = device("oura-1", "Oura", "Oura Ring Gen 3", .oura)
+        let strap = device("strap-1", "Polar", "H10", nickname: "Chest strap")
+        let all = [whoop, ring, strap]
+        XCTAssertEqual(BatteryNotifier.deviceName(devices: all, activeId: ring.id), "Oura Ring Gen 3")
+        XCTAssertEqual(BatteryNotifier.deviceName(devices: all, activeId: strap.id), "Chest strap")
+        XCTAssertNil(BatteryNotifier.deviceName(devices: all, activeId: whoop.id))
+        XCTAssertNil(BatteryNotifier.deviceName(devices: all, activeId: "gone"))
+        XCTAssertNil(BatteryNotifier.deviceName(devices: [], activeId: nil))
     }
 }
