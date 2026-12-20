@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Reasoning effort</string>
+    <string name="coach_effort_auto">Automatic</string>
+    <string name="coach_effort_low">Low</string>
+    <string name="coach_effort_medium">Medium</string>
+    <string name="coach_effort_high">High</string>
     <string name="app_name">NOOP</string>
     <string name="widget_description">Today\'s Rest, Charge and Effort, with live heart rate and strap battery at a glance.</string>
     <string name="widget_hr_name">NOOP Heart Rate</string>

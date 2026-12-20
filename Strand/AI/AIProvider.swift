@@ -37,12 +37,6 @@ enum AIProvider: String, CaseIterable, Identifiable {
             // Pinned ids, not aliases: OpenAI has no stable per-tier "-latest" alias the way Gemini
             // does (#400), so this list is bumped by hand. `refreshModels()` merges the live /models
             // catalogue, which stays the authority for anything released after this.
-            //
-            // The reasoning tiers (o3, o4-mini) and the GPT-5 family reject `temperature` and
-            // `max_tokens`. Nothing special is needed for them here: the request path sends the
-            // classic parameters, and on a 400 naming one of them retries with
-            // `max_completion_tokens` and no temperature (see AiCoach's modernParams leg). The cost
-            // is one extra round trip on the first message, not a per-model table to maintain.
             return [
                 "gpt-5",
                 "gpt-5-mini",

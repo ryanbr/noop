@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Effort de raisonnement</string>
+    <string name="coach_effort_auto">Automatique</string>
+    <string name="coach_effort_low">Faible</string>
+    <string name="coach_effort_medium">Moyen</string>
+    <string name="coach_effort_high">Élevé</string>
 
     <string name="sleep_status_calculating_title">Calcul du sommeil de la nuit dernière…</string>
     <string name="sleep_status_calculating_body">L’historique de votre bracelet est arrivé. NOOP détecte et analyse maintenant la nuit.</string>

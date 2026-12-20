@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Poziom rozumowania</string>
+    <string name="coach_effort_auto">Automatyczny</string>
+    <string name="coach_effort_low">Niski</string>
+    <string name="coach_effort_medium">Średni</string>
+    <string name="coach_effort_high">Wysoki</string>
     <string name="app_name">NOOP</string>
     <string name="widget_description">Dzisiejsze Odpoczynek, Energia i Wysiłek, z podglądem tętna na żywo i baterią paska.</string>
     <string name="widget_compact_name">NOOP Kompaktowy</string>

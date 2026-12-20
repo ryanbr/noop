@@ -100,7 +100,33 @@ struct CoachSettingsView: View {
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .accessibilityLabel("Model")
+                if coach.provider == .custom || coach.provider == .openAI {
+                    let key = CoachReasoning.key(coach.provider, model: coach.model)
+                    ReasoningPicker(key: key).id(key)
+                }
             }
+        }
+    }
+
+    private struct ReasoningPicker: View {
+        @AppStorage private var effort: CoachReasoning
+
+        init(key: String) {
+            _effort = AppStorage(wrappedValue: .automatic, key)
+        }
+
+        var body: some View {
+            LabeledContent("Reasoning effort") {
+                Picker("Reasoning effort", selection: $effort) {
+                    Text("Automatic").tag(CoachReasoning.automatic)
+                    Text("Low").tag(CoachReasoning.low)
+                    Text("Medium").tag(CoachReasoning.medium)
+                    Text("High").tag(CoachReasoning.high)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+            .font(StrandFont.subhead)
         }
     }
 

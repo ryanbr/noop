@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Denkaufwand</string>
+    <string name="coach_effort_auto">Automatisch</string>
+    <string name="coach_effort_low">Niedrig</string>
+    <string name="coach_effort_medium">Mittel</string>
+    <string name="coach_effort_high">Hoch</string>
     <!-- German (de). App name stays untranslated (brand). Nav terms mirror the iOS German pass where
          one exists, so the two platforms read the same. -->
     <string name="widget_description">Ruhe, Ladung und Anstrengung von heute, mit Live-Herzfrequenz und Band-Akku auf einen Blick.</string>
