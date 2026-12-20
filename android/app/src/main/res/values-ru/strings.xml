@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Глубина рассуждений</string>
+    <string name="coach_effort_auto">Автоматически</string>
+    <string name="coach_effort_low">Низкая</string>
+    <string name="coach_effort_medium">Средняя</string>
+    <string name="coach_effort_high">Высокая</string>
     <!-- Russian (ru). App name stays untranslated (brand).
          Two provenances, deliberately kept in one file: strings joined from the EXISTING Apple
          Russian translations on their shared English source, and strings translated for Android

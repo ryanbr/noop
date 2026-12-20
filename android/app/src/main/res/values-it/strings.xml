@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Sforzo di ragionamento</string>
+    <string name="coach_effort_auto">Automatico</string>
+    <string name="coach_effort_low">Basso</string>
+    <string name="coach_effort_medium">Medio</string>
+    <string name="coach_effort_high">Alto</string>
     <string name="app_name">NOOP</string>
     <string name="widget_description">Riposo, Carica e Sforzo di oggi, con frequenza cardiaca in diretta e batteria della fascia a colpo d\'occhio.</string>
     <string name="widget_hr_name">NOOP Frequenza cardiaca</string>

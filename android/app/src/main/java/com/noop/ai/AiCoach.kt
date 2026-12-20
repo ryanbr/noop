@@ -152,13 +152,14 @@ class AiCoach(
 
         when (provider) {
             AiProvider.OPENAI ->
-                callOpenAiCompatible(provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt)
+                callOpenAiCompatible(ctx, provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt)
             AiProvider.ANTHROPIC ->
                 callAnthropic(provider, model, key!!, groundedWithSummary, systemPrompt)
             AiProvider.GEMINI ->
                 callGemini(provider, model, key!!, groundedWithSummary, systemPrompt)
             AiProvider.CUSTOM ->
                 callOpenAiCompatible(
+                    ctx,
                     provider,
                     customChatUrl(customBaseUrl),
                     model,
@@ -227,14 +228,14 @@ class AiCoach(
 
         when (provider) {
             AiProvider.OPENAI ->
-                callOpenAiCompatibleStream(provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt, onDelta)
+                callOpenAiCompatibleStream(ctx, provider, provider.endpoint, model, key, groundedWithSummary, systemPrompt, onDelta)
             AiProvider.ANTHROPIC ->
                 callAnthropicStream(provider, model, key!!, groundedWithSummary, systemPrompt, onDelta)
             AiProvider.GEMINI ->
                 callGeminiStream(provider, model, key!!, groundedWithSummary, systemPrompt, onDelta)
             AiProvider.CUSTOM ->
                 callOpenAiCompatibleStream(
-                    provider, customChatUrl(customBaseUrl), model, key, groundedWithSummary, systemPrompt, onDelta, customAuthHeader,
+                    ctx, provider, customChatUrl(customBaseUrl), model, key, groundedWithSummary, systemPrompt, onDelta, customAuthHeader,
                 )
         }
     }
@@ -672,6 +673,7 @@ class AiCoach(
     // ---------------------------------------------------------------------------------------
 
     private fun callOpenAiCompatible(
+        ctx: Context,
         provider: AiProvider,
         url: String,
         model: String,
@@ -687,31 +689,11 @@ class AiCoach(
             messages.put(JSONObject().put("role", m.role).put("content", m.text))
         }
 
-        val (code, text) = executeOpenAiCompatible(
-            provider = provider,
-            url = url,
-            model = model,
-            messages = messages,
-            key = key,
-            customAuthHeader = customAuthHeader,
-            modernParams = false,
-        )
-        val responseText = if (code in 200..299) {
+        val effort = AiKeyStore.readReasoning(ctx, provider, model)
+        val responseText = effort.perform(model, messages, stream = false) { body ->
+            val (code, text) = execute(openAiRequest(provider, url, key, customAuthHeader, body))
+            if (code !in 200..299) throw httpError(provider, code, text)
             text
-        } else if (code == 400 && shouldRetryOpenAiModernParams(text)) {
-            val (retryCode, retryText) = executeOpenAiCompatible(
-                provider = provider,
-                url = url,
-                model = model,
-                messages = messages,
-                key = key,
-                customAuthHeader = customAuthHeader,
-                modernParams = true,
-            )
-            if (retryCode !in 200..299) throw httpError(provider, retryCode, retryText)
-            retryText
-        } else {
-            throw httpError(provider, code, text)
         }
 
         val json = parse(responseText)
@@ -732,31 +714,13 @@ class AiCoach(
         return if (truncated) content + TRUNCATION_NOTE else content
     }
 
-    private fun executeOpenAiCompatible(
+    private fun openAiRequest(
         provider: AiProvider,
         url: String,
-        model: String,
-        messages: JSONArray,
         key: String?,
         customAuthHeader: CustomAiAuthHeader,
-        modernParams: Boolean,
-    ): Pair<Int, String> {
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-        if (modernParams) {
-            // #1074: same 4096 cap as the standard path below. This modern-params leg fronts REASONING
-            // models, which count hidden thinking tokens against max_completion_tokens — so 900 starved
-            // them into truncated/empty replies even more readily. A cap, not a target.
-            body.put("max_completion_tokens", 4096)
-        } else {
-            body.put("temperature", 0.6)
-            // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers (the reporter
-            // hit it on a DeepSeek "pro" model). 4096 lets a full multi-section reply complete; it is a cap,
-            // not a target, so short answers are unaffected. Matches the Gemini leg's maxOutputTokens.
-            body.put("max_tokens", 4096)
-        }
-
+        body: JSONObject,
+    ): Request {
         val builder = Request.Builder()
             .url(url)
             .addHeader("Content-Type", "application/json")
@@ -765,7 +729,7 @@ class AiCoach(
             AiProvider.CUSTOM -> applyCustomAuthHeader(builder, key, customAuthHeader)
             else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
         }
-        return execute(builder.build())
+        return builder.build()
     }
 
     private fun applyCustomAuthHeader(
@@ -778,14 +742,6 @@ class AiCoach(
             CustomAiAuthHeader.BEARER -> builder.addHeader("Authorization", "Bearer $key")
             CustomAiAuthHeader.X_API_KEY -> builder.addHeader("x-api-key", key)
         }
-    }
-
-    private fun shouldRetryOpenAiModernParams(text: String): Boolean {
-        val detail = runCatching { parse(text).toString() }.getOrDefault(text).lowercase()
-        return detail.contains("max_completion_tokens") ||
-            detail.contains("max_tokens") ||
-            detail.contains("temperature") ||
-            detail.contains("unsupported")
     }
 
     /** Base for the Custom provider, the user's URL with any trailing slashes trimmed. */
@@ -937,9 +893,8 @@ class AiCoach(
     // K1: Streaming provider calls (SSE via OkHttp BufferedSource)
     // ---------------------------------------------------------------------------------------
 
-    /** Stream an OpenAI-compatible chat (OpenAI + Custom). Same body as [callOpenAiCompatible]'s
-     *  standard-params path, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
     private fun callOpenAiCompatibleStream(
+        ctx: Context,
         provider: AiProvider,
         url: String,
         model: String,
@@ -953,21 +908,11 @@ class AiCoach(
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         for (m in history) messages.put(JSONObject().put("role", m.role).put("content", m.text))
 
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-            .put("temperature", 0.6)
-            .put("max_tokens", 4096)
-            .put("stream", true)
-            .toString()
-
-        val builder = Request.Builder().url(url).addHeader("Content-Type", "application/json")
-            .post(body.toRequestBody(JSON))
-        when (provider) {
-            AiProvider.CUSTOM -> applyCustomAuthHeader(builder, key, customAuthHeader)
-            else -> if (!key.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $key")
+        val effort = AiKeyStore.readReasoning(ctx, provider, model)
+        effort.perform(model, messages, stream = true) { body ->
+            val request = openAiRequest(provider, url, key, customAuthHeader, body)
+            executeStreaming(request, provider, onDelta) { payload -> SseDeltas.openAiDelta(payload) }
         }
-        executeStreaming(builder.build(), provider, onDelta) { payload -> SseDeltas.openAiDelta(payload) }
     }
 
     /** Stream an Anthropic chat. Same body as [callAnthropic], with `stream: true`. SSE parsed
@@ -1126,6 +1071,9 @@ class AiCoach(
             else -> "${provider.displayName} returned an error (HTTP $code)."
         }
         val message = if (detail != null) "$base ($detail)" else base
+        if (code == 400 && (provider == AiProvider.OPENAI || provider == AiProvider.CUSTOM)) {
+            return CoachParameterError(message, detail ?: body)
+        }
         return if (isKeyRejection(code)) AiKeyRejectedException(message) else Exception(message)
     }
 

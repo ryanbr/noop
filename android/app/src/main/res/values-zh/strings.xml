@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">推理强度</string>
+    <string name="coach_effort_auto">自动</string>
+    <string name="coach_effort_low">低</string>
+    <string name="coach_effort_medium">中</string>
+    <string name="coach_effort_high">高</string>
     <string name="app_name">NOOP</string>
     <string name="widget_description">今日的恢复、充能与负荷情况，以及实时心率和手环电量，一目了然。</string>
     <string name="widget_compact_name">NOOP 迷你组件</string>

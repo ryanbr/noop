@@ -139,6 +139,15 @@ object AiKeyStore {
         prefs(ctx).getString(modelKey(provider), null)?.takeIf { it.isNotBlank() }
             ?: provider.defaultModel
 
+    fun readReasoning(ctx: Context, provider: AiProvider, model: String): CoachReasoning {
+        val value = prefs(ctx).getString("${modelKey(provider)}.reasoning.$model", null)
+        return CoachReasoning.entries.firstOrNull { it.name == value } ?: CoachReasoning.AUTOMATIC
+    }
+
+    fun saveReasoning(ctx: Context, provider: AiProvider, model: String, effort: CoachReasoning) {
+        prefs(ctx).edit().putString("${modelKey(provider)}.reasoning.$model", effort.name).apply()
+    }
+
     /** Persist the data-access consent flag. */
     fun saveConsent(ctx: Context, consent: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_CONSENT, consent).apply()

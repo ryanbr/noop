@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Esforço de raciocínio</string>
+    <string name="coach_effort_auto">Automático</string>
+    <string name="coach_effort_low">Baixo</string>
+    <string name="coach_effort_medium">Médio</string>
+    <string name="coach_effort_high">Alto</string>
 
     <!-- Portuguese (Portugal) localization. -->
     <string name="app_name">NOOP</string>

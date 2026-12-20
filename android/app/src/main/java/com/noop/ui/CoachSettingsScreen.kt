@@ -1,6 +1,9 @@
 package com.noop.ui
 
 import com.noop.R
+import com.noop.ai.AiKeyStore
+import com.noop.ai.AiProvider
+import com.noop.ai.CoachReasoning
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -132,6 +137,44 @@ private fun CoachModelCard(vm: CoachViewModel) {
                 selected = model,
                 onSelect = { vm.selectModel(context, it) },
             )
+            if (provider == AiProvider.OPENAI || provider == AiProvider.CUSTOM) {
+                ReasoningPicker(provider, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReasoningPicker(provider: AiProvider, model: String) {
+    val context = LocalContext.current
+    var effort by remember(provider, model) { mutableStateOf(AiKeyStore.readReasoning(context, provider, model)) }
+    var expanded by remember(provider, model) { mutableStateOf(false) }
+    val labels = mapOf(
+        CoachReasoning.AUTOMATIC to stringResource(R.string.coach_effort_auto),
+        CoachReasoning.LOW to stringResource(R.string.coach_effort_low),
+        CoachReasoning.MEDIUM to stringResource(R.string.coach_effort_medium),
+        CoachReasoning.HIGH to stringResource(R.string.coach_effort_high),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.coach_effort), style = NoopType.subhead,
+            color = Palette.textPrimary, modifier = Modifier.weight(1f))
+        Column {
+            TextButton(onClick = { expanded = true }) {
+                Text(labels.getValue(effort), color = Palette.accent, style = NoopType.body)
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Palette.textSecondary)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                labels.forEach { (option, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label, style = NoopType.body) },
+                        onClick = {
+                            AiKeyStore.saveReasoning(context, provider, model, option)
+                            effort = option
+                            expanded = false
+                        },
+                    )
+                }
+            }
         }
     }
 }

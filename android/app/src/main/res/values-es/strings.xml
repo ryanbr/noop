@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="coach_effort">Esfuerzo de razonamiento</string>
+    <string name="coach_effort_auto">Automático</string>
+    <string name="coach_effort_low">Bajo</string>
+    <string name="coach_effort_medium">Medio</string>
+    <string name="coach_effort_high">Alto</string>
 
     <string name="sleep_status_calculating_title">Calculando el sueño de anoche…</string>
     <string name="sleep_status_calculating_body">El historial de tu pulsera ya está disponible. NOOP está detectando y analizando la noche.</string>

@@ -7,6 +7,63 @@ import XCTest
 /// network — so the wire-shape contracts stay covered without hitting a live API.
 final class AIProviderModelListTests: XCTestCase {
 
+    func testAutomaticNegotiatesOnceForAnUnknownDeployment() async throws {
+        for stream in [true, false] {
+            var attempts = 0
+            try await CoachReasoning.automatic.perform(model: "alias", wire: [], stream: stream) { body in
+                attempts += 1
+                XCTAssertEqual(body["stream"] as? Bool ?? false, stream)
+                XCTAssertNil(body["reasoning_effort"])
+                if attempts == 1 {
+                    XCTAssertNotNil(body["max_tokens"])
+                    throw AICoachError.server(400, "Use max_completion_tokens instead")
+                }
+                XCTAssertEqual(body["max_completion_tokens"] as? Int, 4096)
+                XCTAssertNil(body["max_tokens"])
+                XCTAssertNil(body["temperature"])
+            }
+            XCTAssertEqual(attempts, 2)
+        }
+    }
+
+    func testUnrelatedErrorsAndExplicitEffortAreNotRetried() async {
+        for (effort, detail) in [(CoachReasoning.automatic, "unsupported model"), (.high, "temperature")] {
+            var attempts = 0
+            do {
+                try await effort.perform(model: "alias", wire: [], stream: true) { _ -> Void in
+                    attempts += 1
+                    throw AICoachError.server(400, detail)
+                }
+                XCTFail("Expected rejection")
+            } catch {
+                XCTAssertEqual(attempts, 1)
+            }
+        }
+    }
+
+    func testCustomDeploymentCanOptInWithoutChangingItsName() {
+        for stream in [true, false] {
+            let body = CoachReasoning.medium.body(model: "coach", wire: [], stream: stream)
+            XCTAssertEqual(body["model"] as? String, "coach")
+            XCTAssertEqual(body["reasoning_effort"] as? String, "medium")
+            XCTAssertNotNil(body["max_completion_tokens"])
+            XCTAssertNil(body["temperature"])
+            XCTAssertNil(body["max_tokens"])
+        }
+    }
+
+    func testAutomaticRetainsClassicParametersAndGatewayFallback() {
+        for model in ["gpt-4.1", "o3local", "coach"] {
+            let body = CoachReasoning.automatic.body(model: model, wire: [], stream: true)
+            XCTAssertEqual(body["temperature"] as? Double, 0.6)
+            XCTAssertEqual(body["max_tokens"] as? Int, 4096)
+            XCTAssertNil(body["reasoning_effort"])
+            let retry = CoachReasoning.automatic.body(model: model, wire: [], stream: false, retry: true)
+            XCTAssertNil(retry["temperature"])
+            XCTAssertNotNil(retry["max_completion_tokens"])
+        }
+    }
+
     // MARK: - Gemini
 
     func testGeminiStripsModelsPrefixAndKeepsChatModels() {
