@@ -2635,6 +2635,11 @@
     <string name="settings_day_cycle_midnight">00:00</string>
     <string name="settings_day_cycle_sleep_description">默认。周期从检测到的主要睡眠开始。睡眠数据缺失或不可靠时，将使用当地午夜。</string>
     <string name="settings_day_cycle_midnight_description">使用从 00:00 到次日 00:00 的常规当地日历日。</string>
+    <string name="settings_sleep_times_title">睡眠开始和结束</string>
+    <string name="settings_sleep_times_description">适用于 Oura 戒指未发送睡眠阶段的夜晚。戒指自带睡眠阶段的夜晚不受影响。</string>
+    <string name="settings_sleep_times_ring_description">默认。夜晚的开始和结束采用戒指测得的就寝和醒来时间。</string>
+    <string name="settings_sleep_times_noop_description">夜晚的开始和结束由 NOOP 根据你的心率判断得出。</string>
+    <string name="settings_sleep_times_source">来源</string>
     <string name="l10n_settings_screen_bottom_bar_f84098a9">底部栏</string>
     <string name="l10n_settings_screen_how_the_navigation_bar_looks_f186b099">导航栏的外观——它的大小，以及透过它能看到多少屏幕内容。</string>
     <string name="l10n_settings_screen_bar_size_2304bfbb">栏大小</string>

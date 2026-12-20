@@ -2742,6 +2742,11 @@
     <string name="settings_day_cycle_midnight">00:00</string>
     <string name="settings_day_cycle_sleep_description">Standard. Der Zyklus folgt dem Beginn deines erkannten Hauptschlafs. Bei fehlenden oder unzuverlässigen Schlafdaten verwendet NOOP ersatzweise die lokale Mitternacht.</string>
     <string name="settings_day_cycle_midnight_description">Verwendet einen herkömmlichen lokalen Kalendertag von 00:00 bis 00:00 Uhr.</string>
+    <string name="settings_sleep_times_title">Schlafbeginn und -ende</string>
+    <string name="settings_sleep_times_description">Für Nächte, in denen dein Oura-Ring keine Schlafphasen sendet. Nächte mit Phasen vom Ring bleiben unverändert.</string>
+    <string name="settings_sleep_times_ring_description">Standard. Die Nacht beginnt und endet zu den Zeiten, die der Ring für Zubettgehen und Aufwachen gemessen hat.</string>
+    <string name="settings_sleep_times_noop_description">Die Nacht beginnt und endet dort, wo NOOP in deiner Herzfrequenz Schlaf erkennt.</string>
+    <string name="settings_sleep_times_source">Quelle</string>
     <string name="l10n_settings_screen_bottom_bar_f84098a9">Untere Leiste</string>
     <string name="l10n_settings_screen_how_the_navigation_bar_looks_f186b099">Wie die Navigationsleiste aussieht – ihre Größe und wie viel vom Bildschirm durchscheint.</string>
     <string name="l10n_settings_screen_bar_size_2304bfbb">Leistengröße</string>

@@ -64,6 +64,9 @@ enum class OuraEventTag(val raw: Int) {
     SLEEP_SUMMARY_E(0x57),    // sleep summary variant, OURA_PROTOCOL.md s6.12 (UNVERIFIED)
     SLEEP_SUMMARY_F(0x58),    // sleep summary variant, OURA_PROTOCOL.md s6.12 (UNVERIFIED)
 
+    // --- Bed window (Tier A: cross-checked against the paired 0x49 window, OURA_PROTOCOL.md s6.12) ---
+    BEDTIME_PERIOD(0x76),     // bedtime_period (start / end ring-times), OURA_PROTOCOL.md s6.12
+
     // --- Sleep period info (Tier B, UNVERIFIED) ---
     SLEEP_PERIOD_INFO(0x6A),  // sleep_period_info (avg HR + breath rate), OURA_PROTOCOL.md s6.12 (UNVERIFIED)
 
@@ -143,6 +146,7 @@ enum class OuraEventTag(val raw: Int) {
             SLEEP_SUMMARY_D -> "SLEEP_SUMMARY_4F"
             SLEEP_SUMMARY_E -> "SLEEP_SUMMARY_57"
             SLEEP_SUMMARY_F -> "SLEEP_SUMMARY_58"
+            BEDTIME_PERIOD -> "BEDTIME_PERIOD"
             SLEEP_PHASE -> "SLEEP_PHASE"
             SLEEP_PHASE_ALT -> "SLEEP_PHASE_ALT"
             ACTIVITY_INFO -> "ACTIVITY_INFO"

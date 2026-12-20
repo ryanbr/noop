@@ -57,6 +57,12 @@ extension SleepStager {
                 + "longestMin=\(longestSleepMin) staged=\(staged) kept=\(kept) minSleepMin=\(minSleepMin)"
         }
 
+        /// What became of one bed window the ring measured (0x76). Twin of the Kotlin
+        /// `SleepStagerTrace.bedWindowLine`.
+        public static func bedWindowLine(day: String, minutes: Int, hrCoveragePct: Int, kept: Bool) -> String {
+            "[sleep] ring bed window day=\(day) minutes=\(minutes) hrCoveragePct=\(hrCoveragePct) kept=\(kept)"
+        }
+
         /// One decimal, by ARITHMETIC rather than `String(format:)`. Twin of the Kotlin `SleepStagerTrace.round1`, and
         /// see its note: `printf` rounds half-to-even on the binary value while Java's `String.format`
         /// rounds HALF_UP on the decimal expansion, so the two disagreed on 64.05. This does the same

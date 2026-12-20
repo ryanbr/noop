@@ -477,6 +477,11 @@ class OuraDriver(
             OuraEventTag.SLEEP_PHASE_B, OuraEventTag.SLEEP_PHASE, OuraEventTag.SLEEP_PHASE_ALT ->
                 (OuraDecoders.decodeSleepPhase(record) ?: emptyList()).map { OuraEvent.SleepPhaseEvent(it) }
 
+            // --- Tier A: Bed window ---
+            OuraEventTag.BEDTIME_PERIOD ->
+                OuraDecoders.decodeBedtimePeriod(record)?.let { listOf(OuraEvent.BedtimePeriod(it)) }
+                    ?: emptyList()
+
             // --- Tier A: Lifecycle / state / time ---
             OuraEventTag.TIME_SYNC -> {
                 // Primary UTC anchor (s5.5): always wins over a secondary RTC-beacon anchor already set.

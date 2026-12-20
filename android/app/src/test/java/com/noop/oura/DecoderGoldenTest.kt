@@ -640,4 +640,38 @@ class DecoderGoldenTest {
         // An empty HRV body -> null.
         assertNull(OuraDecoders.decodeHRV(OuraRecord(type = 0x5D, ringTimestamp = rt, payload = intArrayOf())))
     }
+
+    // MARK: - 0x76 bedtime_period
+
+    private fun bed(rt: Long, start: Long, end: Long): OuraRecord {
+        fun le(v: Long) = IntArray(4) { ((v shr (8 * it)) and 0xFF).toInt() }
+        return OuraRecord(type = 0x76, ringTimestamp = rt, payload = le(start) + le(end))
+    }
+
+    @Test
+    fun bedtimePeriodDecodesTheDocumentedRecord() {
+        // docs/OURA_PROTOCOL.md, 0x76 sample: rt c2cf7100, body 4c876b00 c0667000.
+        val rec = OuraFraming.parseRecord(bytes("760cc2cf71004c876b00c0667000"))!!
+        val w = OuraBedtimePeriod(7_458_754, 7_046_988, 7_366_336)
+        assertEquals(w, OuraDecoders.decodeBedtimePeriod(rec))
+        assertEquals(
+            "Tier A: emitted without allowTierB",
+            listOf(OuraEvent.BedtimePeriod(w)), OuraDriver(ringGen = OuraRingGen.GEN3, authKey = null).ingest(rec),
+        )
+    }
+
+    @Test
+    fun bedtimePeriodOffsetsAreWholeSecondsBeforeTheRecord() {
+        val w = OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 700_000, 999_400))!!
+        assertEquals(30_000, w.startSecondsBeforeRecord)
+        assertEquals(60, w.endSecondsBeforeRecord)
+    }
+
+    @Test
+    fun bedtimePeriodRefusesWhatCannotBeAWindow() {
+        assertNull("empty", OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 900_000)))
+        assertNull("reversed", OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 800_000)))
+        assertNull("ends after the record", OuraDecoders.decodeBedtimePeriod(bed(1_000_000, 900_000, 1_000_001)))
+        assertNull("short", OuraDecoders.decodeBedtimePeriod(OuraRecord(0x76, 9, intArrayOf(1, 0, 0, 0))))
+    }
 }

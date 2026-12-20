@@ -455,4 +455,15 @@ class OuraStreamMappingTest {
         assertEquals(listOf(base + 100, base + 396, base + 692), s.resp.map { it.ts })
         assertEquals(listOf(14_375, 14_500, 15_000), s.resp.map { it.raw })
     }
+
+    @Test
+    fun bedtimePeriodBecomesOneEventAtTheRecordTime() {
+        val s = OuraStreamMapping.streams(
+            listOf(OuraEvent.BedtimePeriod(com.noop.oura.OuraBedtimePeriod(1_000_000, 700_000, 999_400))),
+        ) { base + 100 }
+        val ev = s.events.single()
+        assertEquals("OURA_BED_WINDOW", ev.kind)
+        assertEquals(base + 100, ev.ts)
+        assertEquals(mapOf<String, Any?>("start_ts" to base + 100 - 30_000, "end_ts" to base + 100 - 60), ev.payload)
+    }
 }

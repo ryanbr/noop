@@ -127,6 +127,7 @@ import com.noop.analytics.DayCycleMode
 import com.noop.analytics.HrZoneSet
 import com.noop.analytics.HrZones
 import com.noop.analytics.ProfileWeightSync
+import com.noop.analytics.SleepTimeSource
 import com.noop.analytics.UserProfile
 import com.noop.analytics.Zones
 import com.noop.R
@@ -637,6 +638,7 @@ fun SettingsScreen(
     // estimated-vs-phone table + a manual coefficient override. Full-screen Dialog like the guide above.
     var showStepsCalibration by remember { mutableStateOf(false) }
     var dayCycleMode by remember { mutableStateOf(NoopPrefs.dayCycleMode(context)) }
+    var sleepTimeSource by remember { mutableStateOf(NoopPrefs.sleepTimeSource(context)) }
 
     // Whether the "Advanced" disclosure (experimental probes, diagnostics, raw-sensor export, Trends
     // report) is expanded. Default FALSE so a first-run user lands on the everyday sections instead of
@@ -1322,6 +1324,14 @@ fun SettingsScreen(
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
+            }
+        }
+
+        // --- Sleep start and end (Oura ring only) ---
+        if (com.noop.data.DeviceBrandCatalog.isOura(vm.activeStrapId)) {
+            SleepTimeSourceCard(sleepTimeSource) {
+                sleepTimeSource = it
+                vm.setSleepTimeSource(it)
             }
         }
 
@@ -4436,5 +4446,34 @@ private fun BackgroundRecentThumb(
             style = NoopType.caption,
             color = if (active) Palette.accent else Palette.textTertiary,
         )
+    }
+}
+
+/** Who sets the start and end of a ring night that arrived without sleep stages. */
+@Composable
+private fun SleepTimeSourceCard(source: SleepTimeSource, onSelect: (SleepTimeSource) -> Unit) {
+    SettingsCard(
+        icon = Icons.Filled.Autorenew,
+        title = uiString(R.string.settings_sleep_times_title),
+        blurb = uiString(R.string.settings_sleep_times_description),
+    ) {
+        Column {
+            SettingsFormRow(label = uiString(R.string.settings_sleep_times_source)) {
+                SegmentedPillControl(
+                    items = listOf(SleepTimeSource.RING, SleepTimeSource.NOOP),
+                    selection = source,
+                    label = {
+                        if (it == SleepTimeSource.RING) uiString(R.string.today_source_oura) else "NOOP"
+                    },
+                    onSelect = onSelect,
+                )
+            }
+            Text(
+                text = if (source == SleepTimeSource.RING) uiString(R.string.settings_sleep_times_ring_description)
+                else uiString(R.string.settings_sleep_times_noop_description),
+                style = NoopType.footnote,
+                color = Palette.textTertiary,
+            )
+        }
     }
 }

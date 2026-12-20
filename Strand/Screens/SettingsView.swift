@@ -123,6 +123,7 @@ struct SettingsView: View {
     @AppStorage(UnitPrefs.syncLiveActivityKey) private var syncLiveActivityEnabled = true
     @AppStorage(UnitPrefs.liftLiveActivityKey) private var liftLiveActivityEnabled = true
     @AppStorage(DayCycleMode.storageKey) private var dayCycleModeRaw = DayCycleMode.sleepOnset.rawValue
+    @AppStorage(SleepTimeSource.storageKey) private var sleepTimeSourceRaw = SleepTimeSource.ring.rawValue
     // Alternate app icon (iOS only) — false = Titanium (primary AppIcon), true = Blue Titanium
     // ("AppIcon-Navy"). Display-only preference; the live switch goes through setAlternateIconName.
     @AppStorage("appIcon.alt") private var useNavyIcon = false
@@ -498,6 +499,10 @@ struct SettingsView: View {
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
+                if model.repo.activeDeviceIsOura {
+                    rowDivider
+                    sleepTimeSourceRows
+                }
                 rowDivider
                 // Step calibration (#139/#132): daily steps = @57 counter ticks ÷ this divisor.
                 // 1.0 = raw pass-through until the true 5/MG tick rate is known. The divisor goes
@@ -1999,6 +2004,33 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// Who sets the start and end of a ring night that arrived without sleep stages.
+    @ViewBuilder private var sleepTimeSourceRows: some View {
+        FormRow(label: "Sleep start and end") {
+            Picker("Sleep start and end", selection: Binding(
+                get: { SleepTimeSource.persisted(sleepTimeSourceRaw) },
+                set: { source in
+                    sleepTimeSourceRaw = source.rawValue
+                    Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() }
+                }
+            )) {
+                Text("Oura ring").tag(SleepTimeSource.ring)
+                Text("NOOP").tag(SleepTimeSource.noop)
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+        }
+        Group {
+            Text(sleepTimeSourceRaw == SleepTimeSource.noop.rawValue
+                 ? "The night starts and ends where NOOP finds sleep in your heart rate."
+                 : "Default. The night starts and ends at the bedtime and wake time the ring measured.")
+            Text("For nights when your Oura ring sends no sleep stages. Nights with the ring's own stages do not change.")
+        }
+        .font(StrandFont.footnote)
+        .foregroundStyle(StrandPalette.textTertiary)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Item 27: keep the Oura ring in daytime-HR mode while the screen is off during the DAY. The ring

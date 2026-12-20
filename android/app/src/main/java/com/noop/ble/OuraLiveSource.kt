@@ -2121,6 +2121,14 @@ class OuraLiveSource(
                 enqueueAnchoredOrPark(e, e.value.ringTimestamp, d)
             }
             is OuraEvent.Hrv -> enqueueAnchoredOrPark(e, e.value.ringTimestamp, d)
+            is OuraEvent.BedtimePeriod -> {
+                // The ring's own bed window. Kept for a night that arrives without a hypnogram.
+                if (d.unixSeconds(forRingTimestamp = e.value.ringTimestamp) != null) {
+                    val min = (e.value.startSecondsBeforeRecord - e.value.endSecondsBeforeRecord) / 60
+                    log("Oura: bed window from the ring (0x76), $min min")
+                }
+                enqueueAnchoredOrPark(e, e.value.ringTimestamp, d)
+            }
             is OuraEvent.SleepPhaseEvent -> Unit
             // ^ handled at the record level above (hypnogramAssembler): the envelope time marks the
             //   analysis WRITE moment, not the sleep, so a per-code enqueue here would mis-place the

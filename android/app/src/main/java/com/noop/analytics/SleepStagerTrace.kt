@@ -48,6 +48,10 @@ object SleepStagerTrace {
             "epochs=$epochs runs=$runs merged=$mergedRuns sleepRuns=$sleepRuns " +
             "longestMin=$longestSleepMin staged=$staged kept=$kept minSleepMin=$minSleepMin"
 
+    /** What became of one bed window the ring measured (0x76). Twin of Swift `GateTrace.bedWindowLine`. */
+    fun bedWindowLine(day: String, minutes: Int, hrCoveragePct: Int, kept: Boolean): String =
+        "[sleep] ring bed window day=$day minutes=$minutes hrCoveragePct=$hrCoveragePct kept=$kept"
+
     /**
      * One decimal, by ARITHMETIC rather than `printf`.
      *

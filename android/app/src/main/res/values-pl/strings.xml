@@ -2739,6 +2739,11 @@
     <string name="settings_day_cycle_midnight">00:00</string>
     <string name="settings_day_cycle_sleep_description">Domyślnie. Cykl rozpoczyna się wraz z wykrytym głównym snem. Gdy brakuje wiarygodnych danych o śnie, używana jest lokalna północ.</string>
     <string name="settings_day_cycle_midnight_description">Używa zwykłego lokalnego dnia kalendarzowego od 00:00 do 00:00.</string>
+    <string name="settings_sleep_times_title">Początek i koniec snu</string>
+    <string name="settings_sleep_times_description">Dla nocy, w których pierścień Oura nie przesyła faz snu. Noce z fazami z pierścienia się nie zmieniają.</string>
+    <string name="settings_sleep_times_ring_description">Domyślne. Noc zaczyna się i kończy o godzinach położenia się i pobudki zmierzonych przez pierścień.</string>
+    <string name="settings_sleep_times_noop_description">Noc zaczyna się i kończy tam, gdzie NOOP wykrywa sen na podstawie tętna.</string>
+    <string name="settings_sleep_times_source">Źródło</string>
     <string name="l10n_settings_screen_bottom_bar_f84098a9">Dolny pasek</string>
     <string name="l10n_settings_screen_how_the_navigation_bar_looks_f186b099">Wygląd paska nawigacji — jego rozmiar i to, ile ekranu przez niego prześwituje.</string>
     <string name="l10n_settings_screen_bar_size_2304bfbb">Rozmiar paska</string>
