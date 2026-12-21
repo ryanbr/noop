@@ -14,6 +14,7 @@ internal fun TodayNavigationActions(
     onCoach: () -> Unit,
     onInsights: () -> Unit,
     onMore: () -> Unit,
+    showMore: Boolean = true,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
@@ -23,7 +24,7 @@ internal fun TodayNavigationActions(
             NoopButton(stringResource(R.string.nav_coach), kind = NoopButtonKind.Secondary, onClick = onCoach)
         }
         NoopButton(stringResource(R.string.nav_insights), kind = NoopButtonKind.Secondary, onClick = onInsights)
-        NoopButton(stringResource(R.string.nav_more), kind = NoopButtonKind.Secondary, onClick = onMore)
+        if (showMore) NoopButton(stringResource(R.string.nav_more), kind = NoopButtonKind.Secondary, onClick = onMore)
     }
 }
 

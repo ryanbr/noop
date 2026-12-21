@@ -1734,6 +1734,7 @@ internal enum class StressRange(val label: String, val days: Int?) {
 // baseline) and refresh on the same data, so the pinned card never lags the detail page (e.g. a stale "2").
 // The constructor stays private; only the companion `build` factory is exposed.
 internal class StressModel private constructor(
+    val scoredDay: String,        // day supplying the headline score
     val score: Double,            // 0–3 (today)
     val band: StressBand,
     val explanation: String,
@@ -1840,6 +1841,7 @@ internal class StressModel private constructor(
             }
 
             return StressModel(
+                scoredDay = today.day,
                 score = s,
                 band = band,
                 explanation = explanation,

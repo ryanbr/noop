@@ -9,6 +9,16 @@ Make supported time-series exploration consistent, understandable and faithful t
 - As a user, I can view a supported metric over a chosen period and see units, dates and missing intervals.
 - As a user, I can distinguish personal history from a target or population reference.
 
+## Approved Trends design · 2026-12-17
+
+[Trends screen](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-221). Place the metric selector and range controls above
+a large chart with a selected reading, date, unit, source and gaps. Use the approved dark
+palette and restrained chart illumination, accessible previous/next reading controls, text
+coverage summary and shared information affordance. Retain all supported selectors,
+periods, Week in Review and existing chart/detail workflows. AC-05: verify visual hierarchy,
+chart gaps, source labels, axis labels, selected reading and accessible examination in both
+themes and at enlarged text; compare with the stored series.
+
 ## Functional requirements
 
 - FR-01: Provide a metric selector and only time ranges supported by current data (proposed 7/30/90 days after source verification).

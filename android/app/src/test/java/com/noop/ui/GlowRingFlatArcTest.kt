@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins [GlowRing] to a FLAT arc, the way its iOS twin draws it (#2407).
+ * Pins the default [GlowRing] to a flat arc, with an explicit Today-only halo opt-in.
  *
  * The iOS `StrandDesign.GlowRing` dropped the additive bloom in the Design Reset ("NO glow. A flat,
  * crisp solid arc only"); this Compose twin, ported days earlier, kept a stand-in for the bloom and
@@ -17,7 +17,7 @@ import org.junit.Test
  *
  * A Canvas draw has no JVM-testable surface, so the invariant is pinned against the source the way
  * `StalledLinkDiagnosticsTest` pins the client's. The count assertion is what carries this: it fails on
- * any re-added halo pass, not just on one spelled the way the removed one was.
+ * an unconditional halo pass, while the approved Today treatment is gated separately.
  */
 class GlowRingFlatArcTest {
 
@@ -43,6 +43,19 @@ class GlowRingFlatArcTest {
             .map { it.substringBefore("//") }
             .joinToString("\n")
 
+    private fun haloBlock(): String = code().substringAfter("if (subtleHalo) {", "")
+        .substringBefore("}")
+
+    private fun defaultCode(): String = code().replace(haloBlock(), "")
+
+    @Test
+    fun `halo is opt in and restrained`() {
+        assertTrue(code().contains("subtleHalo: Boolean = false"))
+        assertEquals(1, Regex("drawArc\\(").findAll(haloBlock()).count())
+        assertTrue(haloBlock().contains("color.copy(alpha = .19f)"))
+        assertTrue(haloBlock().contains("Metrics.space6.toPx()"))
+    }
+
     /**
      * Three arcs, and only three: the full-circle track, the optional target-range band, and the crisp
      * value arc. A fourth is a halo coming back.
@@ -52,7 +65,7 @@ class GlowRingFlatArcTest {
         assertEquals(
             "GlowRing must draw the track, the target band and the crisp value arc — nothing else",
             3,
-            Regex("drawArc\\(").findAll(code()).count(),
+            Regex("drawArc\\(").findAll(defaultCode()).count(),
         )
     }
 
@@ -61,7 +74,7 @@ class GlowRingFlatArcTest {
     fun `GlowRing never fades the domain colour`() {
         assertFalse(
             "a faded copy of the arc colour is a bloom pass; iOS draws the arc at full opacity only",
-            code().contains("color.copy(alpha"),
+            defaultCode().contains("color.copy(alpha"),
         )
     }
 

@@ -30,6 +30,16 @@ flowchart TD
     More --> Diagnostics[Test Centre and diagnostics]
 ```
 
+## Approved screen reference · 2026-12-17
+
+The approved [five-tab shell and primary screens](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-2) apply the Electric Precision
+style defined in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Keep the existing route ownership and
+back-stack behavior. Provide a fixed, labeled bottom bar with content inset clearance, a selected
+teal treatment and existing appearance preferences. The [Workout redesign](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-2)
+adds a plan-to-logging flow within Workout while keeping Workout history, manual add, activity
+recording, source filters and import accessible. Health remains passive, with direct entry to
+the existing Sleep, Stress, Hydration and Health Monitor routes.
+
 ## Destination hierarchy
 
 | Primary destination | Initial screen hierarchy | Nested screens / actions |

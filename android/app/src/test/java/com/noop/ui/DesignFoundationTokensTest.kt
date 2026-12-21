@@ -14,7 +14,7 @@ import org.robolectric.RuntimeEnvironment
 class DesignFoundationTokensTest {
     @Test
     fun `dark and light themes retain mint accent and distinct surfaces`() {
-        assertEquals(Color(0xFF69DDB8), DarkTokens.accent)
+        assertEquals(Color(0xFF27B09A), DarkTokens.accent)
         assertEquals(Color(0xFF149A78), LightTokens.accent)
         assertNotEquals(DarkTokens.surfaceBase, LightTokens.surfaceBase)
         assertNotEquals(DarkTokens.textPrimary, LightTokens.textPrimary)

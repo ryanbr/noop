@@ -6,6 +6,61 @@ This specification defines a visual and interaction system for the Proactive NOO
 
 The visual direction is premium, calm, minimal and WHOOP-inspired, with an independent NOOP identity. Dark is proposed for first launch (U-09 in the [decision log](DECISIONS.md)). Light remains fully supported. Do not copy WHOOP logos or proprietary assets. Existing privacy, provenance and clean-room constraints in [AGENTS.md](../AGENTS.md) remain product requirements.
 
+## Approved visual direction · 2026-12-17
+
+The approved Android redesign is **Data-Focused Modern / Electric Precision**, with a
+balanced, darker palette and restrained luminous accents. See the [approved palette](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=5-2),
+[primary destinations](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-2), [updated Health details](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-92)
+and [strength-focused Workout flow](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-2). These are editable visual specifications
+with illustrative Demo data. Existing calculations, source semantics and availability determine the
+actual values and actions.
+
+| Proposed shared visual role | Dark design reference | Usage |
+|---|---|---|
+| Canvas | #0F151D | Matte app background |
+| Raised card | #19232F | Compact, clearly bounded cards |
+| Hairline | #304252 | Card borders, dividers and chart grid |
+| Primary text | #F4F6F8 | Main values and headings |
+| Secondary text | #A8B9C9 | Units, dates and supporting labels |
+| Brand accent | #27B09A | Selected navigation, primary actions, links |
+| Charge reference | #43B957 | Recovery gauge and related accents, subject to existing score bands |
+| Rest reference | #8170D4 | Sleep identity |
+| Effort reference | #2985D6 | Activity identity |
+| Stress reference | #D6A150 | Stress identity, retaining existing score interpretation |
+
+Introduce or revise these roles only through the shared Palette/PaletteTokens and Metrics owners.
+Use the existing recovery and stress band logic, supported scales and state labels. The Figma colors
+describe a visual treatment and do not redefine physiology. Apply semantic light equivalents with
+sufficient contrast on the existing warm-paper/white theme. Verify text and control contrast,
+including foreground on accent, and adjust shared token variants where necessary.
+
+Use 16 dp horizontal page gutters, 8–12 dp component gaps, 12 dp card rounding, thin borders,
+and restrained elevation. Apply NoopType / Android sans with tabular numeric roles. Prefer large
+readable metric values, clear units, short labels and explicit date/source context. Allow cards
+and rows to wrap or stack at larger font scales. Preserve the 48 dp minimum interactive target.
+Use a fixed bottom navigation presentation with five existing labeled destinations once Goals is
+eligible. The selected icon and label receive a dark teal background and moderate emphasis.
+Reserve bottom inset space so scrollable content remains unobscured. Retain the user's saved
+navigation, appearance, chart, card and background choices where supported; the approved style
+defines the default design reference for the redesign.
+
+Circular gauges have a neutral track and a colored arc on a known scale. Display the numeric
+value and unit inside or alongside the ring. Show an empty track with an explicit unavailable
+state for missing readings; preserve carried/stale dates and calibration explanations.
+For the default dark style, use an approximately 6 dp soft halo at approximately 19% opacity
+on colored gauge arcs, chart lines/points and selected navigation or meaningful accent details.
+Surfaces and text remain crisp and matte. Glow is decorative, secondary to the value, and must
+respect reduced-motion and light-theme contrast. Do not animate it continuously or depend on
+it for status. Apply the same subtle treatment to chart gaps, never bridging absent observations.
+
+Use compact, source-aware cards, a consistent explanation affordance on metric details and
+a single shared explanation sheet. Guidance shows its approved action, inputs, limitation and
+detail link. Health summary rows show actual values with their units and state whenever available,
+including Stress and logged Hydration. Retain Health Monitor as an explicitly opened route.
+Workout uses a history-accessible training hub, reusable plan and template editors, set logging,
+and the existing live activity recorder. Goals show a user-defined weekly target, actual
+progress and active/paused state. Details and edit paths stay accessible.
+
 ## Existing Compose foundation
 
 Feature 001 uses `Metrics.minTouchTarget` for the shared action target and
@@ -39,7 +94,7 @@ The app already supports configurable appearance, chart, background and card opt
 
 ## Color and semantic roles
 
-Verified seed colors include dark canvas #121518, dark raised surface #25292C, primary text #F4F6F8, dark mint accent #69DDB8, light warm-paper canvas #EAE3D4, white surface #FFFFFF, light ink #1A2230, and light mint accent #149A78. Resolve colors through PaletteTokens/Palette.
+The updated Android shared palette uses dark canvas #0F151D, dark raised surface #19232F, primary text #F4F6F8, dark mint accent #27B09A, light warm-paper canvas #EAE3D4, white surface #FFFFFF, light ink #1A2230, and light mint accent #149A78. Resolve colors through PaletteTokens/Palette.
 
 | Role | Dark treatment | Light treatment | Usage |
 |---|---|---|---|
@@ -183,4 +238,4 @@ Capabilities remain subject to the parity audit in [WORKOUT_PARITY.md](WORKOUT_P
 5. Small-screen, tablet and landscape breakpoints and chart interactions.
 6. Final contrast values after on-device review in both themes and high-contrast settings.
 
-No application source or dependency was changed to produce this specification.
+Feature 004 implements the approved shared Android palette, compact Today presentation and navigation defaults. See the [progress log](PROGRESS.md) for validation and integration status.

@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -2325,20 +2326,28 @@ fun VitalDetailScreen(vm: AppViewModel, key: String) {
                         .height(Metrics.divider)
                         .background(Palette.hairline),
                 )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf(
-                        uiString(R.string.steps_min) to min,
-                        uiString(R.string.steps_avg) to avg,
-                        uiString(R.string.steps_max) to max,
-                    ).forEach { (label, metric) ->
-                        Column(modifier = Modifier.weight(1f)) {
-                            Overline(label, color = Palette.textTertiary)
-                            Text(
-                                text = metric?.let { "${detail.format(it)} ${detail.unit}".trim() } ?: "—",
-                                style = NoopType.bodyNumber,
-                                color = Palette.textPrimary,
-                            )
-                        }
+                val statistics = listOf(
+                    uiString(R.string.steps_min) to min,
+                    uiString(R.string.steps_avg) to avg,
+                    uiString(R.string.steps_max) to max,
+                )
+                val statContent: @Composable (String, Double?, Modifier) -> Unit = { label, metric, modifier ->
+                    Column(modifier = modifier) {
+                        Overline(label, color = Palette.textTertiary)
+                        Text(
+                            text = metric?.let { "${detail.format(it)} ${detail.unit}".trim() } ?: "—",
+                            style = NoopType.bodyNumber,
+                            color = Palette.textPrimary,
+                        )
+                    }
+                }
+                if (LocalDensity.current.fontScale >= 1.5f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                        statistics.forEach { (label, metric) -> statContent(label, metric, Modifier.fillMaxWidth()) }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        statistics.forEach { (label, metric) -> statContent(label, metric, Modifier.weight(1f)) }
                     }
                 }
             }
@@ -2437,7 +2446,7 @@ private fun RecentDaySelectorBar(selectedOffset: Int, onSelect: (Int) -> Unit) {
     ThreeDaySelectorBar(selectedOffset = selectedOffset, onSelect = onSelect)
 }
 
-private fun buildVitalDetail(
+internal fun buildVitalDetail(
     days: List<DailyMetric>,
     key: String,
     tempUnit: TemperatureUnit,
@@ -2463,7 +2472,7 @@ private fun buildVitalDetail(
     "strain" -> VitalDetailModel(
         key = key,
         title = uiString(R.string.l10n_health_screen_effort_8c974bc6),
-        unit = if (effortScale == EffortScale.HUNDRED) "%" else "",
+        unit = if (effortScale == EffortScale.WHOOP) "/21" else "/100",
         color = Palette.effortColor,
         readings = days.mapNotNull { row -> row.strain?.let { VitalReading(row.day, it, row.deviceId) } },
         format = { UnitFormatter.effortDisplay(it, effortScale) },

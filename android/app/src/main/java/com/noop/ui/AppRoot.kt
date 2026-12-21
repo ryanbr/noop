@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -340,7 +341,7 @@ internal fun barCollapseFraction(hidden: Boolean, reduceMotion: Boolean): Float 
  */
 object BottomBarStyleStore {
     /** True = the overlay bar (glass over the screen's own backdrop). False = the reserved slot. */
-    var overlay by mutableStateOf(true)
+    var overlay by mutableStateOf(false)
         private set
 
     /**
@@ -431,8 +432,8 @@ object BottomBarStyleStore {
             .putFloat(NoopPrefs.KEY_BOTTOM_BAR_SCALE, clamped).apply()
     }
 
-    /** #1839: hide the overlay bar while scrolling down, bring it back on scrolling up. Default ON. */
-    var autoHide by mutableStateOf(true)
+    /** #1839: hide the overlay bar while scrolling down, bring it back on scrolling up. Default off. */
+    var autoHide by mutableStateOf(false)
         private set
 
     fun setAutoHide(ctx: Context, value: Boolean) {
@@ -479,8 +480,8 @@ object BottomBarStyleStore {
 
     fun load(ctx: Context) {
         val prefs = NoopPrefs.of(ctx.applicationContext)
-        overlay = prefs.getBoolean(NoopPrefs.KEY_OVERLAY_BOTTOM_BAR, true)
-        autoHide = prefs.getBoolean(NoopPrefs.KEY_BOTTOM_BAR_AUTO_HIDE, true)
+        overlay = prefs.getBoolean(NoopPrefs.KEY_OVERLAY_BOTTOM_BAR, false)
+        autoHide = prefs.getBoolean(NoopPrefs.KEY_BOTTOM_BAR_AUTO_HIDE, false)
         coachEnabled = NoopPrefs.coachEnabled(ctx.applicationContext)
         // Both are read through the same clamps the setters use, so a hand-edited or downgraded pref
         // cannot put the bar in a state the UI has no way to leave.
@@ -675,6 +676,7 @@ internal fun AppRoot(
                         // The leading profile avatar opens Settings (where the photo is set/changed),
                         // mirroring iOS's avatar-leading Today header. The drawer hamburger is unchanged.
                         onOpenSettings = { nav.navigate(Destination.Settings.route) },
+                        onOpenMore = { nav.navigate(Destination.More.route) },
                         // The opt-in Hydration card (only shown when Hydration tracking is on) pushes its
                         // detail. A normal push so the back-stack returns to Today.
                         navigationActions = {
@@ -683,6 +685,7 @@ internal fun AppRoot(
                                 onCoach = { nav.navigate(Destination.Coach.route) },
                                 onInsights = { nav.navigate(Destination.Insights.route) },
                                 onMore = { nav.navigate(Destination.More.route) },
+                                showMore = false,
                             )
                         },
                         onOpenHydration = { nav.navigate(Destination.Hydration.route) },
@@ -791,7 +794,7 @@ internal fun AppRoot(
                 composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigate(Destination.InsightsHub.route) }) }
                 composable(Destination.Compare.route) { CompareScreen(viewModel) }
                 composable(Destination.HealthHome.route) {
-                    HealthNavigationScreen(
+                    HealthOverview(vm = viewModel, onVital = { nav.navigate("vital_detail/$it") },
                         hydrationEnabled = NoopPrefs.hydrationTracking(context),
                         onSelect = { nav.navigate(it.route) },
                     )
@@ -1191,7 +1194,7 @@ private fun GlassBottomBar(
     onTabSelected: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val barShape = RoundedCornerShape(50)
+    val barShape = RoundedCornerShape(Metrics.cornerSm)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1199,7 +1202,7 @@ private fun GlassBottomBar(
             // floats free of the bottom edge rather than jamming against it — iOS clears the home-indicator
             // safe area + 4pt; here navigationBarsPadding + 12dp gives the same lift.
             .navigationBarsPadding()
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = Metrics.space16)
             .padding(top = 4.dp, bottom = Metrics.space12),
         contentAlignment = Alignment.Center,
     ) {
@@ -1263,6 +1266,7 @@ private fun BarSlot(
         modifier = modifier
             .sizeIn(minWidth = Metrics.minTouchTarget, minHeight = Metrics.minTouchTarget)
             .clip(shape)
+            .then(if (active) Modifier.background(Palette.accentMuted, shape) else Modifier)
             .then(if (focused) Modifier.border(Metrics.space2, Palette.textPrimary, shape) else Modifier)
             .selectable(
                 selected = active,

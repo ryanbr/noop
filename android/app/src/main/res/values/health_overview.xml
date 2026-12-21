@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_overview_offline">Offline</string>
+    <string name="health_overview_connected">Strap connected</string>
+    <string name="health_overview_details">Details ›</string>
+    <string name="health_overview_view_all">View all ›</string>
+    <string name="health_overview_unknown_source">Unknown source</string>
+    <string name="health_overview_asleep">Asleep · %1$s</string>
+    <string name="health_overview_rest_source">Rest · %1$s</string>
+    <string name="health_overview_stale">Latest reading is stale</string>
+    <string name="health_overview_read_error">Unable to read data</string>
+    <string name="health_overview_stored">Stored score</string>
+    <string name="health_overview_proxy">Calculated proxy</string>
+    <string name="health_overview_local_log">Local log</string>
+    <string name="health_overview_mixed_water">Local log / Health Connect</string>
+    <string name="health_overview_no_intake">No intake logged today</string>
+    <string name="health_overview_water_goal">%1$s · of %2$.1f L</string>
+    <string name="health_overview_monitor_caption">Review individual vital measurements</string>
+    <string name="health_overview_duration">%1$dh %2$dm</string>
+    <string name="health_overview_hrv">HRV</string>
+    <string name="health_overview_rhr">Resting HR</string>
+    <string name="health_overview_stress_low">Low</string>
+    <string name="health_overview_stress_medium">Moderate</string>
+    <string name="health_overview_stress_high">High</string>
+</resources>

@@ -10,6 +10,17 @@ Add explicit user-defined goal setup and progress using existing measurements, a
 - As a user, I can inspect progress based on available records and identify missing data.
 - As a user, I can pause, edit or remove a goal without rewriting health records.
 
+## Approved Goals design · 2026-12-17
+
+[Goals screen](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-294). Present an accessible Create goal action, grouped
+active and paused user-defined goals, and a circular indicator for a known weekly minimum
+and saved workout count. Include the current period, saved timezone/source, actual progress
+and eligible remaining amount and status. Preserve target changes effective next week,
+partial-period and paused semantics, no-data states, history, explanation and existing
+create/edit/pause/resume/delete flows. AC-06: verify progress and all original actions in the
+approved visual hierarchy, including active, paused, incomplete and empty data in both
+themes and at enlarged text. Keep the existing counting and backup contract unchanged.
+
 ## Functional requirements
 
 - FR-01: Before implementation, resolve goal types, units, periods, directionality, progress aggregation, edit/history and backup behavior.

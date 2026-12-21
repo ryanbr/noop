@@ -9,6 +9,14 @@ Offer deterministic, personalized, explainable and offline daily guidance from v
 - As a user, I receive an action relevant to my own available context and can see why it was suggested.
 - As a user, I can tell when evidence is insufficient or stale and receive no misleading recommendation.
 
+## Approved guidance styling
+
+The [approved Today screen](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-8) uses a compact guidance card after daily
+health summaries with a subtle accent edge, approved action, attributed evidence, limitation
+and a detail link. Use the existing eligibility, omission/insufficient-data and historical-date
+rules. Preserve the recommendation evaluator, evidence ownership and existing route semantics.
+Verify the approved card states alongside Feature 004.
+
 ## Functional requirements
 
 - FR-01: Define a versioned deterministic rule set and eligible inputs before implementation; recommendations execute entirely on device.

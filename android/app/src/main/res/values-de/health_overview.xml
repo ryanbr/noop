@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="health_overview_offline">Offline</string>
+    <string name="health_overview_connected">Strap verbunden</string>
+    <string name="health_overview_details">Details ›</string>
+    <string name="health_overview_view_all">Alle anzeigen ›</string>
+    <string name="health_overview_unknown_source">Unbekannte Quelle</string>
+    <string name="health_overview_asleep">Geschlafen · %1$s</string>
+    <string name="health_overview_rest_source">Erholung · %1$s</string>
+    <string name="health_overview_stale">Letzter Messwert veraltet</string>
+    <string name="health_overview_read_error">Daten konnten nicht gelesen werden</string>
+    <string name="health_overview_stored">Gespeicherter Wert</string>
+    <string name="health_overview_proxy">Berechnete Schätzung</string>
+    <string name="health_overview_local_log">Lokales Protokoll</string>
+    <string name="health_overview_mixed_water">Lokales Protokoll / Health Connect</string>
+    <string name="health_overview_no_intake">Heute noch nichts erfasst</string>
+    <string name="health_overview_water_goal">%1$s · von %2$.1f l</string>
+    <string name="health_overview_monitor_caption">Einzelne Vitalwerte ansehen</string>
+    <string name="health_overview_duration">%1$d Std. %2$d Min.</string>
+    <string name="health_overview_hrv">HFV</string>
+    <string name="health_overview_rhr">Ruhepuls</string>
+    <string name="health_overview_stress_low">Niedrig</string>
+    <string name="health_overview_stress_medium">Mittel</string>
+    <string name="health_overview_stress_high">Hoch</string>
+</resources>

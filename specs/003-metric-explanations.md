@@ -9,6 +9,13 @@ Provide one consistent, source-aware explanation surface for user-facing health 
 - As a user, I can understand what a displayed metric means, where it came from and what limitations apply.
 - As a user, I can tell whether a value is measured, imported, calculated, estimated, stale or unavailable.
 
+## Approved explanation presentation
+
+Use the approved [Electric Precision visual direction](../docs/DESIGN_SYSTEM.md#approved-visual-direction--2026-12-17).
+The redesigned metric cards and charts open their existing metric details, with a consistent,
+labeled information affordance at the existing explanation entry point. Keep the shared sheet,
+metric definitions, provenance and method requirements, accessibility and existing route semantics.
+
 ## Functional requirements
 
 - FR-01: Every supported metric detail screen has a top-right information icon that opens the shared explanation bottom sheet with meaning, unit/scale, method/provenance, aggregation or calculation only when verified, directionality only when supported, personal baseline only when available, interpretation context and limitations.

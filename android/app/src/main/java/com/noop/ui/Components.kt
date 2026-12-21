@@ -1050,6 +1050,7 @@ fun GlowRing(
     showsLabel: Boolean = true,
     format: (Double) -> String = { it.toInt().toString() },
     targetRange: ClosedFloatingPointRange<Float>? = null,
+    subtleHalo: Boolean = false,
 ) {
     val target = fraction.coerceIn(0f, 1f)
     val renderStill = rememberPoseStill()
@@ -1148,13 +1149,13 @@ fun GlowRing(
                     // rings the maintainer flagged. Below the threshold we show just the clean full-circle
                     // track — exactly like the iOS GlowRing's empty state.
                     if (animFraction > 0.001f) {
-                        // NO glow (#2407). iOS dropped the ring's additive bloom in the Design Reset flat-mockup
-                        // pass; this twin kept a stand-in for it — a 1.5x-stroke arc at alpha 0.45 drawn under the
-                        // crisp one — and never followed. With no RenderEffect blur at minSdk 26 that stand-in has
-                        // HARD edges, so it spilled a quarter-stroke past the track on both sides and a quarter
-                        // past each round cap: on a saturated arc (the gold Charge hero) it read as a misaligned
-                        // double edge rather than a glow. Flat crisp arc only, exactly like iOS GlowRing.
-                        //
+                        // The default remains the crisp flat arc used by other screens (#2407).
+                        // Today opts into the approved restrained halo in the dark theme.
+                        if (subtleHalo) {
+                            drawArc(color.copy(alpha = .19f), -90f, sweep, false,
+                                topLeft = tl, size = arcSize,
+                                style = Stroke(width = stroke + Metrics.space6.toPx(), cap = StrokeCap.Round))
+                        }
                         // The crisp, solid arc — from 12 o'clock clockwise.
                         drawArc(
                             color = color, startAngle = -90f, sweepAngle = sweep, useCenter = false,
@@ -1491,6 +1492,7 @@ fun LazyScreenScaffold(
     // (Today's hold-to-drag section reorder needs layoutInfo + scrollBy). Defaulted, so every existing
     // caller is byte-for-byte untouched.
     listState: LazyListState = rememberLazyListState(),
+    horizontalPadding: Dp = 28.dp,
     content: LazyListScope.() -> Unit,
 ) {
     // The header row: optional leading action, the title/subtitle, optional trailing action. Omitted
@@ -1536,7 +1538,7 @@ fun LazyScreenScaffold(
         LazyColumn(
             modifier = listModifier,
             state = listState,
-            contentPadding = PaddingValues(start = 28.dp, top = topPadding, end = 28.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = horizontalPadding, top = topPadding, end = horizontalPadding, bottom = 28.dp),
             // #765: the shared inter-card spacing token by default (Today/Explore + the eager screens share
             // one uniform card rhythm); a caller may pass a tighter [rowSpacing] (the liquid Today does, for
             // the iOS-compact section rhythm).

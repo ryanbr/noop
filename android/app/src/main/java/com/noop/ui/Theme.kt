@@ -421,6 +421,7 @@ object Metrics {
     val cornerSm = 12.dp
     val cornerBadge = 6.dp
     val cornerPill = 50.dp
+    val todayGaugeDiameter = 88.dp
     val cardPadding = 16.dp
     val gap = 12.dp           // gap between cards
     val sectionGap = 28.dp    // gap between sections
