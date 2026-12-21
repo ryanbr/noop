@@ -58,7 +58,7 @@ HealthScreen.kt, existing SleepScreen/StressScreen/HydrationScreen routes, vital
 
 ## Affected source files
 
-`NavigationEntryScreens.kt` and the `HealthHome` binding in `AppRoot.kt` are
+`HealthOverview.kt`, `HealthOverviewLogic.kt` and the `HealthHome` binding in `AppRoot.kt` are
 the primary Android UI files. Existing feature screens and explainability
 components supply the projections and interactions described below. Touch
 those files only for the smallest necessary presentation reuse. Add focused
@@ -74,6 +74,7 @@ projection and connected tests.
 - AC-02: No existing detail route is removed or rendered twice as a competing source of truth.
 - AC-03: Each displayed metric has unit, applicable provenance/freshness and explanation access.
 - AC-04: Partial and empty data render without invented values.
+- AC-05: The approved at-a-glance hierarchy, existing detail links and source-aware values are usable in both themes and at 180% text.
 
 ## Automated testing requirements
 
@@ -99,7 +100,7 @@ The [design system](../docs/DESIGN_SYSTEM.md) governs layout and state presentat
 
 | Existing entry | Destination and behavior to retain |
 |---|---|
-| Health tab | `Destination.HealthHome` → `HealthNavigationScreen`. AppRoot pushes the selected destination on the active stack. Keep the 002 tab restoration and Android Back behavior. |
+| Health tab | `Destination.HealthHome` → `HealthOverview`. AppRoot pushes the selected destination on the active stack. Keep the 002 tab restoration and Android Back behavior. |
 | Sleep | `Destination.Sleep` → `SleepScreen`. Preserve historical nights, split sleep and naps, night detail, marks and correction flows, Alarms and the journal link into Insights. Sleep and its historical navigation remain available with sparse or absent data. |
 | Stress | `Destination.Stress` → `StressScreen`. Preserve the daily model, historical trend, intraday timeline and Breathe callback where offered. The detail owns its loading and empty states. |
 | Hydration | `Destination.Hydration` → `HydrationScreen`. The hub shows a Settings action when tracking is off, Today respects the same preference, and AppRoot pops an attempted disabled destination. Preserve the Settings action, route guard, quick and custom log, undo, clear and history. |

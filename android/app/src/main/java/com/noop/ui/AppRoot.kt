@@ -794,7 +794,7 @@ internal fun AppRoot(
                 composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigate(Destination.InsightsHub.route) }) }
                 composable(Destination.Compare.route) { CompareScreen(viewModel) }
                 composable(Destination.HealthHome.route) {
-                    HealthNavigationScreen(
+                    HealthOverview(vm = viewModel, onVital = { nav.navigate("vital_detail/$it") },
                         hydrationEnabled = NoopPrefs.hydrationTracking(context),
                         onSelect = { nav.navigate(it.route) },
                     )

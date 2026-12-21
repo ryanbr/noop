@@ -1,6 +1,6 @@
 # Proactive NOOP feature progress
 
-Updated 2026-12-17. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
+Updated 2026-12-21. The [roadmap](ROADMAP.md) defines delivery order and dependencies. The specs
 define acceptance. `Planned` means this log has no recorded implementation for the redesign feature.
 Existing NOOP capabilities remain the baseline for each feature.
 
@@ -10,7 +10,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [002 Navigation](../specs/002-navigation.md) | Accepted | Full JVM suite, both debug APKs, connected tests, emulator walkthrough and physical paired WHOOP checks passed. | Feature 008 gates Goals. | Use the four-tab shell for the dependent features. |
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Acceptance checks completed for the agreed Android detail-screen scope. Final follow-up is in the working tree on `codex/003-hrv-detail`. | Full JVM regression, both debug APKs, eight connected checks across runs, German walkthroughs, localization gate and independent review passed. | TalkBack excluded by the wearer. | Commit and integrate on approval. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | In review on `codex/004-today-dashboard` | Product owner visually approved. Combined 003/004 passed 203 focused and 6,825 full JVM cases (six existing skips), both debug APKs, 16 offline API 34 tests and independent integration review. | Active physical strap walkthrough pending; no phone/strap connected. | Complete physical strap walkthrough when available. Health UI may proceed against the locally verified combined baseline. |
-| [005 Health overview](../specs/005-health-overview.md) | Planned | Pending | 001–003 | Map existing detail routes, states and data sources. |
+| [005 Health overview](../specs/005-health-overview.md) | Accepted on `codex/005-health-overview` | AC-01–AC-05 passed; 6,829 JVM cases, both APKs, 17 connected tests, fixture walkthroughs, physical smoke test and independent review. | Final APK installed on the phone; repeat physical UI walkthrough unavailable after USB disconnect. Today physical acceptance remains separate. | Coordinate integration with 003/004; retain the separate Today physical gate. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
@@ -1056,3 +1056,68 @@ The user requested the next Health screen in a separate chat. Preserve the combi
 working diff and use it as the Health design baseline while the physical check
 remains open. Do not mark Today fully accepted until that check is resolved.
 No commits or pushes were made.
+
+### Feature 005 Health overview — implementation in progress
+
+Working tree: `codex/005-health-overview`, main `e23d1749` plus the uncommitted combined Today baseline. Initial focused Stress JVM verification passed (JDK 17, branch-switch tasks). Both devices were detected by ADB (API 34 emulator and SM-S938B). Independent review identified missing provenance, incomplete state handling and inadequate production-route test coverage. Follow-up implementation is in progress; full regression, APK builds, device validation and independent re-review must be verified before acceptance. No commit or push.
+
+Validation follow-up: Android Studio sync succeeded after independently verifying the Gradle 8.7 source archive and 147 Maven source archives; strict checksums remain enabled. The Full JVM suite passed 6,825 tests with zero failures/errors and six existing skips. Full debug APK assembled and installed on the connected SM-S938B; Health overview opened with real stale/partial readings, strap-connected state, disabled hydration and the Sleep explanation sheet. Independent review identified AC03–AC05 gaps; the latest per-field source matching and large-text changes require a fresh verification run. Demo compilation and final connected acceptance are pending. No commit/push as of this entry.
+
+### Feature 005 final verification · 2026-12-20–21
+
+The approved Electric Precision Health overview is implemented on
+`codex/005-health-overview`, atop the preserved combined 003/004 working baseline
+from `e23d1749`. The Health tab is passive. Sleep and Rest share the existing
+night selection and score logic; individual vital cards use the existing
+reading projection and carry limit, and attribute the source only when the
+field, day and value match a repository resolution. The stress headline uses
+`StressModel` and its scored date; hydration uses the existing store and goal
+with one timestamp. Disabled tracking opens Settings. Health Monitor and the
+other existing details remain reachable. No BLE, analytics, schema or storage
+behavior changed.
+
+| Criterion | Result and evidence |
+|---|---|
+| AC-01 | Pass. Final API 34 production walkthrough opened Sleep, Stress and enabled Hydration and returned to Health with system Back. The connected production test also exercises disabled Hydration → Settings and both vital routes. |
+| AC-02 | Pass. Final captures show Rest 100%, HRV 85 ms, respiratory rate 15.1 rpm, SpO₂ 95%, resting HR 50 bpm and Stress 0.1/3 matching the existing detail screens. Hydration detail and overview agree on 1.2 L of the existing 4.0 L goal; tapping the 500 mL bottle updates the overview to 1.7 L. Health Monitor and Vital Signs opened independently. No live HR is requested by the overview. |
+| AC-03 | Pass. `HealthOverviewLogicTest` verifies exact field/day/value attribution, explicit unknown and unverified SpO₂ context, and stale versus missing states. The production test opened the Sleep duration explanation and checked its definition; direct vital routes retain their existing explanations. The physical German walkthrough opened the same Sleep explanation. |
+| AC-04 | Pass. Restored isolated Demo snapshots exercised full, partial (missing SpO₂), stale (readings older than the existing carry threshold), and empty summaries in the running app. A successful empty hydration log displayed 0.0 L and actual logged totals and goal were shown only when enabled. The focused tests cover manual, imported, mixed and empty sources. Read errors have a distinct state. Offline snapshots with airplane mode and Wi-Fi off passed. |
+| AC-05 | Pass. Reviewed the approved design hierarchy against populated, partial, stale and empty screenshots, light/dark and 180% text. Large text stacks the vitals in one column and presents the Rest value as text; controls remain reachable by scrolling. Accessibility labels and explanation dismissal were verified by the connected tests. |
+
+Final verification on Windows/JDK 17:
+
+- Full JVM suite: 6,829 tests, zero failures or errors, six existing skips;
+  includes all four new `HealthOverviewLogicTest` cases.
+- Full and Demo debug APKs and Demo instrumentation APK assembled; sequential
+  Gradle tasks with one worker were used after the earlier daemon memory pressure.
+- API 34 emulator: 17 connected cases passed across `HealthOverviewProductionTest`,
+  `PrimaryNavigationTest`, `MetricExplanationSheetTest`,
+  `MetricExplanationProductionTest`, `TodayDashboardLayoutTest` and
+  `DailyGuidanceCardTest`. All results are from the final source build.
+- Android Studio sync succeeded after independently verifying all missing source
+  archive checksums against official Gradle/Maven repositories. Strict dependency
+  verification was retained. `doc_comment_lint.py`, `i18n_audit.py --ci e23d1749`
+  and `git diff --check` passed.
+- Independent reviewer `/root/final_review` reviewed the Health-specific working
+  diff against the combined Today checkout, re-reviewed the follow-up fixes,
+  and confirmed the final localized percentage change with no outstanding code
+  findings.
+- Physical SM-S938B debug installation was updated in place. The earlier connected
+  German walkthrough verified the Health overview, real dates, partial readings,
+  disabled hydration, strap-connected status and Sleep explanation. The final
+  APK also installed successfully; the phone disconnected before the final UI
+  recheck. The final source presentation was independently verified on the API 34 emulator, including a final 180% offline recheck on 2026-12-21. The physical Today acceptance walkthrough remains separately open.
+
+Inspected Demo-only captures in ignored `android/captures/005/`:
+`health-final-overview.png`, `health-final-sleep-detail.png`,
+`health-final-hrv-detail.png`, `health-final-stress-detail.png`,
+`health-final-hydration-detail.png`, `health-final-hydration-after-log.png`,
+`health-final-monitor-detail.png`, `health-final-vitals-detail.png`,
+`health-dark-partial.png`, `health-dark-stale.png`, `health-dark-empty.png`,
+`health-light-populated-enabled.png`, `health-light-offline-partial.png`,
+`health-light-offline-empty.png`, `health-light-180-percent.png`,
+`health-light-180-percent-scroll.png`, `health-dark-offline-180.png` and
+`health-dark-offline-180-scroll.png`. The original Demo database and preferences
+were restored after the fixture walkthroughs, including the hydration log test.
+
+Feature 005 AC-01–AC-05 passed. Local acceptance is recorded for the Android Health redesign; integration is on the feature branch with its preserved 003/004 dependency baseline. Manual TalkBack speech was not repeated; the connected focus-restoration and accessible-label checks passed. The original Today physical gate remains open.
