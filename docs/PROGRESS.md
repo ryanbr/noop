@@ -12,7 +12,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [004 Today dashboard](../specs/004-today-dashboard.md) | In review on `codex/004-today-dashboard` | Product owner visually approved. Combined 003/004 passed 203 focused and 6,825 full JVM cases (six existing skips), both debug APKs, 16 offline API 34 tests and independent integration review. | Active physical strap walkthrough pending; no phone/strap connected. | Complete physical strap walkthrough when available. Health UI may proceed against the locally verified combined baseline. |
 | [005 Health overview](../specs/005-health-overview.md) | Accepted on `codex/005-health-overview` | AC-01–AC-05 passed; 6,829 JVM cases, both APKs, 17 connected tests, fixture walkthroughs, physical smoke test and independent review. | Final APK installed on the phone; repeat physical UI walkthrough unavailable after USB disconnect. Today physical acceptance remains separate. | Coordinate integration with 003/004; retain the separate Today physical gate. |
 | [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
-| [007 Workout tracker](../specs/007-workout-tracker.md) | Tracker, import, strength plans and integration repair merged. | 102 focused JVM tests and four API 34 Demo navigation tests passed. Unbonded history and manual Add inspected. Wearer reported all paired-WHOOP slice 1 checks passed. Android import passed its physical-phone walkthrough. | Feature 003 integration gates shared explanations. German workout-history dialect verified. Import storage approved. Plans schema and integration repair approved. GitHub Actions billing lock blocks Swift XCTest. | See the [verified import contract](WORKOUT_ALPHA_IMPORT.md). German import localization fixed locally and both Android JVM suites and debug APKs verified. Rerun Swift after the GitHub Actions billing lock is cleared. |
+| [007 Workout tracker](../specs/007-workout-tracker.md) | Accepted on 2026-12-21. | Full JVM regression 6,829 cases (six existing skips), both debug APKs, five API 34 connected tests, independent source review, seven screen captures, both-theme 130% walkthrough, offline Alpha import and physical WHOOP 5.0/MG presentation checks passed. | User approved the visual implementation and authorized commit and push. | See final 007 redesign evidence below. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
@@ -1121,3 +1121,224 @@ Inspected Demo-only captures in ignored `android/captures/005/`:
 were restored after the fixture walkthroughs, including the hydration log test.
 
 Feature 005 AC-01–AC-05 passed. Local acceptance is recorded for the Android Health redesign; integration is on the feature branch with its preserved 003/004 dependency baseline. Manual TalkBack speech was not repeated; the connected focus-restoration and accessible-label checks passed. The original Today physical gate remains open.
+
+## 007 approved Workout redesign on 2026-12-21 (in progress)
+
+Checkout `codex/007-workout-tracker`, base `0a404cc2` (accepted Health overview).
+The approved seven-screen Figma flow and Feature 007 specification govern this
+Android presentation update. Existing storage, parser, analytics and recording
+owners remain in use. No commits or pushes are authorized.
+
+| Criterion | Verification planned | Current result |
+|---|---|---|
+| AC-01 | Production Demo Workout landing, primary start and history controls | Pending |
+| AC-02 | Manual add, import/history, plan entry and existing active route | Pending |
+| AC-03 | Existing live availability labels, unavailable values in recorder | Pending |
+| AC-04 | Active persistence, clock, edit and end/discard checks | Pending |
+| AC-05 | Supported strap validation if recording behavior changes; live visual walkthrough | Pending |
+| AC-06 | Alpha fixture parser and persisted import tests, Demo import walkthrough | Pending |
+| AC-07 | Preview, repeat import, cancel and atomic save tests and walkthrough | Pending |
+| AC-08 | Plan store tests, Demo multi-template create/edit/reorder/restart | Pending |
+| AC-09 | Plan store tests, actual set logging, finish, discard and saved details | Pending |
+| AC-10 | Seven approved screen captures, dark/light and expanded-text walkthrough, reviewer and user approval | Pending |
+
+Verification runner: ignored `android/captures/007/verify.ps1`. The first run
+failed before build because SDK location was missing; configured the installed
+SDK with `ANDROID_HOME`. The second run failed compilation (local suspend
+`run` shadowed the intended inline block and a layout import was missing).
+Both compilation issues were corrected and the runner restarted. Independent
+reviewer `review007` checked the initial working diff, reporting draft-loading,
+set-order, progress, accessibility, localization and visual-flow gaps. Final
+review and visual approval are pending.
+
+### Final implementation and review evidence
+
+The revised Android Workout hub, full-screen strength plan routes, template and
+active-set cards, completed-set detail, compact recorded-activity rows, imported
+strength preview cards and bounded live Effort ring use the existing shared
+Palette and Metrics. The final review by `review007` against the working diff
+from `0a404cc2` confirmed no outstanding blocking source findings. Navigation,
+source labels, draft loading, set order, selected semantics, planned-set counts
+and localized labels were corrected during review. All eight translated
+resource files contain the new keys and matching format placeholders.
+
+Final sequential run `android/captures/007/validation-20261221-095116.csv`
+on Windows with JDK 17 and Android SDK 35: focused JVM, full JVM, both debug
+APKs and five connected tests all exited zero. Full JVM results: 6,829 cases,
+zero failures/errors and six existing skips. API 34 AVD `emulator-5554`,
+`NOOP_Validation_API_34`, 1080 × 2400 pixels, density 420. The connected run
+includes `PrimaryNavigationTest` and `WorkoutRecorderProductionTest`. The latter
+started a test-only unpaired Demo recorder and checked missing HR/effort, GPS off,
+pause/resume and confirmed discard. No actual strap was connected. The preceding
+run reached both builds and failed only on a test selector matching two Delete
+buttons; the final run correctly scoped the confirmation. Source hygiene and
+`git diff --check` passed.
+
+The `android/captures/007/final/` folder contains the seven dark-mode screen
+captures with standard font scale, including a test-only live activity screenshot:
+`01-hub.png`, `02-plans.png`, `03-plan-overview.png`, `04-template-editor.png`,
+`05-strength-log.png`, `06-live-activity.png`, `07-saved-strength.png`.
+`seven-screens.png` combines them for visual review. The live capture intentionally
+shows unavailable readings; there is no attached sensor or simulated HR.
+`08-hub-light.png` and `09-hub-light-large.png` document the light hub and 130%
+text. `10-import-preview.png`, `11-imported-detail.png`, and
+`12-repeat-preview.png` capture the offline import evidence. Test-only Demo
+post-onboarding preferences were seeded after installing the APK. No actual user
+terms acceptance or personal data was changed. Airplane mode and Wi-Fi-off were
+used during the Alpha fixture walkthrough and the previous emulator network
+settings were restored afterward.
+
+| Criterion | Result | Current evidence |
+|---|---|---|
+| AC-01 | Pass | Workout hub with Start Upper A, Plans, disconnected activity action, Add and history; dark/light/130% screenshots. |
+| AC-02 | Pass for observed paths | Existing manual action, activity detail/history filters, source-specific import and plan routes retained. Existing JVM edit and active persistence tests pass. |
+| AC-03 | Pass for unpaired scenario | Production recorder test and live capture explicitly show absent HR, effort, GPS-off and sensor readings. Real sensor loss/recovery pending. |
+| AC-04 | Pass for tested lifecycle | JVM persistence/clock checks, connected pause/resume and confirmed discard, manual strength finish and discard walkthrough. |
+| AC-05 | Pending hardware evidence | Prior tracker slice hardware validation recorded above. Final redesign did not change recorder state owners or BLE. Current live presentation has not been exercised on an attached strap. |
+| AC-06 | Pass for parser/store and import walkthrough | Verified local synthetic fixture SHA-256 `271e8416e51a6cbd187a49095f2c1aec2b6101cc4b9252cdaa7c143e22b49ee4`; offline import of two sessions and five sets, duplicate same-minute sessions preserved; custom exercise and reps inspected. |
+| AC-07 | Pass | Preview and cancel, confirmed offline import and repeat preview (zero additions, two duplicates); parser and transactional store tests passed. |
+| AC-08 | Pass for observed paths | UI created Upper Lower with Upper A and Lower A, two exercises in Upper A, moved template order and restored it; plan reopened after restart; store tests cover persistence, edits and deletion. |
+| AC-09 | Pass for observed paths | Upper A targets 8 × 60 kg and 10 × 45 kg; actual sets 7 × 57.5 kg and 9 × 42.5 kg, saved one session, reopened after restart; new draft discarded without another completion. |
+| AC-10 | Pending visual approval and hardware | Seven screen captures plus light/130% hub. Source histories use distinct groups and existing filter controls remain visible, so the hub is taller than the illustrative Figma flow. The unpaired live screenshot cannot show populated HR/effort or GPS. The follow-up below records all seven 130% screens; real strap states remain unverified. Figma MCP Starter limit prevented retrieving six individual design nodes; the checked-in approved specification and shared design reference were used. |
+
+Status: implemented and reviewed for visual approval. Acceptance remains pending
+user review and the outstanding acceptance evidence. The branch is uncommitted
+and no push was performed.
+
+Localization follow-up: the i18n audit identified the activity date/duration
+separator as a newly hardcoded UI string. Moved the identical format to a
+resource in all nine locale files. `python Tools/i18n_audit.py --ci HEAD`
+then exited zero. The final sequential verification run
+`android/captures/007/validation-20261221-100513.csv` passed all four steps,
+including five connected tests. The seven captures from the preceding verified
+APK remain visually representative because the localized date/duration format
+is identical in the capture locale. No user approval or commit was inferred.
+
+### Extended accessibility walkthrough, 2026-12-21
+
+Installed the final verified Demo APK on the API 34 validation emulator and
+created a fresh synthetic Upper Lower plan with two templates and a completed
+strength session. The seven production UI states were exercised at Android
+font scale 1.3 in dark and light system modes. Inspected both screenshot
+montages and the accessible node hierarchy while traversing the routes.
+
+| Screen | Dark 130% | Light 130% | Evidence |
+|---|---|---|---|
+| Workout hub | Pass | Pass | Start/Resume and Plans remain reachable; long connection guidance wraps, history categories and View sets remain legible. |
+| Plans | Pass | Pass | Plan and template names, New plan, completed history and Close remain reachable. |
+| Plan overview | Pass | Pass | Template names/counts, accessible move arrows, Edit, Remove and Start remain visible. Light state shows active-draft gating and Resume. |
+| Template editor | Pass | Pass | Target values and exercise actions remain visible, Save and Back remain reachable. |
+| Active strength log | Pass | Pass | Exercise switching, pending/set counts, Log set and discard/finish/back controls remain legible. Actual draft resumed after theme change and was discarded. |
+| Live recorder | Pass (unpaired) | Pass (unpaired) | Production instrumentation passed in each configuration; unavailable metrics, pause/resume and confirmed discard remained reachable. The light test-host system status bar has low-contrast icons; the recorder content itself remains legible. |
+| Saved strength | Pass | Pass | Date/source, actual set, Edit and Back remain readable; light 130% set editor opened with recorded values and Cancel/Save visible. |
+
+Evidence: `android/captures/007/final/seven-dark-130.png` and
+`seven-light-130.png` contain the fourteen individual verified screenshots.
+The saved-set edit dialog is `07-edit-set-light-large.png`. Dark and light
+recorder checks used the installed production instrumentation APK directly,
+with one passing test in each configuration. Restored emulator font scale 1.0
+and dark mode. Only `emulator-5554` was connected; hardware validation of
+populated HR, effort, sensor-loss and GPS states still awaits a paired phone.
+The visual review is pending. No new source fixes were required by this
+walkthrough; the last sequential build/test results remain applicable.
+
+### Physical Workout validation, 2026-12-21 (interrupted)
+
+Connected Samsung SM-S938B, Android 17/API 37. Verified the existing Full Debug
+package `com.noop.whoop.debug` (12.1.0-debug, code 558), separate from the
+installed staging package. The installed and validated APK certificates matched.
+Installed the last verified Full APK in place using `adb install -r`; Android
+reported success and retained the original 2026-12-11 install timestamp. The
+app opened to the German Today screen and reported connected; Devices showed
+an active WHOOP 5.0/MG. No app data was cleared and no pairing was removed.
+
+- Opened Workout from Today, confirmed the existing strength draft still
+  offered Resume, and opened the paired live activity picker. Did not touch
+  the existing strength draft.
+- Started a temporary Running test with GPS enabled, granting precise location
+  for this session only. The live screen showed HR, the zone label (below
+  Zone 1), average/peak HR and conditional distance/pace after GPS fixes.
+  Effort explicitly reported unavailable. External speed/cadence/power reported
+  unavailable. No personal metric values or GPS coordinates are retained in
+  this record.
+- Paused and resumed the session, confirming the control labels changed.
+  On the shorter physical viewport, scrolling made all three bottom actions
+  completely visible. Cropped control-only evidence is in ignored
+  `android/captures/007/phone-workout-controls-scroll.png` and
+  `phone-workout-resumed.png`. `phone-effort-status.png` shows the unavailable
+  effort and zone label without personal HR values.
+- Returning from the recorder preserved its Running banner, and Today and
+  More were reachable during the session. The Today header showed connected
+  state, profile/settings, quick actions and customization controls; battery
+  ring opened Devices. No Today settings were modified.
+- Used the existing Devices Disconnect action for the sensor-loss scenario;
+  the registry still showed the active WHOOP entry without Live. Before the
+  live-screen loss state could be verified, the phone foreground changed to
+  another app. Remote navigation was paused to preserve the user's control.
+  Reconnection and discarding the temporary Running session require the user
+  to return to NOOP; the test session was not saved. Do not mark AC-05 or
+  AC-10 fully passed yet. Populated Effort, sensor-loss/recovery presentation
+  and final discard remain pending. End/save was intentionally not exercised
+  on personal history; existing emulator and prior physical tracker evidence
+  cover the lifecycle. Hardware and visual acceptance remain open.
+
+### Physical Workout validation resumed and completed, 2026-12-21
+
+The wearer returned to NOOP. Today reported connected on the same Samsung
+SM-S938B / Android 17 (API 37) with the existing WHOOP 5.0/MG pairing. The
+first GPS-enabled Running test no longer showed an active banner; recent
+recorded history still predated the test date. No saved test session was
+identified. The existing active strength draft still offered Resume and was
+left untouched.
+
+Started a separate GPS-off temporary Other workout to complete the remaining
+checks. Using the established Devices actions, disconnected the active strap
+and reopened the recorder; it displayed explicit unavailable HR and Effort,
+GPS off and no external fitness readings. Reconnected the same paired strap
+through the existing Reconnect action. Devices showed Active / Live again,
+the recorder reopened in the same session, and measured HR and its zone label
+returned. No bond removal or new strap command was used.
+
+Allowed the active workout to accumulate enough HR coverage for the existing
+scorer's sparse-stream gate. Read only sample count and time span from the
+in-flight test snapshot in memory, without exposing personal HR values.
+At 286 captured samples spanning 610 seconds the Effort card transitioned
+from unavailable to a valid 0.0 on the selected 0–21 scale. The displayed
+zone remained below Zone 1; a nonzero arc was not observed during this
+low-intensity test. The ring showed the known scale and neutral track for
+measured zero. Privacy-conscious cropped evidence is in ignored
+`android/captures/007/phone-hr-loss.png`, `phone-hr-recovery-status.png`,
+`phone-effort-available.png`, and `phone-workout-final-controls.png`.
+
+Opened the End confirmation, observed its save warning, canceled it, then
+opened the separate Delete confirmation and confirmed discard. Verified
+Workout returned to its normal Start action, the active non-GPS snapshot key
+was absent, and the most recent recorded workout rows still predated today's
+test. No temporary session was saved; existing strength draft remains
+available. Today again showed Connected. The wearable pairing was preserved
+and restored to a connected state.
+
+Independent Today presentation follow-up on the same paired phone: the date
+header opened the calendar and was dismissed without selecting a new day;
+Quick actions exposed the Workout start entry; Today customization opened
+with its existing controls and was dismissed without changes. The More and
+battery-to-Devices routes had already been verified during the first physical
+walkthrough. No Today preference or user history mutation was made.
+
+| Criterion | Updated result | Evidence |
+|---|---|---|
+| AC-03 | Pass | Real HR/zone, unavailable HR/Effort/external sensors, GPS-off and GPS distance/pace, valid Effort after the existing sample gate. |
+| AC-04 | Pass | Physical pause/resume, End confirmation and cancel, confirmed discard, cleared durable test snapshot and no new saved row; prior emulator and tracker hardware save evidence retained. |
+| AC-05 | Pass | Connected WHOOP 5.0/MG visual and lifecycle checks, deliberate disconnect/reconnect, observed HR recovery, restored active pairing. |
+| AC-10 | Pending user visual approval | Seven dark and light 130% screenshots, connected physical recorder, zero/unavailable Effort distinction, and actual GPS/sensor states. No nonzero Effort arc was observed on the low-intensity test. Existing design deviations noted above remain visible for review. |
+
+All authorized local and physical checks are complete. Feature acceptance
+still requires the user's visual approval. No commit or push was performed.
+
+### Feature 007 acceptance, 2026-12-21
+
+The user approved the seven-screen Workout implementation and authorized
+commit and push. All recorded local and physical verification gates passed;
+AC-10 is accepted with the documented visual treatment and low-intensity
+hardware observation. Feature 007 is accepted. The changes are to be committed
+and pushed on the established `codex/007-workout-tracker` branch.

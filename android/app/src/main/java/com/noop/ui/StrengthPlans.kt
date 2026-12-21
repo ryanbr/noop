@@ -2,9 +2,18 @@ package com.noop.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
@@ -43,6 +54,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
 
 private sealed interface PlanPage {
     data object Home : PlanPage
@@ -64,27 +76,114 @@ private data class TargetPrompt(val index: Int?, val target: LiftPlanStore.Targe
 private data class ActualPrompt(val exercise: String, val index: Int?, val saved: LiftSetEntity? = null)
 private data class Confirmation(val title: Int, val action: suspend () -> Unit)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StrengthPlansAction() {
     val context = LocalContext.current.applicationContext
     val store = remember(context) {
         LiftPlanStore(WhoopDatabase.get(context), context.getSharedPreferences("noop-strength-draft", Context.MODE_PRIVATE))
     }
+    val plans by remember(store) { store.plans() }.collectAsStateWithLifecycle(initialValue = emptyList())
     var open by remember { mutableStateOf(false) }
-    NoopButton(
-        text = stringResource(R.string.lift_plans_title),
-        kind = NoopButtonKind.Secondary,
-        onClick = { open = true },
-        fullWidth = true,
-    )
-    if (open) StrengthPlansDialog(store) { open = false }
+    var initialPage by remember { mutableStateOf<PlanPage>(PlanPage.Home) }
+    val first = plans.firstOrNull()
+    val programs by remember(store, first?.id) { first?.let { store.templates(it.id) } ?: flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val next = programs.firstOrNull()
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var active by remember { mutableStateOf<LiftPlanStore.Draft?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    var exerciseCount by remember(next?.id, next?.updatedAt) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(next?.id, next?.updatedAt) {
+        if (next != null) try { exerciseCount = store.targets(next.id).size }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { error = true }
+    }
+    LaunchedEffect(open) {
+        if (!open) try { active = store.activeDraft(); ready = true; error = false }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { error = true }
+    }
+    NoopCard(padding = Metrics.space12) {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+            Overline(stringResource(R.string.lift_plans_title), color = Palette.accent)
+            (active?.name ?: first?.name)?.let { Text(it, style = NoopType.headline, color = Palette.textPrimary) }
+            if (active == null && next != null) {
+                Text(exerciseCount?.let { stringResource(R.string.lift_plans_template_count, next.name, it) } ?: next.name,
+                    style = NoopType.body, color = Palette.textSecondary)
+            }
+            if (error) Text(stringResource(R.string.lift_plans_error), color = Palette.statusCritical)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space8), verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+            NoopButton(
+                text = when {
+                    active != null -> stringResource(R.string.lift_plans_resume)
+                    next != null -> stringResource(R.string.lift_plans_start_named, next.name)
+                    first != null -> stringResource(R.string.lift_plans_add_template)
+                    else -> stringResource(R.string.lift_plans_title)
+                },
+                enabled = !busy && (ready || error),
+                kind = NoopButtonKind.Primary,
+                onClick = {
+                    if (active != null) { initialPage = PlanPage.Active; open = true }
+                    else if (first != null && next != null) {
+                        busy = true
+                        error = false
+                        scope.launch {
+                            try {
+                                active = store.activeDraft() ?: store.start(first.id, next.id)
+                                initialPage = PlanPage.Active
+                                open = true
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { error = true }
+                            finally { busy = false }
+                        }
+                    } else { initialPage = first?.let { PlanPage.Plan(it.id) } ?: PlanPage.Home; open = true }
+                },
+            )
+            if (first != null || active != null) NoopButton(text = stringResource(R.string.workout_plans_short), kind = NoopButtonKind.Secondary,
+                enabled = !busy, onClick = { initialPage = PlanPage.Home; open = true })
+            }
+        }
+    }
+    if (open) StrengthPlansDialog(store, initialPage) { open = false }
 }
 
 @Composable
-private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
+internal fun StrengthHistorySection() {
+    val context = LocalContext.current.applicationContext
+    val store = remember(context) {
+        LiftPlanStore(WhoopDatabase.get(context), context.getSharedPreferences("noop-strength-draft", Context.MODE_PRIVATE))
+    }
+    val sessions by remember(store) { store.completed() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    var selected by remember { mutableStateOf<PlanPage?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+        if (sessions.isEmpty()) Text(stringResource(R.string.lift_plans_empty), color = Palette.textSecondary)
+        sessions.take(3).forEach { row ->
+            NoopCard(padding = Metrics.space12) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        Text(row.programName ?: row.sport, style = NoopType.headline, color = Palette.textPrimary)
+                        Text(formatPlanTime(row.startTs), style = NoopType.footnote, color = Palette.textSecondary)
+                        Text(stringResource(R.string.lift_plans_local_source), style = NoopType.footnote, color = Palette.textSecondary)
+                    }
+                    TextButton(onClick = { selected = PlanPage.Completed(row) }) { Text(stringResource(R.string.lift_plans_view_sets)) }
+                }
+            }
+        }
+        NoopButton(text = stringResource(R.string.lift_plans_completed), kind = NoopButtonKind.Secondary,
+            fullWidth = true, onClick = { selected = PlanPage.History })
+    }
+    selected?.let { StrengthPlansDialog(store, it) { selected = null } }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StrengthPlansDialog(store: LiftPlanStore, initialPage: PlanPage, onClose: () -> Unit) {
     val plans by remember(store) { store.plans() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf<PlanPage>(PlanPage.Home) }
+    var page by remember { mutableStateOf<PlanPage>(initialPage) }
     var draft by remember { mutableStateOf<LiftPlanStore.Draft?>(null) }
     var templateEdit by remember { mutableStateOf<TemplateEdit?>(null) }
     var editingPlan by remember { mutableStateOf(false) }
@@ -113,7 +212,10 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
         }
     }
 
-    LaunchedEffect(store) { run { draft = store.activeDraft() } }
+    LaunchedEffect(store) {
+        if (initialPage is PlanPage.Completed) run { completedSets = store.actualSets(initialPage.row.id) }
+        else run { draft = store.activeDraft() }
+    }
 
     fun openComplete(row: LiftSessionRow) {
         run {
@@ -135,7 +237,11 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
         error = false
         page = when (page) {
             PlanPage.Home -> { onClose(); return }
-            PlanPage.Active, PlanPage.History, is PlanPage.Plan -> PlanPage.Home
+            PlanPage.History -> {
+                if (initialPage == PlanPage.History || initialPage is PlanPage.Completed) { onClose(); return }
+                PlanPage.Home
+            }
+            PlanPage.Active, is PlanPage.Plan -> PlanPage.Home
             is PlanPage.Completed -> PlanPage.History
             PlanPage.EditTemplate -> PlanPage.Plan(checkNotNull(templateEdit).planId)
         }
@@ -145,9 +251,8 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
     val currentPlan = (shown as? PlanPage.Plan)?.let { plan -> plans.firstOrNull { it.id == plan.id } }
     val currentDraft = draft
     val edit = templateEdit
-    AlertDialog(
-        onDismissRequest = ::back,
-        title = {
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Palette.surfaceBase).statusBarsPadding().navigationBarsPadding().padding(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
             Text(when (shown) {
                 PlanPage.Home -> stringResource(R.string.lift_plans_title)
                 is PlanPage.Plan -> currentPlan?.name ?: stringResource(R.string.lift_plans_title)
@@ -155,12 +260,10 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                 PlanPage.Active -> currentDraft?.name.orEmpty()
                 PlanPage.History -> stringResource(R.string.lift_plans_completed)
                 is PlanPage.Completed -> shown.row.programName.orEmpty()
-            })
-        },
-        text = {
+            }, style = NoopType.title1, color = Palette.textPrimary)
             val scroll = remember(shown) { androidx.compose.foundation.ScrollState(0) }
             Column(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.58f).verticalScroll(scroll),
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(Metrics.space8),
             ) {
                 if (error) Text(stringResource(R.string.lift_plans_error), color = Palette.statusCritical)
@@ -173,8 +276,13 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                         PlanAction(R.string.lift_plans_new, !busy) { planToRename = null; editingPlan = true }
                         PlanAction(R.string.lift_plans_completed, !busy) { page = PlanPage.History }
                         for (row in plans) {
-                            TextButton(enabled = !busy, onClick = { page = PlanPage.Plan(row.id) }) {
-                                Text(row.name, style = NoopType.headline)
+                            val templates by remember(store, row.id) { store.templates(row.id) }.collectAsStateWithLifecycle(initialValue = emptyList())
+                            NoopCard(padding = Metrics.space12) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                                    Text(row.name, style = NoopType.headline, color = Palette.textPrimary)
+                                    templates.forEach { Text(it.name, color = Palette.textSecondary, style = NoopType.body) }
+                                    TextButton(enabled = !busy, onClick = { page = PlanPage.Plan(row.id) }) { Text(stringResource(R.string.workout_plans_short)) }
+                                }
                             }
                         }
                     }
@@ -196,8 +304,16 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                                 }
                             }
                             programs.forEachIndexed { index, program ->
+                                NoopCard(padding = Metrics.space12) { Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
                                 Text(program.name, style = NoopType.headline)
-                                Row {
+                                var count by remember(program.id, program.updatedAt) { mutableStateOf<Int?>(null) }
+                                LaunchedEffect(program.id, program.updatedAt) {
+                                    try { count = store.targets(program.id).size }
+                                    catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) { error = true }
+                                }
+                                count?.let { Text(stringResource(R.string.lift_plans_exercise_count, it), color = Palette.textSecondary) }
+                                FlowRow {
                                     PlanMoveButtons(program.name, index, programs.size, !busy) { step ->
                                         run { store.moveTemplate(shown.id, program.id, step) }
                                     }
@@ -210,20 +326,20 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                                         }
                                     }
                                 }
-                                PlanAction(R.string.action_start_workout, !busy && currentDraft == null) {
-                                    run {
-                                        draft = store.start(shown.id, program.id)
-                                        page = PlanPage.Active
-                                    }
-                                }
+                                NoopButton(text = stringResource(R.string.lift_plans_start_named, program.name),
+                                    enabled = !busy && currentDraft == null, fullWidth = true, onClick = {
+                                        run { draft = store.start(shown.id, program.id); page = PlanPage.Active }
+                                    })
+                                } }
                             }
                         }
                     }
                     PlanPage.EditTemplate -> if (edit != null) {
                         PlanField(edit.name, { templateEdit = edit.copy(name = it) }, R.string.lift_plans_template)
                         edit.targets.forEachIndexed { index, target ->
+                            NoopCard(padding = Metrics.space12) { Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
                             TargetDescription(target)
-                            Row {
+                            FlowRow {
                                 PlanMoveButtons(target.exercise, index, edit.targets.size, !busy) { step ->
                                     val reordered = edit.targets.toMutableList()
                                     reordered.add(index + step, reordered.removeAt(index))
@@ -236,21 +352,37 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                                     templateEdit = edit.copy(targets = edit.targets.filterIndexed { i, _ -> i != index })
                                 }
                             }
+                            } }
                         }
                         PlanAction(R.string.lift_plans_add_exercise, !busy) {
                             run { targetPrompt = TargetPrompt(null, null, store.exerciseNames()) }
                         }
                     }
                     PlanPage.Active -> if (currentDraft != null) {
+                        Text(stringResource(R.string.lift_plans_progress, currentDraft.targets.indices.sumOf { index -> minOf(currentDraft.targets[index].sets, currentDraft.actual.count { it.exercise == index }) }, currentDraft.targets.sumOf { it.sets }),
+                            style = NoopType.headline, color = Palette.accent)
+                        var selectedExercise by remember(currentDraft.id) { mutableStateOf(0) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                            currentDraft.targets.forEachIndexed { index, target ->
+                                NoopButton(text = target.exercise, kind = if (selectedExercise == index) NoopButtonKind.Primary else NoopButtonKind.Secondary,
+                                    modifier = Modifier.semantics { selected = selectedExercise == index },
+                                    onClick = { selectedExercise = index })
+                            }
+                        }
                         currentDraft.targets.forEachIndexed { index, target ->
+                            if (index != selectedExercise) return@forEachIndexed
+                            NoopCard(padding = Metrics.space12) { Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
                             TargetDescription(target)
                             val performed = currentDraft.actual.filter { it.exercise == index }
+                            Text(stringResource(R.string.lift_plans_progress, minOf(performed.size, target.sets), target.sets), color = Palette.textSecondary)
                             performed.forEachIndexed { set, actual ->
                                 ActualDescription(set + 1, actual.reps, actual.kg)
                             }
-                            PlanAction(R.string.lift_plans_log_set, !busy) {
-                                actualPrompt = ActualPrompt(target.exercise, index)
-                            }
+                            if (performed.size < target.sets) Text(stringResource(R.string.lift_plans_pending, target.sets - performed.size),
+                                style = NoopType.footnote, color = Palette.textSecondary)
+                            NoopButton(text = stringResource(R.string.lift_plans_log_set), enabled = !busy,
+                                fullWidth = true, onClick = { actualPrompt = ActualPrompt(target.exercise, index) })
+                            } }
                         }
                         PlanAction(R.string.lift_plans_discard, !busy) {
                             confirmation = Confirmation(R.string.lift_plans_discard_confirm) {
@@ -275,30 +407,38 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                     }
                     is PlanPage.Completed -> {
                         Text(formatPlanTime(shown.row.startTs))
-                        for (set in completedSets) {
-                            Text(set.exercise, style = NoopType.headline)
-                            ActualDescription(set.setIndex, set.reps ?: continue, set.weightKg)
-                            PlanAction(R.string.l10n_today_screen_edit_5301648d, !busy) {
-                                actualPrompt = ActualPrompt(set.exercise, null, set)
+                        Text(stringResource(R.string.lift_plans_local_source), color = Palette.textSecondary)
+                        if (!busy && !error) Text(stringResource(R.string.lift_plans_saved_sets, completedSets.size), color = Palette.textSecondary)
+                        shown.row.endTs?.let { Text(stringResource(R.string.alpha_import_duration, elapsedClock(it - shown.row.startTs)), color = Palette.textSecondary) }
+                        completedSets.forEach { set ->
+                            NoopCard(padding = Metrics.space12) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                                    Text(set.exercise, style = NoopType.headline, color = Palette.textPrimary)
+                                    set.reps?.let { reps ->
+                                        ActualDescription(set.setIndex, reps, set.weightKg)
+                                        PlanAction(R.string.l10n_today_screen_edit_5301648d, !busy) {
+                                            actualPrompt = ActualPrompt(set.exercise, null, set)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             when {
                 shown == PlanPage.EditTemplate && edit != null -> {
-                    PlanAction(R.string.l10n_devices_screen_save_efc007a3,
-                        !busy && edit.name.isNotBlank() && edit.targets.isNotEmpty()) {
+                    NoopButton(text = stringResource(R.string.l10n_devices_screen_save_efc007a3),
+                        enabled = !busy && edit.name.isNotBlank() && edit.targets.isNotEmpty(), onClick = {
                         run {
                             store.saveTemplate(edit.planId, edit.id, edit.name, edit.targets)
                             page = PlanPage.Plan(edit.planId)
                         }
-                    }
+                    })
                 }
                 shown == PlanPage.Active && currentDraft != null -> {
-                    PlanAction(R.string.lift_plans_finish, !busy && currentDraft.actual.isNotEmpty()) {
+                    NoopButton(text = stringResource(R.string.lift_plans_finish), enabled = !busy && currentDraft.actual.isNotEmpty(), onClick = {
                         confirmation = Confirmation(R.string.lift_plans_finish_confirm) {
                             val row = store.finish(currentDraft.id)
                             draft = null
@@ -306,20 +446,19 @@ private fun StrengthPlansDialog(store: LiftPlanStore, onClose: () -> Unit) {
                             completedSets = store.actualSets(row.id)
                             page = PlanPage.Completed(row)
                         }
-                    }
+                    })
                 }
                 else -> PlanAction(
                     if (shown == PlanPage.Home) R.string.l10n_components_close_bbfa773e
                     else R.string.l10n_onboarding_screen_back_b52b36b7, !busy, ::back
                 )
             }
-        },
-        dismissButton = {
             if (shown == PlanPage.EditTemplate || shown == PlanPage.Active) {
                 PlanAction(R.string.l10n_onboarding_screen_back_b52b36b7, !busy, ::back)
             }
-        },
-    )
+        }
+        }
+    }
 
     if (editingPlan) {
         var name by remember { mutableStateOf(planToRename?.name.orEmpty()) }

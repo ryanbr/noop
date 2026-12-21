@@ -113,6 +113,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
@@ -123,6 +125,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -159,6 +162,7 @@ import kotlin.math.roundToInt
  * delete. The windowing is anchored to the LATEST session (not "now"), so an old log still resolves;
  * an empty window auto-widens to the next larger range, exactly like the macOS screen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
     // The ViewModel owns the loaded rows now (ALL sources incl. detected, dismissed-filtered) so a
@@ -167,6 +171,7 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
     val lastHistorySyncAt by vm.lastHistorySyncAt.collectAsStateWithLifecycle()
     // Cached daily metrics — the Charge side of the post-log activity-cost note (#439).
     val recentDays by vm.recentDays.collectAsStateWithLifecycle()
+    var historyKind by rememberSaveable { mutableStateOf(0) }
     var range by rememberSaveable { mutableStateOf(WorkoutRange.All) }
     // Pick the default range ONCE on first non-empty load; later mutations must not fight a range the
     // user chose. Mirrors macOS, which sets the default only in `.task` / first onAppear.
@@ -264,7 +269,9 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
     val skyBehindCards = remember { NoopPrefs.skyBehindCards(skyCtx) }
     LazyScreenScaffold(
         title = uiString(R.string.l10n_workouts_screen_workouts_ccb58b22),
-        subtitle = "Every session, threaded together.",
+        subtitle = null,
+        rowSpacing = Metrics.space12,
+        horizontalPadding = Metrics.space16,
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + top rows (bled full-width up behind the status bar via
         // the scaffold's topBackground plumbing), and the cards float OVER it on the flat surface below. The
@@ -276,16 +283,26 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
     ) {
         // Start (or stop) a workout right here, not only on Live — mirrors the Live control (#115).
         // Start + Add sit side-by-side as an action row when a strap is bonded (EXP-018 parity).
+        item { StrengthPlansAction() }
         item {
-        WorkoutStartSection(vm, onAdd = { dialog = DialogTarget(null) }, onOpenDevices = onOpenDevices)
-        }
-        item {
-            AlphaWorkoutImport()
-        }
-        item {
-            StrengthPlansAction()
+            NoopCard(padding = Metrics.space12) {
+                WorkoutStartSection(vm, onAdd = { dialog = DialogTarget(null) }, onOpenDevices = onOpenDevices)
+            }
         }
 
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                Text(uiString(R.string.workout_history_title), style = NoopType.title2, color = Palette.textPrimary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space4), verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                    listOf(R.string.workout_history_all, R.string.workout_history_strength, R.string.workout_history_activities).forEachIndexed { index, label ->
+                        NoopButton(text = uiString(label), kind = if (historyKind == index) NoopButtonKind.Primary else NoopButtonKind.Secondary,
+                            modifier = Modifier.semantics { selected = historyKind == index },
+                            onClick = { historyKind = index })
+                    }
+                }
+            }
+        }
+        if (historyKind != 2) item { StrengthHistorySection() }
         if (allRows.isEmpty()) {
             item {
             EmptyWorkouts()
@@ -295,6 +312,11 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
             // WorkoutFilter narrows the window AFTER the range cut, so every section reads one filtered set.
             val resolved = effectiveRange(allRows, range, filter)
             val windowRows = filter.apply(sessions(allRows, resolved))
+            val historyRows = windowRows.filter { row ->
+                val strength = WorkoutEditing.classify(row.source) == WorkoutSource.LIFTING ||
+                    WorkoutEditing.displaySport(row.sport).trim().lowercase(Locale.ROOT) in setOf("strength", "strength training", "traditional strength training", "functional strength training", "weightlifting", "weight lifting", "weight training", "powerlifting")
+                when (historyKind) { 1 -> strength; 2 -> !strength; else -> true }
+            }
             val groups = sportGroups(windowRows)
             val fellBack = resolved != range
 
@@ -302,7 +324,7 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
             RangeBar(
                 range = range,
                 effectiveRange = resolved,
-                rowCount = windowRows.size,
+                rowCount = historyRows.size,
                 fellBack = fellBack,
                 filterActive = filter.isActive,
                 onSelect = {
@@ -322,18 +344,10 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
             )
             }
             postLogNote?.let { item { PostLogNoteBanner(it) } }
-            item { EffortHero(rows = windowRows, effectiveRange = resolved, groups = groups) }
-            item { SummarySection(rows = windowRows, effectiveRange = resolved, groups = groups) }
-            item { CalorieHeatmapSection(recentDays) }
-            item { BreakdownSection(groups = groups, rows = windowRows) }
-            item { ZonesSection(windowRows) }
-            if (recoveryTrend.isNotEmpty()) {
-                item { RecoveryTrendSection(recoveryTrend, recoveryRange.localizedCaption()) }
-            }
             item {
             SessionsSection(
                 vm = vm,
-                rows = windowRows,
+                rows = historyRows,
                 selectionMode = selectionMode,
                 selectedKeys = selectedKeys,
                 onToggleSelectMode = {
@@ -366,7 +380,17 @@ fun WorkoutsScreen(vm: AppViewModel, onOpenDevices: () -> Unit) {
                 onDelete = { vm.deleteWorkout(it) },
             )
             }
+            item { AlphaWorkoutImport(showRecent = historyKind != 2) }
+            item { EffortHero(rows = windowRows, effectiveRange = resolved, groups = groups) }
+            item { SummarySection(rows = windowRows, effectiveRange = resolved, groups = groups) }
+            item { CalorieHeatmapSection(recentDays) }
+            item { BreakdownSection(groups = groups, rows = windowRows) }
+            item { ZonesSection(windowRows) }
+            if (recoveryTrend.isNotEmpty()) {
+                item { RecoveryTrendSection(recoveryTrend, recoveryRange.localizedCaption()) }
+            }
         }
+        if (allRows.isEmpty()) item { AlphaWorkoutImport(showRecent = historyKind != 2) }
     }
 
     // #64: name an all-detected merge (no sport to inherit) before committing it.
@@ -413,9 +437,8 @@ private fun EmptyWorkouts() {
     // Add lives in the action row above (WorkoutStartSection provides it in every idle state), so the
     // empty state is just the note — no second Add button here.
     DataPendingNote(
-        title = uiString(R.string.l10n_workouts_screen_no_workouts_yet_85a92042),
-        body = "No workouts yet. They come from your WHOOP and Apple Health history. " +
-            "Import in Data Sources to bring them in, or add one you tracked elsewhere.",
+        title = uiString(R.string.workout_history_empty_activity),
+        body = uiString(R.string.workout_history_empty_activity_detail),
     )
 }
 
@@ -1199,8 +1222,6 @@ private fun SessionsSection(
         if (selectionMode) SelectionToolbar(chosen, onMerge, onBulkDelete, onCancelSelect)
         NoopCard(padding = 0.dp) {
             Column {
-                SessionHeaderRow(selectionMode)
-                FullDivider()
                 visible.forEachIndexed { idx, row ->
                     SessionRow(
                         row = row,
@@ -1400,8 +1421,8 @@ private fun SessionRow(
             ) {
                 if (selectionMode) { if (selectable) onToggleRow(row) } else onClick(row)
             }
-            .height(56.dp)
-            .padding(start = Metrics.cardPadding)
+            .heightIn(min = Metrics.minTouchTarget)
+            .padding(horizontal = Metrics.space12, vertical = Metrics.space8)
             .semantics { contentDescription = rowLabel },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1424,44 +1445,13 @@ private fun SessionRow(
             }
             Spacer(Modifier.width(8.dp))
         }
-        // Date + time range (#157). The 0.3f comes out of Sport: "HH:mm–HH:mm" clips at footnote
-        // size in the old 1.4f, while sport names already ellipsize gracefully.
-        Column(modifier = Modifier.weight(1.7f)) {
-            Text(dateLabel(row.startTs), style = NoopType.subhead, color = Palette.textPrimary, maxLines = 1)
-            Text(timeRangeLabel(row.startTs, row.endTs), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-        }
-        // Sport ("detected" reads as "Activity").
-        Row(modifier = Modifier.weight(1.3f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                sportIcon(row.sport),
-                contentDescription = null,
-                tint = Palette.textSecondary,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                WorkoutEditing.displaySport(row.sport),
-                style = NoopType.subhead,
-                color = Palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Cell(durationLabel(row.durationS), Modifier.weight(1f))
-        Cell(
-            row.avgHr?.toString() ?: "–",
-            Modifier.weight(1.1f),
-            color = if (row.avgHr != null) Palette.metricRose else null,
-        )
-        Cell(
-            row.energyKcal?.let { grouped(it) } ?: "–",
-            Modifier.weight(1f),
-            color = if (row.energyKcal != null) Palette.metricAmber else null,
-        )
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+            Text(WorkoutEditing.displaySport(row.sport), style = NoopType.headline, color = Palette.textPrimary)
+            Text(uiString(R.string.workout_history_date_duration, dateLabel(row.startTs), durationLabel(row.durationS)), style = NoopType.footnote, color = Palette.textSecondary)
             val (srcLabel, srcTint) = row.sourceBadge
             SourceBadge(srcLabel, tint = srcTint)
         }
+        if (!selectionMode) Text(uiString(R.string.workout_history_details), style = NoopType.footnote, color = Palette.accent)
         // #64: hide the per-row ••• menu in selection mode (the toolbar owns the actions there); keep a
         // 32dp spacer so the Src column stays aligned with the header.
         if (selectionMode) Spacer(Modifier.width(32.dp)) else RowActionsMenu(row, onEdit, onRelabel, onDismiss, onDelete)

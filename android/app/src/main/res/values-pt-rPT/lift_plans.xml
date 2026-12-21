@@ -29,4 +29,23 @@
     <string name="lift_plans_weight">Peso em kg (opcional)</string>
     <string name="lift_plans_rest">Descanso em segundos (opcional)</string>
     <string name="lift_plans_actual_reps">Repetições concluídas</string>
+    <string name="lift_plans_progress">%1$d de %2$d séries planeadas registadas</string>
+    <string name="lift_plans_saved_sets">Séries registadas: %1$d</string>
+    <string name="lift_plans_start_named">Iniciar %1$s</string>
+    <string name="lift_plans_view_sets">Ver séries</string>
+    <string name="workout_history_title">Histórico de treinos</string>
+    <string name="workout_history_all">Tudo</string>
+    <string name="workout_history_strength">Força</string>
+    <string name="workout_history_activities">Atividades</string>
+    <string name="workout_plans_short">Planos</string>
+    <string name="lift_plans_template_count">%1$s · Exercícios: %2$d</string>
+    <string name="lift_plans_exercise_count">Exercícios: %1$d</string>
+    <string name="lift_plans_empty">Ainda sem séries de força registadas</string>
+    <string name="lift_plans_local_source">Registo local de força</string>
+    <string name="workout_history_empty_activity">Sem atividades registadas</string>
+    <string name="workout_history_empty_activity_detail">Adicione uma atividade manualmente ou importe o histórico.</string>
+    <string name="workout_history_details">Detalhes</string>
+    <string name="workout_live_effort_unavailable">Esforço indisponível</string>
+    <string name="lift_plans_pending">Séries pendentes: %1$d</string>
+    <string name="workout_history_date_duration">%1$s · %2$s</string>
 </resources>

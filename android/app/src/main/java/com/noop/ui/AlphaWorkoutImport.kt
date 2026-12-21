@@ -40,7 +40,7 @@ private data class AlphaReview(
 )
 
 @Composable
-internal fun AlphaWorkoutImport() {
+internal fun AlphaWorkoutImport(showRecent: Boolean = true) {
     val context = LocalContext.current
     val store = remember(context) { LiftWorkoutImportStore(WhoopDatabase.get(context.applicationContext)) }
     val scope = rememberCoroutineScope()
@@ -51,6 +51,8 @@ internal fun AlphaWorkoutImport() {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var historyOpen by remember { mutableStateOf(false) }
+    val history by remember(store) { store.history() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    var selectedHistory by remember { mutableStateOf<LiftImportSessionRow?>(null) }
 
     fun clearPreview() {
         bytes = null
@@ -82,6 +84,16 @@ internal fun AlphaWorkoutImport() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+        (if (showRecent) history.take(3) else emptyList()).forEach { row ->
+            NoopCard(padding = Metrics.space12) {
+                Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                    Text(row.title, style = NoopType.headline, color = Palette.textPrimary)
+                    Text(row.localStart, style = NoopType.footnote, color = Palette.textSecondary)
+                    Text(stringResource(R.string.alpha_import_source), style = NoopType.footnote, color = Palette.textSecondary)
+                    TextButton(onClick = { selectedHistory = row; historyOpen = true }) { Text(stringResource(R.string.lift_plans_view_sets)) }
+                }
+            }
+        }
         NoopButton(
             text = stringResource(R.string.alpha_import_action),
             kind = NoopButtonKind.Secondary,
@@ -92,7 +104,7 @@ internal fun AlphaWorkoutImport() {
         NoopButton(
             text = stringResource(R.string.alpha_import_history),
             kind = NoopButtonKind.Secondary,
-            onClick = { historyOpen = true },
+            onClick = { selectedHistory = null; historyOpen = true },
             enabled = !busy,
             fullWidth = true,
         )
@@ -178,7 +190,7 @@ internal fun AlphaWorkoutImport() {
         )
     }
 
-    if (historyOpen) AlphaWorkoutHistory(store) { historyOpen = false }
+    if (historyOpen) AlphaWorkoutHistory(store, selectedHistory) { historyOpen = false }
 }
 
 @Composable
@@ -243,13 +255,22 @@ private fun AlphaWorkoutCsv.Problem.label(): Int = when (this) {
 }
 
 @Composable
-private fun AlphaWorkoutHistory(store: LiftWorkoutImportStore, onDismiss: () -> Unit) {
+private fun AlphaWorkoutHistory(store: LiftWorkoutImportStore, initial: LiftImportSessionRow?, onDismiss: () -> Unit) {
     val history by remember(store) { store.history() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<LiftImportSessionRow?>(null) }
     var detail by remember { mutableStateOf<LiftWorkoutImportStore.Detail?>(null) }
     var detailLoading by remember { mutableStateOf(false) }
     var detailError by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(initial) {
+        if (initial != null) {
+            detailLoading = true
+            try { detail = store.detail(initial.sessionId); selected = initial }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { detailError = true }
+            finally { detailLoading = false }
+        }
+    }
     val workout = selected
     val sets = detail
     val grouped = remember(sets) { sets?.sets?.groupBy { it.importExerciseOrd }.orEmpty() }
