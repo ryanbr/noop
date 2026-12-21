@@ -227,7 +227,7 @@ private fun ExplanationSection(title: String, text: String, qualifier: String? =
 }
 
 @Composable
-private fun DisplayText.resolve(): String = when (this) {
+internal fun DisplayText.resolve(): String = when (this) {
     is DisplayText.Resource -> stringResource(id, *args.toTypedArray())
     is DisplayText.Dynamic -> value
 }
