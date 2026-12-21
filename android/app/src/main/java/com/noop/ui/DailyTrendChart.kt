@@ -11,8 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +39,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import com.noop.BuildConfig
 import com.noop.R
 import com.noop.data.DailyMetric
@@ -106,10 +112,14 @@ internal fun DailyTrendSelector(
     val periods = listOf(7, 30, 90)
     val compactLayout = LocalConfiguration.current.fontScale < 1.5f
     val periodLabels = periods.associateWith { stringResource(R.string.trends_period_days, it) }
-    Column {
-        Box {
-            TextButton(modifier = Modifier.heightIn(min = Metrics.minTouchTarget), onClick = { metricMenu = true }) {
-                Text(stringResource(R.string.trends_pick_metric, stringResource(metric.title)))
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+        NoopCard(padding = Metrics.space4) {
+            TextButton(modifier = Modifier.fillMaxWidth().heightIn(min = Metrics.minTouchTarget), onClick = { metricMenu = true }) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.trends_metric_label), style = NoopType.caption, color = Palette.textSecondary)
+                    Text(stringResource(metric.title), style = NoopType.headline, color = Palette.textPrimary)
+                }
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Palette.textSecondary)
             }
             DropdownMenu(expanded = metricMenu, onDismissRequest = { metricMenu = false }) {
                 DailyTrendMetric.entries.forEach { option ->
@@ -130,7 +140,7 @@ internal fun DailyTrendSelector(
                 onSelect = { onDays(it) },
             )
         }
-        Box {
+        Box(Modifier.align(Alignment.End)) {
             TextButton(modifier = Modifier.heightIn(min = Metrics.minTouchTarget), onClick = { periodMenu = true }) {
                 Text(when (days) {
                     180, 365 -> stringResource(R.string.trends_period_days, days)
@@ -167,6 +177,7 @@ internal fun DailyTrendCard(
     loading: Boolean = false,
     failed: Boolean = false,
     onOpenDetail: (() -> Unit)? = null,
+    explanationMetric: MetricId? = null,
 ) {
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
     var announceSelection by remember { mutableStateOf(false) }
@@ -178,65 +189,103 @@ internal fun DailyTrendCard(
     fun formatDay(day: LocalDate) = day.format(formatter)
     val values = remember(points) { points.map { it.value } }
     val bounds = remember(values, bar) { yBounds(values, if (bar) 0.0..0.0 else null) }
+    val showMiddleTick = bounds?.let { (low, high) ->
+        val middle = format((low + high) / 2)
+        middle != format(low) && middle != format(high)
+    } ?: false
+    val chartHeight = Metrics.compactChartHeight + Metrics.space24
+    val showDailyTicks = window.dayCount in 2L..7L && LocalConfiguration.current.fontScale <= 1.3f
+    val selectedPoint = points.getOrNull(selected).takeUnless { loading || failed }
+    val explanation = rememberMetricExplanationState()
+    fun sourceLabel(point: DailyTrendPoint): DisplayText =
+        if (BuildConfig.ENABLE_DEMO) DisplayText.Resource(R.string.trends_demo_source)
+        else (point.source?.let { provenanceDisplayLabel(it, activeDevice) } as? DisplayText.Resource)
+            ?: DisplayText.Resource(R.string.trends_unknown_source)
 
-    NoopCard {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-            Text(stringResource(R.string.trends_metric_unit, title, unit), style = NoopType.headline, color = Palette.textPrimary)
-            if (onOpenDetail != null) {
-                TextButton(onClick = onOpenDetail, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
-                    Text(stringResource(R.string.metric_explanation_open_detail, title))
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                Text(stringResource(R.string.trends_metric_unit, title, unit), style = NoopType.subhead, color = Palette.textSecondary)
+                if (loading || failed || bounds == null) {
+                    Text(
+                        stringResource(R.string.trends_date_bounds, formatDay(window.start), formatDay(window.end)),
+                        style = NoopType.body,
+                        color = Palette.textSecondary,
+                    )
                 }
-            }
-            if (loading || failed || bounds == null) {
-                Text(
-                    stringResource(R.string.trends_date_bounds, formatDay(window.start), formatDay(window.end)),
-                    style = NoopType.body,
-                    color = Palette.textSecondary,
-                )
-            }
-            when {
-                loading -> Text(stringResource(R.string.trends_loading_series), color = Palette.textSecondary)
-                failed -> DesignStateMessage(DesignMessageKind.Error, stringResource(R.string.trends_failed_series))
-                bounds == null -> DesignStateMessage(DesignMessageKind.Empty, stringResource(R.string.trends_empty_period))
-                else -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-                        Column(
-                            modifier = Modifier.height(Metrics.chartHeight),
-                            verticalArrangement = if (bounds.first == bounds.second) Arrangement.Center
-                                else Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.End,
-                        ) {
-                            Text(format(bounds.second), style = NoopType.footnote, color = Palette.textSecondary)
-                            if (bounds.first != bounds.second) {
-                                Text(format(bounds.first), style = NoopType.footnote, color = Palette.textSecondary)
-                            }
+                when {
+                    loading -> Text(stringResource(R.string.trends_loading_series), color = Palette.textSecondary)
+                    failed -> DesignStateMessage(DesignMessageKind.Error, stringResource(R.string.trends_failed_series))
+                    bounds == null -> DesignStateMessage(DesignMessageKind.Empty, stringResource(R.string.trends_empty_period))
+                    else -> {
+                        val latest = points.last()
+                        Text(stringResource(R.string.explore_latest), style = NoopType.caption, color = Palette.textSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalAlignment = Alignment.Bottom) {
+                            Text(format(latest.value), style = NoopType.display(44f), color = Palette.textPrimary)
+                            Text(unit, style = NoopType.body, color = Palette.textSecondary, modifier = Modifier.padding(bottom = Metrics.space6))
                         }
-                        Column(Modifier.weight(1f)) {
-                            DailyTrendPlot(window, bounds, color, bar, selected) { index ->
-                                announceSelection = false
-                                selectedDay = points[index].day.toString()
+                        Text(
+                            listOf(formatDay(latest.day), sourceLabel(latest).resolve()).joinToString(" · "),
+                            style = NoopType.caption, color = Palette.textSecondary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                            Column(
+                                modifier = Modifier.height(chartHeight),
+                                verticalArrangement = if (bounds.first == bounds.second) Arrangement.Center
+                                    else Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                Text(format(bounds.second), style = NoopType.footnote, color = Palette.textSecondary)
+                                if (bounds.first != bounds.second) {
+                                    if (showMiddleTick) {
+                                        Text(format((bounds.first + bounds.second) / 2), style = NoopType.footnote, color = Palette.textSecondary)
+                                    }
+                                    Text(format(bounds.first), style = NoopType.footnote, color = Palette.textSecondary)
+                                }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-                                Text(formatDay(window.start), Modifier.weight(1f),
-                                    style = NoopType.footnote, color = Palette.textSecondary)
-                                if (window.start != window.end) {
-                                    Text(formatDay(window.end), Modifier.weight(1f),
-                                        style = NoopType.footnote, color = Palette.textSecondary,
-                                        textAlign = TextAlign.End)
+                            Column(Modifier.weight(1f)) {
+                                DailyTrendPlot(window, bounds, color, bar, selected, showMiddleTick, chartHeight) { index ->
+                                    announceSelection = false
+                                    selectedDay = points[index].day.toString()
+                                }
+                                if (showDailyTicks) {
+                                    Row(Modifier.fillMaxWidth()) {
+                                        for (offset in 0L until window.dayCount) {
+                                            Text(window.start.plusDays(offset).format(DateTimeFormatter.ofPattern("d", locale)),
+                                                Modifier.weight(1f), style = NoopType.footnote, color = Palette.textSecondary,
+                                                textAlign = TextAlign.Center)
+                                        }
+                                    }
+                                } else Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                                    Text(formatDay(window.start), Modifier.weight(1f),
+                                        style = NoopType.footnote, color = Palette.textSecondary)
+                                    if (window.start != window.end) {
+                                        Text(formatDay(window.end), Modifier.weight(1f),
+                                            style = NoopType.footnote, color = Palette.textSecondary,
+                                            textAlign = TextAlign.End)
+                                    }
                                 }
                             }
                         }
+                        if (showDailyTicks) {
+                            Text(stringResource(R.string.trends_date_bounds, formatDay(window.start), formatDay(window.end)),
+                                style = NoopType.caption, color = Palette.textSecondary)
+                        }
+                        Text(
+                            stringResource(R.string.trends_coverage, points.size, window.dayCount - points.size),
+                            style = NoopType.caption,
+                            color = Palette.textSecondary,
+                        )
                     }
-                    Text(
-                        stringResource(R.string.trends_coverage, points.size, window.dayCount - points.size),
-                        color = Palette.textSecondary,
-                    )
-                    val point = points[selected]
-                    val source = if (BuildConfig.ENABLE_DEMO) stringResource(R.string.trends_demo_source)
-                    else when (val label = point.source?.let { provenanceDisplayLabel(it, activeDevice) }) {
-                        is DisplayText.Resource -> stringResource(label.id, *label.args.toTypedArray())
-                        else -> stringResource(R.string.trends_unknown_source)
-                    }
+                }
+            }
+        }
+        if (selectedPoint != null) {
+            NoopCard {
+                Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                    val point = selectedPoint
+                    val source = sourceLabel(point).resolve()
+                    Text(stringResource(R.string.trends_selected_reading), style = NoopType.caption, color = Palette.accent)
                     Text(
                         stringResource(R.string.trends_point_readout,
                             formatDay(point.day), format(point.value), unit, source),
@@ -244,9 +293,10 @@ internal fun DailyTrendCard(
                             if (announceSelection) liveRegion = LiveRegionMode.Polite
                         },
                         color = Palette.textPrimary,
+                        style = NoopType.headline,
                     )
-                    Column {
-                        TextButton(modifier = Modifier.heightIn(min = Metrics.minTouchTarget),
+                    Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        TextButton(modifier = Modifier.weight(1f).heightIn(min = Metrics.minTouchTarget),
                             onClick = {
                                 announceSelection = true
                                 selectedDay = points[selected - 1].day.toString()
@@ -255,7 +305,7 @@ internal fun DailyTrendCard(
                         ) {
                             Text(stringResource(R.string.trends_previous_reading))
                         }
-                        TextButton(modifier = Modifier.heightIn(min = Metrics.minTouchTarget),
+                        TextButton(modifier = Modifier.weight(1f).heightIn(min = Metrics.minTouchTarget),
                             onClick = {
                                 announceSelection = true
                                 selectedDay = points[selected + 1].day.toString()
@@ -268,7 +318,41 @@ internal fun DailyTrendCard(
                 }
             }
         }
+        if (onOpenDetail != null || explanationMetric != null) {
+            NoopCard(padding = Metrics.space8) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(start = Metrics.space8)) {
+                        if (explanationMetric != null && !loading && !failed) {
+                            Text(stringResource(R.string.metric_explanation_about, title), style = NoopType.headline, color = Palette.textPrimary)
+                        }
+                        if (onOpenDetail != null) {
+                            TextButton(onClick = onOpenDetail, modifier = Modifier.heightIn(min = Metrics.minTouchTarget)) {
+                                Text(stringResource(R.string.metric_explanation_open_detail, title), modifier = Modifier.weight(1f))
+                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Palette.textSecondary)
+                            }
+                        }
+                    }
+                    if (explanationMetric != null && !loading && !failed) {
+                        MetricExplanationAction(
+                            explanationMetric,
+                            MetricExplanationContext(
+                                title = DisplayText.Dynamic(title),
+                                value = selectedPoint?.let { DisplayText.Dynamic(format(it.value)) },
+                                unit = DisplayText.Dynamic(unit),
+                                period = DisplayText.Dynamic(selectedPoint?.let { formatDay(it.day) }
+                                    ?: "${formatDay(window.start)} – ${formatDay(window.end)}"),
+                                source = selectedPoint?.let(::sourceLabel),
+                                demo = BuildConfig.ENABLE_DEMO,
+                                availability = if (selectedPoint == null) MetricAvailability.Missing else MetricAvailability.Available,
+                            ),
+                            explanation,
+                        )
+                    }
+                }
+            }
+        }
     }
+    MetricExplanationSheet(explanation)
 }
 
 @Composable
@@ -278,6 +362,8 @@ private fun DailyTrendPlot(
     color: Color,
     bar: Boolean,
     selected: Int,
+    showMiddleTick: Boolean,
+    chartHeight: Dp,
     onSelect: (Int) -> Unit,
 ) {
     val points = window.points
@@ -285,12 +371,13 @@ private fun DailyTrendPlot(
     val segments = remember(window) { window.segments }
     val selectPoint by rememberUpdatedState(onSelect)
     val outline = Palette.textPrimary
+    val grid = Palette.hairlineStrong
     val padding = Metrics.space8
     fun selectNearest(x: Float) {
         fractions.indices.minByOrNull { abs(fractions[it] - x) }?.let(selectPoint)
     }
 
-    Canvas(Modifier.fillMaxWidth().height(Metrics.chartHeight)
+    Canvas(Modifier.fillMaxWidth().height(chartHeight)
         .pointerInput(fractions) {
             detectTapGestures { tap -> selectNearest(tap.x / size.width) }
         }
@@ -304,6 +391,15 @@ private fun DailyTrendPlot(
         val inset = padding.toPx()
         val plotHeight = (size.height - 2 * inset).coerceAtLeast(1f)
         val span = bounds.second - bounds.first
+        val gridPositions = when {
+            span == 0.0 -> listOf(0.5f)
+            showMiddleTick -> listOf(0f, 0.5f, 1f)
+            else -> listOf(0f, 1f)
+        }
+        gridPositions.forEach { fraction ->
+            val y = inset + plotHeight * fraction
+            drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = Metrics.divider.toPx())
+        }
         val positions = points.mapIndexed { index, point ->
             val fraction = if (span > 0) ((point.value - bounds.first) / span).toFloat() else 0.5f
             Offset(size.width * fractions[index], inset + (1f - fraction) * plotHeight)
@@ -321,7 +417,9 @@ private fun DailyTrendPlot(
                 for (index in segment.first until segment.last) {
                     drawLine(color, positions[index], positions[index + 1], strokeWidth = inset / 3f)
                 }
-                if (segment.first == segment.last) drawCircle(color, inset / 3f, positions[segment.first])
+                if (segment.first == segment.last || points.size <= 30) {
+                    for (index in segment) drawCircle(color, inset / 3f, positions[index])
+                }
             }
         }
         positions.getOrNull(selected)?.let { point ->

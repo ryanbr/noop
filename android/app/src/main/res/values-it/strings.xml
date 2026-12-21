@@ -190,6 +190,7 @@
     </plurals>
     <string name="trends_charge">Carica</string>
     <string name="trends_effort">Sforzo</string>
+    <string name="trends_metric_label">Metrica</string>
     <string name="trends_pick_metric">Metrica · %1$s</string>
     <string name="trends_period_days">%1$d giorni</string>
     <string name="trends_more_periods">Altri periodi</string>
@@ -202,6 +203,7 @@
     <string name="trends_demo_source">Dati dimostrativi</string>
     <string name="trends_unknown_source">Fonte non disponibile</string>
     <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_selected_reading">Misurazione selezionata</string>
     <string name="trends_previous_reading">Lettura precedente</string>
     <string name="trends_next_reading">Lettura successiva</string>
     <string name="trends_score_unit">/100</string>

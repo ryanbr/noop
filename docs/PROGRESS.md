@@ -11,7 +11,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [003 Metric explanations](../specs/003-metric-explanations.md) | Acceptance checks completed for the agreed Android detail-screen scope. Final follow-up is in the working tree on `codex/003-hrv-detail`. | Full JVM regression, both debug APKs, eight connected checks across runs, German walkthroughs, localization gate and independent review passed. | TalkBack excluded by the wearer. | Commit and integrate on approval. |
 | [004 Today dashboard](../specs/004-today-dashboard.md) | In review on `codex/004-today-dashboard` | Product owner visually approved. Combined 003/004 passed 203 focused and 6,825 full JVM cases (six existing skips), both debug APKs, 16 offline API 34 tests and independent integration review. | Active physical strap walkthrough pending; no phone/strap connected. | Complete physical strap walkthrough when available. Health UI may proceed against the locally verified combined baseline. |
 | [005 Health overview](../specs/005-health-overview.md) | Accepted on `codex/005-health-overview` | AC-01–AC-05 passed; 6,829 JVM cases, both APKs, 17 connected tests, fixture walkthroughs, physical smoke test and independent review. | Final APK installed on the phone; repeat physical UI walkthrough unavailable after USB disconnect. Today physical acceptance remains separate. | Coordinate integration with 003/004; retain the separate Today physical gate. |
-| [006 Trends](../specs/006-trends.md) | Planned | Pending | 001, navigation from 002, 003 and supported metric series | Inventory existing series and define fixture scenarios for sparse data. |
+| [006 Trends](../specs/006-trends.md) | In review on `codex/006-trends` | Product owner visually approved. Full JVM, both APKs, connected production and fixture checks, source checks and independent review passed. | Spoken TalkBack/Close–Back walkthrough remains pending. | Review the PR and complete the outstanding TalkBack observation. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Accepted on 2026-12-21. | Full JVM regression 6,829 cases (six existing skips), both debug APKs, five API 34 connected tests, independent source review, seven screen captures, both-theme 130% walkthrough, offline Alpha import and physical WHOOP 5.0/MG presentation checks passed. | User approved the visual implementation and authorized commit and push. | See final 007 redesign evidence below. |
 | [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
@@ -1342,3 +1342,80 @@ commit and push. All recorded local and physical verification gates passed;
 AC-10 is accepted with the documented visual treatment and low-intensity
 hardware observation. Feature 007 is accepted. The changes are to be committed
 and pushed on the established `codex/007-workout-tracker` branch.
+
+## 006 Android Trends redesign · 2026-12-21
+
+The existing `codex/006-trends` worktree was fast-forwarded to the freshly fetched `origin/main`
+commit `3071c62b` (PR #19). The [approved Trends frame](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-221)
+and [feature spec](../specs/006-trends.md) govern the presentation. The Figma MCP Starter-plan quota
+prevented design-context and screenshot calls; the actual approved frame was inspected in the browser.
+The Android layout retains the existing shared palette, full metric names, and extended period entry;
+these and the minimum touch targets require additional vertical scrolling compared with the illustration.
+
+The primary selector, calendar chart, latest and selected-reading cards, and information/details row
+use the existing view-model queries and calendar points. The calendar axis, line segments, isolated
+points, zero markers, provenance fallback and line/bar preference remain tied to the same readings.
+The information sheet uses the selected point and the existing registry; the established metric-detail,
+Week in Review, Training Load, Recovery history and report routes remain available.
+No database, backup, analytics formula, or BLE change was needed.
+
+Verification used Windows, JDK 17 and `NOOP_Validation_API_34` (`emulator-5554`, 1080 × 2400,
+420 dpi, English). The runtime Demo seed spans 24 August–21 December 2026 (120 days).
+The first, intermediate and last readings for all five series in the seven-day window are recorded in
+`android/captures/006/demo-series-check.csv`. For example, 21 December HRV is 72.2 ms (shown as 72),
+and 20 December is 72.7 ms (shown as 73). The selected readout, marker and shared explanation
+showed the matching 20 December reading when stepping back. The fresh Demo install presents the
+first-run consent screen, so the existing instrumentation approach composes the production `AppRoot`
+without writing a consent record.
+
+The sequential local script and its persistent per-stage transcripts are in ignored
+`android/captures/006/verify.ps1` and `android/captures/006/`. The focused 17 JVM tests and full
+6,829-case Full JVM suite passed (six existing skips, zero failures or errors). Both debug flavors
+assembled and the localization and detached-doc-comment checks passed. The initial resource-generation
+race and unscoped instrumentation assertions were corrected and rerun. A standalone local fixture
+captured the sparse line, real zero bar and empty period. The production-screen test exercises
+all five metrics at 7/30/90 days, their selected states, longer periods, the existing detail route,
+the direct information sheet, Week in Review, and the 180% period dropdown and reading controls.
+All three shared `MetricExplanationSheetTest` cases also passed on API 34, including source/availability,
+missing-bar chart inspection, and actual opener focus restoration on Close and Back. The final
+sequential connected/regression/build/source/fixture transcript is `verification-20261221-211900.log`,
+and the TalkBack diagnostic/shared sheet transcript is `verification-20261221-212344.log`.
+Independent reviewer `/root/review` checked the final working diff against `3071c62b` and rechecked
+all six product findings and subsequent test refinements, approving the diff for visual approval.
+
+The TalkBack service was enabled temporarily on the validation AVD and confirmed bound with spoken
+feedback. The accessibility tree traversal and focus trace show the metric selector, selected 7-day
+control, coverage summary, selected date/value/unit/source, disabled Next and enabled Previous.
+The Previous accessibility action changed the selected reading to 20 December, 73 ms, Demo data.
+The TalkBack focus highlight reached the About heading, with the retained Week in Review and Training
+Load below. The separate Compose walkthrough verifies the information sheet and metric-detail route.
+Activation of the information icon and its Close/Back restoration under TalkBack itself remain
+unverified; audio capture was unavailable because the active agent model lacks audio input. The emulator's previous accessibility setting was restored (disabled).
+The temporary diagnostic test lived in the ignored capture directory and was removed from app test source.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Focused calendar/axis tests, Demo seed CSV, chart captures, all five values and both Effort scales. |
+| AC-02 | Pass | Calendar segments, sparse dark and bar-light captures (2 readings, 28 missing days, an actual zero), and empty selected range. |
+| AC-03 | Pending full TalkBack walkthrough | Selected reading, endpoint states, explanation context and shared Close/Back focus restoration passed connected assertions. Actual TalkBack selected/disabled states and previous-reading change were verified; spoken announcements and TalkBack-specific Close/Back restoration are unverified. |
+| AC-04 | Pass | Five supported metrics, normal and extended periods, selected period, existing metric-detail return and Week in Review exercised; existing chart settings/data owners retained. |
+| AC-05 | Pass | Product owner visually approved the presented production dark/light captures, 180% font-scale chart/readings, and sparse and empty fixtures. Date bounds, source, axes and selected marker correspond to the seed. |
+
+Capture evidence is in ignored `android/captures/006/`:
+`006-trends-dark-7-hrv.png`, `006-trends-dark-selected.png`, `006-trends-light-7-hrv.png`,
+`006-trends-light-180-chart.png`, `006-trends-light-180-reading.png`, `006-trends-explanation.png`,
+`006-trends-week-review.png`, `006-sparse-dark.png`, `006-sparse-bar-light.png`, `006-empty-light.png`,
+and `006-talkback-focus.txt` and `006-talkback-observed.png`. Physical strap verification is N/A for this presentation-only change.
+
+### Visual approval and remaining accessibility verification
+
+The product owner approved the presented screenshots and authorized committing and pushing Feature 006
+and opening its pull request. AC-05 passed on visual approval. AC-03 remains pending the full TalkBack
+walkthrough. The remaining observation is to hear the selected reading announcement (date, value,
+unit and source), activate the information button under TalkBack, and confirm that Close and system
+Back return accessibility focus to that button. Repeat on the API 34 validation AVD with TalkBack
+active in both themes and enlarged text. Record the observed focus and spoken output in this log.
+The shared sheet's automated Close/Back focus assertions passed, and the accessibility probe verified
+reading order, selected and disabled control states, and a Previous-reading update. The spoken
+announcement and TalkBack-specific dialog restoration still require direct observation. Feature 006
+remains in review until that verification is recorded.

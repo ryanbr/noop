@@ -1673,6 +1673,7 @@
     </plurals>
     <string name="trends_charge">Carga</string>
     <string name="trends_effort">Esfuerzo</string>
+    <string name="trends_metric_label">Métrica</string>
     <string name="trends_pick_metric">Métrica · %1$s</string>
     <string name="trends_period_days">%1$d días</string>
     <string name="trends_more_periods">Más periodos</string>
@@ -1685,6 +1686,7 @@
     <string name="trends_demo_source">Datos de demostración</string>
     <string name="trends_unknown_source">Fuente no disponible</string>
     <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_selected_reading">Lectura seleccionada</string>
     <string name="trends_previous_reading">Lectura anterior</string>
     <string name="trends_next_reading">Lectura siguiente</string>
     <string name="trends_score_unit">/100</string>

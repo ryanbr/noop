@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.runtime.getValue
@@ -50,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.R
+import com.noop.BuildConfig
 import com.noop.analytics.WeeklyDigestEngine
 import com.noop.analytics.WeeklyMetric
 import com.noop.analytics.WeeklyMetricSummary
@@ -77,6 +78,7 @@ private val LIQUID_HERO_RADIUS: Dp = 26.dp
 fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
     // Reactive cache (oldest → newest) as the immediate backing.
     val reactiveDays by vm.recentDays.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
 
     // Full history loaded once for the long (1Y / ALL) ranges; falls back to the flow
     // until it lands so the screen is populated on first frame when any data exists.
@@ -164,7 +166,15 @@ fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
 
     LazyScreenScaffold(
         title = stringResource(R.string.nav_trends),
-        subtitle = stringResource(R.string.trends_subtitle),
+        subtitle = listOf(
+            today.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                .withLocale(LocalConfiguration.current.locales[0])),
+            period?.let { stringResource(R.string.trends_period_days, it) }
+                ?: stringResource(R.string.trends_all_history),
+        ).joinToString(" · "),
+        topPadding = Metrics.space12,
+        rowSpacing = Metrics.space8,
+        horizontalPadding = Metrics.space16,
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + top rows, full-bleed via the scaffold's topBackground
         // plumbing. Static (LiquidSkyStatic, inside the helper) — never an animated sky behind a scrolling
@@ -175,6 +185,14 @@ fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
         item {
+            Text(
+                listOfNotNull(
+                    stringResource(R.string.trends_demo_source).takeIf { BuildConfig.ENABLE_DEMO },
+                    stringResource(if (live.connected) R.string.health_overview_connected else R.string.health_overview_offline),
+                ).joinToString(" · "),
+                style = NoopType.caption,
+                color = Palette.textSecondary,
+            )
             DailyTrendSelector(metric, { metric = it }, period, { period = it })
         }
         item {
@@ -197,6 +215,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
                     loading = if (isRest) rest == null else !historyLoaded && !historyFailed && chart.points.isEmpty(),
                     failed = if (isRest) rest?.isFailure == true else historyFailed && chart.points.isEmpty(),
                     onOpenDetail = { onOpenMetric(metric.detailKey) },
+                    explanationMetric = when (metric) {
+                        DailyTrendMetric.Charge -> MetricId.Recovery
+                        DailyTrendMetric.Effort -> MetricId.Effort
+                        DailyTrendMetric.Rest -> MetricId.RestScore
+                        DailyTrendMetric.Hrv -> MetricId.Hrv
+                        DailyTrendMetric.RestingHr -> MetricId.RestingHr
+                    },
                 )
             }
         }
@@ -213,6 +238,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenMetric: (String) -> Unit) {
                     stringResource(R.string.trends_score_unit), history, Palette.chargeColor,
                     bar = true, format = { it.roundToInt().toString() }, activeDevice = activeDevice,
                     onOpenDetail = { onOpenMetric(DailyTrendMetric.Charge.detailKey) },
+                    explanationMetric = MetricId.Recovery,
                 )
             }
         }

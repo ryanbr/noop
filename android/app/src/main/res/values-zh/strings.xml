@@ -101,6 +101,7 @@
     </plurals>
     <string name="trends_charge">充能</string>
     <string name="trends_effort">负荷</string>
+    <string name="trends_metric_label">指标</string>
     <string name="trends_pick_metric">指标 · %1$s</string>
     <string name="trends_period_days">%1$d 天</string>
     <string name="trends_more_periods">更多时间范围</string>
@@ -113,6 +114,7 @@
     <string name="trends_demo_source">演示数据</string>
     <string name="trends_unknown_source">来源不可用</string>
     <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_selected_reading">所选读数</string>
     <string name="trends_previous_reading">上一条读数</string>
     <string name="trends_next_reading">下一条读数</string>
     <string name="trends_score_unit">/100</string>

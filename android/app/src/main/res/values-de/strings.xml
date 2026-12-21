@@ -115,6 +115,7 @@
     </plurals>
     <string name="trends_charge">Ladung</string>
     <string name="trends_effort">Anstrengung</string>
+    <string name="trends_metric_label">Messwert</string>
     <string name="trends_pick_metric">Messwert · %1$s</string>
     <string name="trends_period_days">%1$d Tage</string>
     <string name="trends_more_periods">Weitere Zeiträume</string>
@@ -127,6 +128,7 @@
     <string name="trends_demo_source">Demodaten</string>
     <string name="trends_unknown_source">Quelle nicht verfügbar</string>
     <string name="trends_point_readout">%1$s · %2$s %3$s · %4$s</string>
+    <string name="trends_selected_reading">Ausgewählter Messwert</string>
     <string name="trends_previous_reading">Vorheriger Messwert</string>
     <string name="trends_next_reading">Nächster Messwert</string>
     <string name="trends_score_unit">/100</string>
