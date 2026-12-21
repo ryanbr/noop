@@ -115,6 +115,35 @@ Follow [DEVELOPMENT.md](docs/DEVELOPMENT.md) and keep [PROGRESS.md](docs/PROGRES
 7. **Update documentation.** Update affected specs and project docs for agreed changes. Record the
    implementation status, validation outcomes, blockers and next action in PROGRESS.md.
 
+## Long-running tasks and completion
+
+When asked to implement, verify, monitor, or finish a feature, own the authorized work through
+its stated completion criteria. A progress update is not a completion condition.
+
+- **Keep the turn active while work is running.** If a command or tool returns a session ID,
+  poll that session until it reports an exit status. Use bounded waits of up to 60 seconds
+  and repeat as needed. A timeout or yield is a signal to continue polling. Report progress
+  in commentary and resume monitoring without waiting for another user message.
+- **Verify the final outcome.** Check actual exit codes, test reports, APK outputs, screenshots,
+  and review results against the current working diff. A launched command or an earlier
+  successful build does not establish that the current revision passes.
+- **Recover autonomously.** Diagnose failures, fix in-scope issues and rerun affected checks.
+  Monitor existing Gradle processes before starting another build in the same checkout.
+  Run dependent verification tasks sequentially, avoiding concurrent writes to generated
+  outputs and caches. Retry schema regeneration or cache-related failures only after
+  identifying the cause, using the repository's build and test scripts.
+- **Complete the feature gate.** Follow the feature's acceptance criteria through targeted
+  tests, full regression, both APKs, emulator and applicable physical-device checks,
+  independent review, and PROGRESS.md evidence. Commit and push when explicitly authorized.
+- **Return a final answer only when the requested work is complete or genuinely blocked.**
+  A running build, recoverable failure, pending review, or pending in-scope check is not a
+  reason to stop. If a hardware dependency, missing authorization or material product decision
+  actually blocks progress, finish independent checks first, then identify the specific
+  blocker and evidence needed. Never mark an unverified criterion as passed.
+
+This applies equally to work resumed after an interrupted turn. Reconcile existing processes
+and artifacts before retrying. Honor an explicit request to stop or pause.
+
 ## Build, test & CI — and what actually validates your change
 
 **This is the part people get wrong.** Know exactly what covers your change before you claim it works.
