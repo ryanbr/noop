@@ -29,4 +29,23 @@
     <string name="lift_plans_weight">重量（千克，可选）</string>
     <string name="lift_plans_rest">休息时间（秒，可选）</string>
     <string name="lift_plans_actual_reps">已完成次数</string>
+    <string name="lift_plans_progress">已记录 %1$d/%2$d 个计划组</string>
+    <string name="lift_plans_saved_sets">已记录组数：%1$d</string>
+    <string name="lift_plans_start_named">开始 %1$s</string>
+    <string name="lift_plans_view_sets">查看组数</string>
+    <string name="workout_history_title">训练历史</string>
+    <string name="workout_history_all">全部</string>
+    <string name="workout_history_strength">力量</string>
+    <string name="workout_history_activities">活动</string>
+    <string name="workout_plans_short">计划</string>
+    <string name="lift_plans_template_count">%1$s · 动作数：%2$d</string>
+    <string name="lift_plans_exercise_count">动作数：%1$d</string>
+    <string name="lift_plans_empty">尚无已记录的力量训练组</string>
+    <string name="lift_plans_local_source">本地力量训练记录</string>
+    <string name="workout_history_empty_activity">暂无活动记录</string>
+    <string name="workout_history_empty_activity_detail">手动添加活动或导入活动历史。</string>
+    <string name="workout_history_details">详情</string>
+    <string name="workout_live_effort_unavailable">运动负荷不可用</string>
+    <string name="lift_plans_pending">待完成组数：%1$d</string>
+    <string name="workout_history_date_duration">%1$s · %2$s</string>
 </resources>

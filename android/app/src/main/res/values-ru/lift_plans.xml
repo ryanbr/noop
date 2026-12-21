@@ -29,4 +29,23 @@
     <string name="lift_plans_weight">Вес в кг (необязательно)</string>
     <string name="lift_plans_rest">Отдых в секундах (необязательно)</string>
     <string name="lift_plans_actual_reps">Выполненные повторения</string>
+    <string name="lift_plans_progress">Записано %1$d из %2$d запланированных подходов</string>
+    <string name="lift_plans_saved_sets">Записано подходов: %1$d</string>
+    <string name="lift_plans_start_named">Начать %1$s</string>
+    <string name="lift_plans_view_sets">Показать подходы</string>
+    <string name="workout_history_title">История тренировок</string>
+    <string name="workout_history_all">Все</string>
+    <string name="workout_history_strength">Силовые</string>
+    <string name="workout_history_activities">Активности</string>
+    <string name="workout_plans_short">Планы</string>
+    <string name="lift_plans_template_count">%1$s · Упражнений: %2$d</string>
+    <string name="lift_plans_exercise_count">Упражнений: %1$d</string>
+    <string name="lift_plans_empty">Нет записанных силовых подходов</string>
+    <string name="lift_plans_local_source">Локальный журнал силовых тренировок</string>
+    <string name="workout_history_empty_activity">Нет записанных активностей</string>
+    <string name="workout_history_empty_activity_detail">Добавьте активность вручную или импортируйте историю.</string>
+    <string name="workout_history_details">Подробнее</string>
+    <string name="workout_live_effort_unavailable">Нагрузка недоступна</string>
+    <string name="lift_plans_pending">Осталось подходов: %1$d</string>
+    <string name="workout_history_date_duration">%1$s · %2$s</string>
 </resources>

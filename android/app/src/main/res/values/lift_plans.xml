@@ -29,4 +29,23 @@
     <string name="lift_plans_weight">Weight in kg (optional)</string>
     <string name="lift_plans_rest">Rest in seconds (optional)</string>
     <string name="lift_plans_actual_reps">Completed reps</string>
+    <string name="lift_plans_progress">%1$d of %2$d planned sets logged</string>
+    <string name="lift_plans_saved_sets">Recorded sets: %1$d</string>
+    <string name="lift_plans_start_named">Start %1$s</string>
+    <string name="lift_plans_view_sets">View sets</string>
+    <string name="workout_history_title">Workout history</string>
+    <string name="workout_history_all">All</string>
+    <string name="workout_history_strength">Strength</string>
+    <string name="workout_history_activities">Activities</string>
+    <string name="workout_plans_short">Plans</string>
+    <string name="lift_plans_template_count">%1$s · Exercises: %2$d</string>
+    <string name="lift_plans_exercise_count">Exercises: %1$d</string>
+    <string name="lift_plans_empty">No completed strength sets yet</string>
+    <string name="lift_plans_local_source">Local strength log</string>
+    <string name="workout_history_empty_activity">No activity records</string>
+    <string name="workout_history_empty_activity_detail">Add a manual activity or import your activity history.</string>
+    <string name="workout_history_details">Details</string>
+    <string name="workout_live_effort_unavailable">Effort unavailable</string>
+    <string name="lift_plans_pending">Pending sets: %1$d</string>
+    <string name="workout_history_date_duration">%1$s · %2$s</string>
 </resources>

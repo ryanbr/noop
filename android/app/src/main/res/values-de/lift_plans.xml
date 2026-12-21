@@ -29,4 +29,23 @@
     <string name="lift_plans_weight">Gewicht in kg (optional)</string>
     <string name="lift_plans_rest">Pause in Sekunden (optional)</string>
     <string name="lift_plans_actual_reps">Absolvierte Wiederholungen</string>
+    <string name="lift_plans_progress">%1$d von %2$d geplanten Sätzen erfasst</string>
+    <string name="lift_plans_saved_sets">Erfasste Sätze: %1$d</string>
+    <string name="lift_plans_start_named">%1$s starten</string>
+    <string name="lift_plans_view_sets">Sätze ansehen</string>
+    <string name="workout_history_title">Trainingsverlauf</string>
+    <string name="workout_history_all">Alle</string>
+    <string name="workout_history_strength">Kraft</string>
+    <string name="workout_history_activities">Aktivitäten</string>
+    <string name="workout_plans_short">Pläne</string>
+    <string name="lift_plans_template_count">%1$s · Übungen: %2$d</string>
+    <string name="lift_plans_exercise_count">Übungen: %1$d</string>
+    <string name="lift_plans_empty">Noch keine erfassten Krafttrainingssätze</string>
+    <string name="lift_plans_local_source">Lokales Krafttraining</string>
+    <string name="workout_history_empty_activity">Keine Aktivitäten erfasst</string>
+    <string name="workout_history_empty_activity_detail">Füge eine Aktivität manuell hinzu oder importiere deinen Verlauf.</string>
+    <string name="workout_history_details">Details</string>
+    <string name="workout_live_effort_unavailable">Belastung nicht verfügbar</string>
+    <string name="lift_plans_pending">Offene Sätze: %1$d</string>
+    <string name="workout_history_date_duration">%1$s · %2$s</string>
 </resources>

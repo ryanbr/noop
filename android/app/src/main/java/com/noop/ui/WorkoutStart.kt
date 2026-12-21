@@ -186,6 +186,7 @@ private fun StartSportRow(sp: Sport, isSelected: Boolean, onPick: () -> Unit) {
  * (the rich live card stays on Live); otherwise an action row with Start (when a strap is bonded, since
  * a live session needs the strap to stream) beside Add — or just Add when there's no strap.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit, onOpenDevices: () -> Unit) {
     val live by vm.live.collectAsStateWithLifecycle()
@@ -281,24 +282,17 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit, onOpenDevices: () -
             AddWorkoutButton(onAdd, Modifier.weight(1f))
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-            NoopButton(
-                text = stringResource(R.string.l10n_workout_start_start_workout_d0f3f2cd),
-                enabled = false,
-                fullWidth = true,
-                onClick = {},
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+            Text(stringResource(R.string.l10n_workout_start_start_workout_d0f3f2cd), style = NoopType.headline, color = Palette.textPrimary)
             Text(
                 stringResource(R.string.nav_workout_connect_device),
                 style = NoopType.body,
                 color = Palette.textSecondary,
             )
-            NoopButton(
-                text = stringResource(R.string.nav_devices),
-                kind = NoopButtonKind.Secondary,
-                onClick = onOpenDevices,
-            )
-            AddWorkoutButton(onAdd, Modifier.fillMaxWidth(), kind = NoopButtonKind.Primary)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                NoopButton(text = stringResource(R.string.nav_devices), kind = NoopButtonKind.Secondary, onClick = onOpenDevices)
+                AddWorkoutButton(onAdd, kind = NoopButtonKind.Tertiary)
+            }
         }
     }
 

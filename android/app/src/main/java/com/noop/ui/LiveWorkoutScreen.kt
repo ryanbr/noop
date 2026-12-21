@@ -116,7 +116,6 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
     // A scenic Effort-tinted backdrop behind the whole in-exercise screen — the live workout reads as
     // an Effort-world hero, not a flat panel.
     Box(modifier = Modifier.fillMaxSize().background(Palette.surfaceBase)) {
-        ScenicHeroBackground(modifier = Modifier.matchParentSize(), domain = DomainTheme.Effort)
         // #845: the in-exercise content is fixed-height (HR hero + effort gauge + zone rail + stat row +
         // End button). On a tall, content-dense screen it ran PAST the available height: the old layout was a
         // plain fillMaxSize Column with a weighted Spacer pushing End down, so when content overflowed the
@@ -129,8 +128,8 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(Metrics.space16),
+            verticalArrangement = Arrangement.spacedBy(Metrics.space12),
         ) {
             // Header — sport name on the left, a recording-status capsule on the right (glanceable
             // hierarchy parity with the iOS live-workout redesign; the elapsed clock moved to its own
@@ -180,24 +179,22 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                 HeroHeartRate(bpm = bpm, zone = zone)
             }
 
-            // The accumulating Effort — same liveStrain source and 0–21 / 0–100 scale, rendered as a centered
-            // free metric to sit alongside TIME and HEART RATE. Keeps the "of N" scale the iOS redesign dropped.
             val hasEffortData = w.hasLiveStrain
-            if (hasEffortData) {
-                EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale)
+            NoopCard(padding = Metrics.space12) {
+                if (hasEffortData) EffortGauge(liveStrain = w.liveStrain, effortScale = effortScale)
+                else WorkoutAvailabilityText(uiString(R.string.workout_live_effort_unavailable))
             }
 
             // Zone section — the zone label capsule on the header row, the five-segment rail, and the band.
             if (bpm != null) ZoneRail(zone = zone, zoneSet = zoneSet)
 
-            // Live stats grid — avg / peak / effort, from the captured window.
+            // Live stats grid — average and peak HR from the captured window.
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
                 StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_avg_cdc93143), value = if (w.avgHr > 0) "${w.avgHr}" else "—",
                     accent = if (w.avgHr > 0) Palette.metricRose else Palette.textPrimary)
                 StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_peak_c83dbbd3), value = if (w.peakHr > 0) "${w.peakHr}" else "—",
                     accent = if (w.peakHr > 0) Palette.metricRose else Palette.textPrimary)
-                StatTile(modifier = Modifier.weight(1f), label = uiString(R.string.l10n_live_workout_screen_effort_8c974bc6), value = if (hasEffortData) UnitFormatter.effortDisplay(w.liveStrain, effortScale) else "—",
-                    accent = Palette.strainColor(w.liveStrain))
+
             }
 
             // Live GPS distance + average pace for distance sports (#1195). The values are already computed
@@ -356,14 +353,11 @@ private fun EffortGauge(liveStrain: Double, effortScale: EffortScale) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Overline("Effort building", color = Palette.effortColor)
-        CountUpText(
-            value = value,
-            format = { v ->
-                if (effortScale == EffortScale.WHOOP) String.format(java.util.Locale.US, "%.1f", v)
-                else v.toInt().toString()
-            },
-            style = NoopType.number(56f),
-            color = Palette.textPrimary,
+        GlowRing(
+            fraction = (value / outOf).toFloat(), value = value, color = Palette.effortColor,
+            diameter = Metrics.todayGaugeDiameter + Metrics.space24, lineWidth = Metrics.space6,
+            format = { v -> if (effortScale == EffortScale.WHOOP) String.format(java.util.Locale.US, "%.1f", v) else v.toInt().toString() },
+            subtleHalo = true,
         )
         Text(
             uiString(R.string.l10n_live_workout_screen_of_c5e92da0, outOf.toInt()),
