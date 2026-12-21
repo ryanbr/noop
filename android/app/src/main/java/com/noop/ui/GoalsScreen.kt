@@ -70,7 +70,6 @@ internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
     var actionError by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
-    val explanation = rememberMetricExplanationState()
 
     fun change(action: suspend () -> Unit) {
         if (busy) return
@@ -132,7 +131,7 @@ internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
         goals.orEmpty().sortedByDescending(::isTarget).forEach { tracked ->
             androidx.compose.runtime.key(tracked.goal.id) {
                 WorkoutGoalCard(
-                    tracked, now, workouts, workoutsError, busy, explanation,
+                    tracked, now, workouts, workoutsError, busy,
                     focusRequest = focusRequest.takeIf { isTarget(tracked) },
                     onEdit = {
                         actionError = false
@@ -188,7 +187,6 @@ internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
             },
         )
     }
-    MetricExplanationSheet(explanation)
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -199,7 +197,6 @@ private fun WorkoutGoalCard(
     workouts: List<WorkoutRow>?,
     workoutsError: Boolean,
     busy: Boolean,
-    explanation: MetricExplanationState,
     focusRequest: String?,
     onEdit: () -> Unit,
     onPause: () -> Unit,
@@ -212,6 +209,7 @@ private fun WorkoutGoalCard(
         ?: return
     val next = tracked.targets.firstOrNull { it.effectiveAt == current.end.toEpochMilli() }
     val currentProgress = workouts?.let { tracked.progress(current, now, it) }
+    var showMetricDetail by remember { mutableStateOf(false) }
     var historyPage by rememberSaveable { mutableStateOf(0L) }
     val requester = remember { BringIntoViewRequester() }
     var placed by remember { mutableStateOf(false) }
@@ -229,17 +227,12 @@ private fun WorkoutGoalCard(
                     modifier = Modifier.weight(1f).bringIntoViewRequester(requester)
                         .onGloballyPositioned { placed = true },
                 )
-                MetricExplanationAction(
-                    MetricId.SessionCount,
-                    MetricExplanationContext(
-                        method = MetricMethod.Calculated,
-                        source = DisplayText.Resource(R.string.goal_source),
-                        limitation = DisplayText.Resource(R.string.goal_count_rule),
-                        availability = if (currentProgress == null || currentProgress.observed == 0)
-                            MetricAvailability.Missing else MetricAvailability.Available,
-                    ),
-                    explanation,
-                )
+                androidx.compose.material3.TextButton(onClick = { showMetricDetail = true }) {
+                    Text(stringResource(
+                        R.string.metric_explanation_open_detail,
+                        stringResource(R.string.goal_workout_type),
+                    ))
+                }
             }
             GoalText(pluralStringResource(R.plurals.goal_target, target.minimum, target.minimum))
             GoalText(stringResource(R.string.goal_week_zone, weekLabel(current), zone.id))
@@ -286,6 +279,25 @@ private fun WorkoutGoalCard(
                 }
             }
         }
+    }
+    if (showMetricDetail) {
+        MetricReadingDetail(
+            MetricId.SessionCount,
+            MetricExplanationContext(
+                title = DisplayText.Resource(R.string.goal_workout_type),
+                value = currentProgress?.observed?.takeIf { it > 0 }?.let { DisplayText.Dynamic(it.toString()) },
+                period = DisplayText.Resource(R.string.goal_week_zone, listOf(weekLabel(current), zone.id)),
+                method = MetricMethod.Calculated,
+                source = DisplayText.Resource(R.string.goal_source),
+                methodDetail = DisplayText.Resource(R.string.goal_count_rule),
+                availability = if (currentProgress == null || currentProgress.observed == 0)
+                    MetricAvailability.Missing else MetricAvailability.Available,
+                limitation = currentProgress?.takeIf { it.partial }?.let {
+                    DisplayText.Resource(if (it.tracked) R.string.goal_partial else R.string.goal_untracked)
+                },
+            ),
+            onDismiss = { showMetricDetail = false },
+        )
     }
 }
 

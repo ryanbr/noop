@@ -16,6 +16,8 @@ This log distinguishes explicit product direction from proposals that still need
 | PD-08 | Recommendations are deterministic, personalized and offline. | Accepted | Rules execute locally, are reproducible and explain their evidence. |
 | PD-09 | Feature 009 launches with a verified WHOOP import-backed sleep opportunity and personal-baseline activity check-in. | Accepted 2026-12-11 | Use the approved actions and limitation copy with sleep-first ranking. A private evidence snapshot is allowed. Existing records qualify after re-import when the source join is verified. See [Feature 009](../specs/009-daily-recommendations.md). |
 | PD-10 | Follow sleep schedule uses the enabled wind-down plan on all wake days with the phone overrides. When only the phone alarm is enabled, use its selected weekdays. | Accepted 2026-12-13 | Without a plan for the relevant night, use the saved fixed hours or pause guidance notifications and explain why in Settings. |
+| PD-11 | Use the approved Data-Focused Modern / Electric Precision visual direction, with darker green/violet/blue/teal accents and subtle glow. | Accepted 2026-12-17 | Apply shared tokens and components across Today, Health, Workout, Trends and Goals. [Palette](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=5-2). |
+| PD-12 | Health includes at-a-glance Stress and Hydration values where available; Workout emphasizes plans and quick strength logging alongside accessible history and existing activity recording. | Accepted 2026-12-17 | [Health](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-92), [Workout flow](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-2). Preserve existing supported workflows and data semantics. |
 
 ## Proposed architecture decisions
 

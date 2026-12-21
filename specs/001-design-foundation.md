@@ -9,6 +9,16 @@ Establish a token-led Compose design foundation for the redesign while preservin
 - As a user, I can use a coherent dark or light presentation that respects my saved appearance choice.
 - As a user relying on color, larger text or assistive technology, I can distinguish values and states without relying on color alone.
 
+## Approved redesign reference
+
+Follow the accepted [Electric Precision palette](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=5-2)
+and [design system](../docs/DESIGN_SYSTEM.md#approved-visual-direction--2026-12-17).
+Shared tokens define the dark and light palettes, compact cards, circular gauges and restrained
+glow. Feature 004 is the first application of the approved presentation. Preserve saved
+appearance and background/card/chart preferences and apply accessibility behavior through shared
+components. Verify that color and decorative effects do not change metric meaning or control
+availability.
+
 ## Functional requirements
 
 - FR-01: Use Palette/PaletteTokens.kt and Metrics as the only source for colors, typography, spacing and semantic styles; extend existing tokens where gaps exist.

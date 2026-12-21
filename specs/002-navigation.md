@@ -10,6 +10,14 @@ Reshape primary navigation around Today, Health, Workout and Trends, adding Goal
 - As a user, I can still reach existing settings, diagnostics, device and experimental features.
 - As a user, switching tabs preserves useful context.
 
+## Approved navigation presentation
+
+Use the [approved five-tab reference](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-2) with the existing route roster,
+state ownership and Goals eligibility. The default redesigned bottom bar is fixed, has
+clearance for scrollable content, and uses labeled icons and a visible selected treatment.
+Preserve existing saved navigation appearance options. Keep contextual detail destinations,
+More/Settings, connection controls and active session navigation available.
+
 ## Functional requirements
 
 - FR-01: Today is the default landing destination.

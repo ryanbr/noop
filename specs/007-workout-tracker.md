@@ -18,6 +18,37 @@ Strength history import and manual planning are product requirements for Feature
 - As a user moving from Alpha Progression, I can import a local workout-history CSV and review my completed workouts, exercises and sets.
 - As a strength trainee, I can create a named plan with multiple reusable workouts, start one and log the sets I actually complete.
 
+## Approved Workout design · 2026-12-17
+
+The [revised strength-oriented workflow](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-2) replaces the initial visual
+proposal. The existing Workout tab exposes a prominent plan/start/resume entry alongside
+recent source-aware history, activity recording, manual add, filters and import. The approved
+screen references are [Workout hub](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-8), [plans](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-65),
+[plan overview](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-112), [template editor](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-183),
+[active strength log](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-232), [live activity recorder](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-294),
+and [saved strength workout](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=8-341).
+
+- Plans list user-defined names and ordered templates; expose creation, rename, delete,
+  reorder, workout editing and start through existing owners.
+- Template editing shows ordered exercises and explicit set count, rep target/range, optional
+  weight and rest duration. Preserve custom exercise names and actual-versus-target separation.
+- Active strength logging displays recorded versus planned sets, current exercise, exercise
+  switching, actual weight/reps, pending/logged status and explicit finish/discard controls.
+  Reopen an existing draft rather than replacing it. Planned rest duration is contextual.
+- Live activity recording presents the existing elapsed time, verified HR/zone, current
+  effort, average/peak HR and conditional GPS/sensor fields; preserve existing eligibility,
+  pause/resume and end/discard behavior. The ring is visual and must use meaningful bounds
+  or a neutral decorative treatment, not imply a goal or zone progress where none exists.
+- Completed strength history shows performed exercise/set details and existing edit options,
+  provenance and supported stats. Preserve import preview/cancel/duplicate handling and
+  standalone activity history. Plan and history controls remain accessible.
+
+AC-10: compare the full approved UI flow to the existing plan/store/recorder behavior,
+including offline plan logging, empty/active/resume states, editable completed sets,
+history filters, import and unavailable sensors. Verify dark/light, expanded text and
+accessible controls. Retain all AC-01–AC-09 contracts. Timer automation, third-party exercise
+assets, automated progression, RIR and plan generation are outside the approved UI scope.
+
 ## Functional requirements
 
 - FR-01: Workout opens history with a prominent Start Workout action.

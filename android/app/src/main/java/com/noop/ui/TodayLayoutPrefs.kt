@@ -42,10 +42,10 @@ enum class TodaySection(val raw: String, @StringRes val titleRes: Int) {
     companion object {
         fun fromRaw(raw: String?): TodaySection? = entries.firstOrNull { it.raw == raw }
 
-        /** The original, hard-coded section order — the default when the layout isn't customised. The
+        /** Default order for the redesigned Today dashboard when the layout isn't customised. The
          *  journal widget (#656) is last by default, where it was first added, above the data-sources card. */
         val defaultOrder: List<TodaySection> = listOf(
-            HERO, LIVE_SESSION, SYNTHESIS, KEY_METRICS, WORKOUTS, HEART_RATE, RECOVERY_VITALS, YOUR_CARDS,
+            HERO, RECOVERY_VITALS, LIVE_SESSION, SYNTHESIS, KEY_METRICS, WORKOUTS, HEART_RATE, YOUR_CARDS,
             MENSTRUAL_CYCLE, JOURNAL, ADDED_CARDS,
         )
     }
@@ -103,8 +103,12 @@ object TodayLayoutPrefs {
         // Iterate entries (not defaultOrder) so a future enum case accidentally left out of defaultOrder
         // can never be silently hidden; a section without a default index sorts after everything. Twin of
         // the Swift decodeOrder's degraded path; defaultOrder covering every entry is pinned by the tests.
-        fun defIdx(s: TodaySection): Int =
-            TodaySection.defaultOrder.indexOf(s).let { if (it == -1) TodaySection.defaultOrder.size else it }
+        // Preserve the established insertion behavior for incomplete saved layouts.
+        val legacyOrder = listOf(TodaySection.HERO, TodaySection.LIVE_SESSION, TodaySection.SYNTHESIS,
+            TodaySection.KEY_METRICS, TodaySection.WORKOUTS, TodaySection.HEART_RATE,
+            TodaySection.RECOVERY_VITALS, TodaySection.YOUR_CARDS, TodaySection.MENSTRUAL_CYCLE,
+            TodaySection.JOURNAL, TodaySection.ADDED_CARDS)
+        fun defIdx(s: TodaySection): Int = legacyOrder.indexOf(s).let { if (it == -1) legacyOrder.size else it }
         for (missing in TodaySection.entries) {
             if (missing in saved) continue
             val insertAt = saved.indexOfFirst { defIdx(it) > defIdx(missing) }

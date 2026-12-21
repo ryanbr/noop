@@ -2925,4 +2925,6 @@
     <string name="alpha_import_set">Seria %1$d · Powt.: %2$d</string>
     <string name="alpha_import_loaded_set">Seria %1$d · Powt.: %2$d · %3$s %4$s</string>
     <string name="alpha_import_history_error">Nie udało się odczytać zapisanego treningu.</string>
+    <string name="alpha_import_timestamp">%1$s · %2$s</string>
+    <string name="alpha_import_source">Import z Alpha Progression</string>
 </resources>

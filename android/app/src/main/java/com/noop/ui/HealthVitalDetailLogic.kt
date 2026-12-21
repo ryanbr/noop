@@ -7,6 +7,7 @@ import com.noop.analytics.StepsDetailGranularity
 import com.noop.analytics.StepsDetailRange
 import com.noop.analytics.StepsDetailReading
 import com.noop.data.Vo2MaxEstimator
+import com.noop.data.WhoopRepository
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
@@ -21,7 +22,56 @@ internal data class VitalReading(
     val day: String,
     val value: Double,
     val source: String,
+    val isEstimate: Boolean = false,
 )
+
+internal fun vitalDetailMetricId(key: String): MetricId? = when (key) {
+    "recovery" -> MetricId.Recovery
+    "strain" -> MetricId.Effort
+    "rest" -> MetricId.RestScore
+    "hrv" -> MetricId.Hrv
+    "rhr" -> MetricId.RestingHr
+    "resp" -> MetricId.RespiratoryRate
+    "spo2" -> MetricId.Spo2
+    "skin" -> MetricId.SkinTemperature
+    "fitness_age" -> MetricId.FitnessAge
+    "vitality" -> MetricId.Vitality
+    "vo2max_est" -> MetricId.Vo2Max
+    "steps_est" -> MetricId.Steps
+    "active_kcal" -> MetricId.ActiveEnergy
+    else -> null
+}
+
+internal fun vitalDetailExplanation(
+    value: String?,
+    period: String?,
+    unit: String?,
+    baseline: String?,
+    rawSource: String? = null,
+    activeDeviceId: String? = null,
+    estimated: Boolean = false,
+): MetricExplanationContext {
+    val candidate = rawSource == SPO2_CANDIDATE_ATTRIBUTION_SOURCE
+    return MetricExplanationContext(
+        value = value?.let { DisplayText.Dynamic(it) },
+        period = period?.let { DisplayText.Dynamic(it) },
+        unit = unit?.takeIf { it.isNotBlank() }?.let { DisplayText.Dynamic(it) },
+        baseline = baseline?.let { DisplayText.Dynamic(it) },
+        source = rawSource?.let { provenanceDisplayLabel(it, activeDeviceId ?: WhoopRepository.WHOOP_SOURCE) }
+            ?.takeIf { it is DisplayText.Resource },
+        method = when {
+            estimated || candidate -> MetricMethod.Estimated
+            else -> importedMetricExplanationMethod(rawSource)
+        },
+        evidence = MetricMethodEvidence.UnverifiedSpo2.takeIf { candidate },
+        availability = if (value == null) MetricAvailability.Missing else MetricAvailability.Available,
+    )
+}
+
+internal fun importedMetricExplanationMethod(rawSource: String?): MetricMethod? =
+    MetricMethod.Imported.takeIf {
+        rawSource == WhoopRepository.APPLE_HEALTH_SOURCE || rawSource == WhoopRepository.HEALTH_CONNECT_SOURCE
+    }
 
 internal const val VO2_MAX_ATTRIBUTION_PREFIX = "vo2max-estimator:"
 

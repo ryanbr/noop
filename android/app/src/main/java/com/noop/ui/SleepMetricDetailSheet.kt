@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,11 +46,40 @@ internal fun SleepMetricDetailSheetContent(
         buildSleepMetricPoints(days, key, imported, napSleepMinByDay)
     }
     val filteredPoints = remember(allPoints, range) { filterSleepMetricPoints(allPoints, range) }
+    val explanation = rememberMetricExplanationState()
+    val metric = sleepDetailMetricId(key)
+    val latest = filteredPoints.lastOrNull()
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Metrics.space24, vertical = Metrics.space8),
         verticalArrangement = Arrangement.spacedBy(Metrics.space16),
     ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f)) {
+                Overline(stringResource(R.string.nav_sleep))
+                Text(
+                    if (metric == null) spec.title else stringResource(MetricExplanationRegistry[metric].name),
+                    style = NoopType.title2,
+                    color = Palette.textPrimary,
+                )
+                if (latest != null) {
+                    Text(
+                        uiString(R.string.l10n_sleep_screen_as_of_latest_first_726f20bb, latest.first),
+                        style = NoopType.footnote,
+                        color = Palette.textTertiary,
+                    )
+                }
+            }
+            if (metric != null) {
+                MetricExplanationAction(
+                    metric,
+                    vitalDetailExplanation(latest?.let { spec.format(it.second) }, latest?.first, spec.unit, null)
+                        .copy(limitation = DisplayText.Resource(R.string.metric_explanation_sleep_consistency_history)
+                            .takeIf { metric == MetricId.SleepConsistency }),
+                    explanation,
+                )
+            }
+        }
         if (allPoints.size < 2) {
             Text(uiString(R.string.l10n_sleep_screen_not_enough_history_yet_0e2f93b6), style = NoopType.headline, color = Palette.textPrimary)
             Text(
@@ -57,13 +87,7 @@ internal fun SleepMetricDetailSheetContent(
                 style = NoopType.subhead, color = Palette.textSecondary,
             )
             Spacer(Modifier.height(Metrics.space16))
-        } else if (filteredPoints.size < 2) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Overline("Sleep")
-                    Text(spec.title, style = NoopType.title2, color = Palette.textPrimary)
-                }
-            }
+        } else if (latest == null || filteredPoints.size < 2) {
             SegmentedPillControl(
                 items = SleepMetricRange.entries,
                 selection = range,
@@ -75,23 +99,15 @@ internal fun SleepMetricDetailSheetContent(
         } else {
             val values = filteredPoints.map { it.second }
             val dates = filteredPoints.map { it.first }
-            val latest = filteredPoints.last()
             val minV = values.minOrNull() ?: 0.0
             val maxV = values.maxOrNull() ?: 0.0
             val avgV = values.average()
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Overline("Sleep · ${filteredPoints.size} nights")
-                    Text(spec.title, style = NoopType.title2, color = Palette.textPrimary)
-                    Text(uiString(R.string.l10n_sleep_screen_as_of_latest_first_726f20bb, latest.first), style = NoopType.footnote, color = Palette.textTertiary)
-                }
-                Text(
-                    uiString(R.string.l10n_sleep_screen_spec_format_latest_second_spec_unit_18433019, spec.format(latest.second), spec.unit).trim(),
-                    style = NoopType.chartValue,
-                    color = spec.color,
-                )
-            }
+            Text(
+                uiString(R.string.l10n_sleep_screen_spec_format_latest_second_spec_unit_18433019, spec.format(latest.second), spec.unit).trim(),
+                style = NoopType.chartValue,
+                color = spec.color,
+            )
             SegmentedPillControl(
                 items = SleepMetricRange.entries,
                 selection = range,
@@ -147,4 +163,5 @@ internal fun SleepMetricDetailSheetContent(
             Spacer(Modifier.height(Metrics.space8))
         }
     }
+    MetricExplanationSheet(explanation)
 }

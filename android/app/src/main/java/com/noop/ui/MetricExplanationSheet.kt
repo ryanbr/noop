@@ -2,6 +2,7 @@ package com.noop.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -73,7 +75,7 @@ internal fun MetricExplanationAction(
     modifier: Modifier = Modifier,
 ) {
     val opener = remember { FocusRequester() }
-    val name = stringResource(MetricExplanationRegistry[metric].name)
+    val name = context.title?.resolve() ?: stringResource(MetricExplanationRegistry[metric].name)
     IconButton(
         onClick = { state.open(metric, context, opener) },
         modifier = modifier
@@ -129,7 +131,7 @@ internal fun MetricExplanationSheet(
             verticalArrangement = Arrangement.spacedBy(Metrics.space12),
         ) {
             Text(
-                stringResource(entry.name),
+                context.title?.resolve() ?: stringResource(entry.name),
                 Modifier.semantics { heading() },
                 style = NoopType.headline,
             )
@@ -152,9 +154,11 @@ internal fun MetricExplanationSheet(
                 stringResource(R.string.metric_explanation_source),
                 context.source?.resolve() ?: stringResource(R.string.metric_explanation_unknown_source),
             )
+            context.sourceAccessNote?.let { Text(it.resolve(), style = NoopType.body) }
             ExplanationSection(
                 stringResource(R.string.metric_explanation_method),
-                stringResource(context.evidenceFor(selection.metric)?.detail ?: R.string.metric_explanation_unknown_method),
+                context.methodDetail?.resolve()
+                    ?: stringResource(context.evidenceFor(selection.metric)?.detail ?: R.string.metric_explanation_unknown_method),
                 qualifier = context.methodFor(selection.metric)?.let { stringResource(it.label) },
             )
             ExplanationSection(
@@ -183,6 +187,33 @@ internal fun MetricExplanationSheet(
             snapshotFlow { sheetWindow.isWindowFocused }.first { it }
             closeFocus.requestFocus()
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MetricReadingDetail(
+    metric: MetricId,
+    context: MetricExplanationContext,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Palette.surfaceRaised) {
+        val explanation = rememberMetricExplanationState()
+        Column(Modifier.fillMaxWidth().padding(Metrics.space24)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    context.title?.resolve() ?: stringResource(MetricExplanationRegistry[metric].name),
+                    Modifier.weight(1f), style = NoopType.title2, color = Palette.textPrimary,
+                )
+                MetricExplanationAction(metric, context, explanation)
+            }
+            context.value?.let { Text(it.resolve(), style = NoopType.chartValue, color = Palette.textPrimary) }
+            context.period?.let { Text(it.resolve(), style = NoopType.footnote, color = Palette.textSecondary) }
+            context.availability.label?.let {
+                Text(stringResource(it), style = NoopType.body, color = Palette.textSecondary)
+            }
+        }
+        MetricExplanationSheet(explanation)
     }
 }
 
