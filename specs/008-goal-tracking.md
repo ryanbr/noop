@@ -53,7 +53,7 @@ Empty/no-data/paused states
 
 ## Existing reusable components
 
-Palette/Components metric cards and progress indicators only when a verified denominator exists; existing metric selectors, date and source model patterns. No functioning goal model is verified.
+Palette/Components metric cards and progress indicators only when a verified denominator exists; existing metric selectors, date and source model patterns. The accepted initial workflow below provides the goal model and source contract. The redesign reuses it.
 
 ## Affected source files
 
@@ -128,7 +128,8 @@ This contract implements [FR-007](../docs/REQUIREMENTS.md#fr-007--personal-goal-
 | AC-02 | Compose assertions for workout count unit, user target, displayed week and accessible explanation; inspect both themes and large text. |
 | AC-03 | JVM cases for imports, duplicate history, exact start/end boundaries, DST, empty or partial periods, and met/missed outcomes; seeded Demo and empty-record walkthrough. |
 | AC-04 | Room migration from the preceding schema, DAO transactions and restart, Android backup round-trip, and review of the Apple and settings whitelist contracts. |
-| AC-05 | Navigation test pins the current four tabs until AC-01 through AC-04 pass; verify Goals routing when enabled. |
+| AC-05 | Initial four-tab gate evidence and final five-tab navigation tests; verify Goals and notification-target routing on the redesigned screen. |
+| AC-06 | Seeded Demo Compose flow verifies grouped active and paused goals, known-target progress ring and text, saved count and remaining amount, source and saved zone, empty and partial states, previous-week navigation and all management actions. Inspect dark, light and 150% font captures; obtain visual approval. |
 
 Before merge, run the full Android JVM suite, assemble both debug flavors and record independent
 review of the implemented diff. Keep Demo screenshots in the ignored android/captures directory.

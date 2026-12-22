@@ -91,6 +91,17 @@ object Palette {
     /** Choose readable text for the active user-selected accent, including custom colors. */
     val textOnAccent: Color
         get() = if (accent.luminance() > 0.179f) Color.Black else Color.White
+    /** Accent text on a card, including a card made transparent by the user's surface preference. */
+    val accentTextOnRaised: Color
+        get() {
+            val foreground = accent
+            val luminance = foreground.luminance()
+            val readable = listOf(surfaceRaised, surfaceBase).all { surface ->
+                val background = surface.luminance()
+                (maxOf(luminance, background) + 0.05f) / (minOf(luminance, background) + 0.05f) >= 4.5f
+            }
+            return if (readable) foreground else textPrimary
+        }
     val accentHover get() = when (AccentPrefs.color) {
         AccentColor.MINT -> active.accentHover
         AccentColor.WHOOP_BLUE -> if (isLight) Color(0xFF3A6FC0) else Color(0xFF8FBEEC)

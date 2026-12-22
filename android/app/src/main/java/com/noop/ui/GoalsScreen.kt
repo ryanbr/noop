@@ -6,13 +6,17 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,10 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.room.invalidationTrackerFlow
+import com.noop.BuildConfig
 import com.noop.R
 import com.noop.data.GoalProgress
 import com.noop.data.GoalResult
@@ -111,9 +120,25 @@ internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
         }
     }
 
-    ScreenScaffold(title = stringResource(R.string.nav_goals)) {
+    val live by vm.live.collectAsState()
+    ScreenScaffold(
+        title = stringResource(R.string.nav_goals),
+        topPadding = Metrics.space12,
+        rowSpacing = Metrics.space12,
+        horizontalPadding = Metrics.space16,
+    ) {
+        Text(
+            listOfNotNull(
+                stringResource(R.string.trends_demo_source).takeIf { BuildConfig.ENABLE_DEMO },
+                stringResource(if (live.connected) R.string.health_overview_connected else R.string.health_overview_offline),
+            ).joinToString(" · "),
+            style = NoopType.caption,
+            color = Palette.textSecondary,
+        )
         NoopButton(
             stringResource(R.string.goal_create),
+            leadingIcon = Icons.Filled.Add,
+            fullWidth = true,
             enabled = goals != null && !storeError && !busy,
             onClick = {
                 actionError = false
@@ -121,15 +146,24 @@ internal fun GoalsScreen(vm: AppViewModel, focusRequest: String? = null) {
             },
         )
         when {
-            storeError -> GoalText(stringResource(R.string.goal_load_error))
-            goals == null -> GoalText(stringResource(R.string.goal_loading))
-            goals.orEmpty().isEmpty() -> GoalText(stringResource(R.string.goal_empty))
+            storeError -> DesignStateMessage(DesignMessageKind.Error, stringResource(R.string.goal_load_error))
+            goals == null -> DesignStateMessage(DesignMessageKind.Loading, stringResource(R.string.goal_loading))
+            goals.orEmpty().isEmpty() -> DesignStateMessage(DesignMessageKind.Empty, stringResource(R.string.goal_empty))
         }
-        if (actionError) GoalText(stringResource(R.string.goal_save_error))
+        if (actionError) DesignStateMessage(DesignMessageKind.Error, stringResource(R.string.goal_save_error))
         fun isTarget(tracked: TrackedWorkoutGoal): Boolean =
             target != null && target.goalId == tracked.goal.id && target.createdAt == tracked.goal.createdAt
-        goals.orEmpty().sortedByDescending(::isTarget).forEach { tracked ->
+        val ordered = goals.orEmpty().sortedWith(compareBy<TrackedWorkoutGoal> { it.paused }.thenByDescending(::isTarget))
+        ordered.forEachIndexed { index, tracked ->
             androidx.compose.runtime.key(tracked.goal.id) {
+                if (index == 0 || ordered[index - 1].paused != tracked.paused) {
+                    Text(
+                        stringResource(if (tracked.paused) R.string.goal_paused_section else R.string.goal_active_section),
+                        style = NoopType.headline,
+                        color = Palette.textPrimary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 WorkoutGoalCard(
                     tracked, now, workouts, workoutsError, busy,
                     focusRequest = focusRequest.takeIf { isTarget(tracked) },
@@ -219,29 +253,23 @@ private fun WorkoutGoalCard(
 
     NoopCard(tint = Palette.accent.takeIf { focusRequest != null }) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.goal_workout_type),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Palette.textPrimary,
-                    modifier = Modifier.weight(1f).bringIntoViewRequester(requester)
-                        .onGloballyPositioned { placed = true },
-                )
-                androidx.compose.material3.TextButton(onClick = { showMetricDetail = true }) {
-                    Text(stringResource(
-                        R.string.metric_explanation_open_detail,
-                        stringResource(R.string.goal_workout_type),
-                    ))
-                }
-            }
+            Text(
+                stringResource(R.string.goal_workout_type),
+                style = NoopType.headline,
+                color = Palette.textPrimary,
+                modifier = Modifier.bringIntoViewRequester(requester)
+                    .onGloballyPositioned { placed = true },
+            )
             GoalText(pluralStringResource(R.plurals.goal_target, target.minimum, target.minimum))
-            GoalText(stringResource(R.string.goal_week_zone, weekLabel(current), zone.id))
+            GoalText(weekLabel(current))
             if (tracked.paused) GoalText(stringResource(R.string.goal_paused))
             when {
-                currentProgress != null -> GoalProgressDetails(currentProgress, showTarget = false)
+                currentProgress != null -> CurrentGoalProgress(currentProgress, tracked.paused)
                 workoutsError -> GoalText(stringResource(R.string.goal_workout_load_error))
                 else -> GoalText(stringResource(R.string.goal_loading))
             }
+            HorizontalDivider(color = Palette.hairline)
+            GoalText(stringResource(R.string.goal_source_zone, stringResource(R.string.goal_source), zone.id))
             next?.let { pending ->
                 val label = pluralStringResource(R.plurals.goal_target, pending.minimum, pending.minimum)
                 GoalText(stringResource(R.string.goal_next_target, label))
@@ -258,6 +286,11 @@ private fun WorkoutGoalCard(
                 NoopButton(stringResource(R.string.goal_delete), kind = NoopButtonKind.Secondary, enabled = !busy, onClick = onDelete)
             }
 
+            NoopButton(
+                stringResource(R.string.metric_explanation_open_detail, stringResource(R.string.goal_workout_type)),
+                kind = NoopButtonKind.Tertiary,
+                onClick = { showMetricDetail = true },
+            )
             val historyWeek = current.copy(monday = current.monday.minusWeeks(historyPage))
             if (historyPage > 0 && workouts != null && historyWeek.monday >= first.monday) {
                 GoalText(weekLabel(historyWeek))
@@ -302,10 +335,69 @@ private fun WorkoutGoalCard(
 }
 
 @Composable
+private fun CurrentGoalProgress(progress: GoalProgress, paused: Boolean) {
+    if (paused) {
+        GoalProgressDetails(progress, showTarget = false)
+        return
+    }
+    val details: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+            GoalProgressDetails(progress, showTarget = false)
+            if (progress.open && progress.observed > 0 && progress.tracked) {
+                val remaining = (progress.minimum - progress.observed).coerceAtLeast(0)
+                Text(
+                    if (remaining == 0) stringResource(R.string.goal_met)
+                    else pluralStringResource(R.plurals.goal_remaining, remaining, remaining),
+                    style = NoopType.body,
+                    color = Palette.accentTextOnRaised,
+                )
+            }
+        }
+    }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+            if (progress.minimum > 0) GoalProgressRing(progress)
+            details()
+        }
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (progress.minimum > 0) GoalProgressRing(progress)
+            Box(Modifier.weight(1f)) { details() }
+        }
+    }
+}
+
+@Composable
+private fun GoalProgressRing(progress: GoalProgress) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.clearAndSetSemantics {}) {
+        GlowRing(
+            fraction = progress.observed.toFloat() / progress.minimum,
+            value = progress.observed.toDouble(),
+            color = Palette.accent,
+            diameter = Metrics.todayGaugeDiameter,
+            lineWidth = Metrics.space6,
+            showsLabel = false,
+            subtleHalo = true,
+        )
+        // The text column carries the complete reading at every font scale.
+        if (LocalDensity.current.fontScale <= 1.3f && progress.observed in 1..999 && progress.minimum <= 999) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(progress.observed.toString(), style = NoopType.display(28f), color = Palette.textPrimary)
+                Text(stringResource(R.string.goal_ring_target, progress.minimum), style = NoopType.caption, color = Palette.textSecondary)
+            }
+        }
+    }
+}
+
+@Composable
 private fun GoalProgressDetails(progress: GoalProgress, showTarget: Boolean) {
     if (showTarget) GoalText(pluralStringResource(R.plurals.goal_target, progress.minimum, progress.minimum))
     if (progress.observed > 0) {
-        GoalText(pluralStringResource(R.plurals.goal_observed, progress.observed, progress.observed))
+        Text(pluralStringResource(R.plurals.goal_observed, progress.observed, progress.observed),
+            style = NoopType.headline, color = Palette.textPrimary)
     }
     if (progress.open) GoalText(stringResource(R.string.goal_in_progress))
     if (progress.partial) GoalText(stringResource(if (progress.tracked) R.string.goal_partial else R.string.goal_untracked))

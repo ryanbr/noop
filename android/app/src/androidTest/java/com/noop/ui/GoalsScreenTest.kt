@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.noop.BuildConfig
@@ -78,6 +80,8 @@ class GoalsScreenTest {
             compose.onNodeWithText("Minimum workouts").performTextReplacement("73")
             compose.onNodeWithText("Save").performClick()
             awaitText("Target · at least 73 workouts per week")
+            compose.onNodeWithText("Active goals").assertExists()
+            compose.onNodeWithText("Source: Workout history · ${ZoneId.systemDefault().id}").assertExists()
             compose.onNodeWithText("No qualifying workout records").performScrollTo().assertIsDisplayed()
             capture("008-dark-empty.png")
 
@@ -89,6 +93,7 @@ class GoalsScreenTest {
                 row
             }
             awaitText("1 saved workout counted")
+            compose.onNodeWithText("72 remaining").assertExists()
             compose.onNodeWithText("1 saved workout counted").performScrollTo().assertIsDisplayed()
             val goalTitle = context.getString(R.string.goal_workout_type)
             val detailLabel = context.getString(R.string.metric_explanation_open_detail, goalTitle)
@@ -99,10 +104,15 @@ class GoalsScreenTest {
             compose.onNodeWithText(context.getString(R.string.goal_count_rule)).assertExists()
             compose.onNodeWithText(context.getString(R.string.metric_explanation_close)).performClick()
             compose.onNodeWithContentDescription(infoLabel).assertExists()
-            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            pressBack()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithContentDescription(infoLabel).fetchSemanticsNodes().isEmpty()
+            }
             compose.onNodeWithText(detailLabel).assertExists()
-            compose.onNodeWithContentDescription(infoLabel).assertDoesNotExist()
             capture("008-dark-progress.png")
+            compose.runOnIdle { appearance.value = AppearanceMode.LIGHT }
+            compose.waitUntil(5_000) { Palette.isLight }
+            capture("008-light-progress.png")
             val progressNode = compose.onNodeWithText("1 saved workout counted")
             val defaultHeight = progressNode.fetchSemanticsNode().boundsInRoot.height
             compose.runOnIdle {
@@ -120,6 +130,15 @@ class GoalsScreenTest {
             awaitText("Next week · Target · at least 74 workouts per week")
             compose.onNodeWithText("Pause").performScrollTo().performClick()
             awaitText("Goal paused")
+            compose.onNodeWithText("Paused goals").assertExists()
+            compose.onNodeWithText("72 remaining").assertDoesNotExist()
+            capture("008-light-large-paused.png")
+            compose.runOnIdle {
+                appearance.value = AppearanceMode.DARK
+                fontScale.floatValue = 1f
+            }
+            compose.onNodeWithText("Goal paused").performScrollTo().assertIsDisplayed()
+            capture("008-dark-paused.png")
             compose.onNodeWithText("Resume").performScrollTo().performClick()
             awaitText("Pause")
 
@@ -133,6 +152,54 @@ class GoalsScreenTest {
                 store.goals.first().filter { it.goal.id !in originalIds }.forEach { store.delete(it.goal.id) }
                 workout?.let { db.whoopDao().deleteWorkoutByKey(it.deviceId, it.startTs, it.sport) }
             }
+        }
+    }
+
+    @Test
+    fun groupsActiveAndPausedGoalsAndRetainsHistory() {
+        assumeTrue(BuildConfig.ENABLE_DEMO)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = WhoopDatabase.get(context)
+        val store = GoalStore(db)
+        val zone = ZoneId.of("Europe/Berlin")
+        val now = Instant.now()
+        val originalIds = runBlocking {
+            DemoSeeder.seedIfEmpty(WhoopRepository.from(context), context)
+            store.goals.first().map { it.goal.id }.toSet()
+        }
+        val appearance = mutableStateOf(AppearanceMode.DARK)
+        try {
+            runBlocking {
+                store.create(3, now.minusSeconds(8 * 86400), zone)
+                store.create(1, now, zone)
+                val pausedId = store.goals.first().first { it.goal.id !in originalIds && it.goal.createdAt == now.toEpochMilli() }.goal.id
+                store.setPaused(pausedId, true, now)
+            }
+            compose.setContent {
+                NoopTheme(appearance.value) { AppRoot() }
+            }
+            val goalTab = hasText("Goals") and hasClickAction()
+            compose.waitUntil(15_000) { compose.onAllNodes(goalTab).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(goalTab).performClick()
+            awaitText("Active goals")
+            awaitText("Paused goals")
+            awaitText("View previous week")
+            compose.onNodeWithText("Target · at least 3 workouts per week").performScrollTo().assertIsDisplayed()
+            capture("008-dark-active-group.png")
+            compose.onNodeWithText("Resume").performScrollTo().assertIsDisplayed()
+            capture("008-dark-paused-group.png")
+            compose.onNodeWithText("View previous week").performScrollTo().performClick()
+            awaitText("Newer week")
+            compose.onNodeWithText("Newer week").performScrollTo().performClick()
+            awaitText("View previous week")
+            compose.runOnIdle { appearance.value = AppearanceMode.LIGHT }
+            compose.waitUntil(5_000) { Palette.isLight }
+            compose.onNodeWithText("Active goals").performScrollTo().assertIsDisplayed()
+            capture("008-light-active-group.png")
+            compose.onNodeWithText("Resume").performScrollTo().assertIsDisplayed()
+            capture("008-light-paused-group.png")
+        } finally {
+            runBlocking { store.goals.first().filter { it.goal.id !in originalIds }.forEach { store.delete(it.goal.id) } }
         }
     }
 

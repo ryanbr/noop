@@ -35,10 +35,14 @@ class DesignFoundationTokensTest {
                 for (accent in AccentColor.entries) {
                     AccentPrefs.setColor(context, accent)
                     assertContrastAtLeast(Palette.textOnAccent, Palette.accent, 4.5f)
+                    assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceRaised, 4.5f)
+                    assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceBase, 4.5f)
                 }
                 AccentPrefs.setCustomHex(context, "#0000FF")
                 AccentPrefs.setColor(context, AccentColor.CUSTOM)
                 assertContrastAtLeast(Palette.textOnAccent, Palette.accent, 4.5f)
+                assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceRaised, 4.5f)
+                assertContrastAtLeast(Palette.accentTextOnRaised, tokens.surfaceBase, 4.5f)
             }
         } finally {
             AccentPrefs.setColor(context, originalAccent)
