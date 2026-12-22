@@ -126,6 +126,8 @@ Sleep ranks first when both rules match because its action addresses a directly 
 | AC-04 | Review dependency and schema diffs and trace the call path for disk reads confined to existing owners and no evaluator network, SDK/client, BLE or writes. Compare existing score, sleep and readiness outputs on identical regression fixtures. Run focused JVM tests, then full Android JVM tests and both debug builds per DEVELOPMENT.md. |
 | AC-05 | Seed separate Demo profiles for sleep-only, activity-only, both signals competing for one card, stale, empty or missing, conflicting source/flags and complete no-match. DemoSeeder already creates dated sleep and daily rows and imported-style need; add controlled scenario fixtures with fixed wake times instead of relying on the default seed's wall clock or random distribution. Prove the same eligible output after a cold launch in airplane mode, and an explicit insufficient-data state on empty offline launch. Verify transitions at rollover and after local data changes. Inspect both themes, large text, focus and TalkBack on the emulator. Save evidence under ignored `android/captures/009/`. |
 
+**2026-12-22 acceptance scope:** The product owner waived the TalkBack walkthrough for Feature 009. Both themes, enlarged text, keyboard focus, controlled offline scenarios and the rollover and local-data transitions remain required.
+
 ### Product review before implementation
 
 - U-03. Approve an import-backed start with a narrow, source-verified activity rule. Some users with strap-only data may initially receive the insufficient-data state. Expanding sleep eligibility to NOOP-computed durations or a locally estimated need requires an explicit evidence and wording decision.

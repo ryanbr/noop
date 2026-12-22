@@ -252,8 +252,13 @@ class HomeLocalizationTest(unittest.TestCase):
 
     def test_android_home_score_labels_and_empty_states_fit_localized_copy(self) -> None:
         source = (ROOT / "android/app/src/main/java/com/noop/ui/TodayScreen.kt").read_text(encoding="utf-8")
-        self.assertIn("text = domainLabel.uppercase()", source)
-        self.assertIn(".padding(horizontal = Metrics.space16)", source)
+        # The approved score row uses title-case localized labels and a centered,
+        # wrapping column with room for its trailing chevron.
+        cell = source.split("val domainLabel = uiString(", 1)[1].split("private fun HeroScoreVessel(", 1)[0]
+        self.assertIn("text = domainLabel,", cell)
+        self.assertIn(".fillMaxWidth().padding(horizontal = Metrics.space14)", cell)
+        self.assertIn("textAlign = androidx.compose.ui.text.style.TextAlign.Center", cell)
+        self.assertNotIn("maxLines = 1", cell.split("if (caption != null)", 1)[0])
         self.assertIn("minScale = 0.7f", source)
         self.assertIn("private fun RingNoData(diameter: Dp)", source)
         self.assertIn("maxLines = 2", source)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="metric_explanation_open_detail">Voir les détails de %1$s</string>
+    <string name="metric_explanation_weight_import">Données de santé importées</string>
+    <string name="metric_explanation_charge_input_provider">Fournisseur des données utilisées pour ce score : %1$s</string>
+    <string name="metric_explanation_readiness_method">NOOP combine les signaux disponibles de variabilité de la fréquence cardiaque, de fréquence cardiaque au repos et de fréquence respiratoire avec la charge d’entraînement récente et sa variation.</string>
+</resources>

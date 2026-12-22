@@ -173,7 +173,7 @@ class NotificationRecoveryDeviceTest {
         assertTrue(alerts().isEmpty())
     }
 
-    private fun verifyExistingAlarms() {
+    private suspend fun verifyExistingAlarms() {
         val store = SmartAlarmStore.from(app)
         val alarm = checkNotNull(app.getSystemService(AlarmManager::class.java))
         val now = Instant.now().atZone(ZoneId.systemDefault())
@@ -183,8 +183,18 @@ class NotificationRecoveryDeviceTest {
         try {
             val deadline = checkNotNull(SmartAlarmScheduler.arm(app, store))
             assertEquals(deadline, alarm.nextAlarmClock?.triggerTime)
+            // NotificationManager posts asynchronously. Clear any notice left by a previous
+            // run, then wait for the fresh reminder before asserting its channel.
+            manager.activeNotifications.filter { it.notification.channelId == WindDownScheduler.CHANNEL_ID }
+                .forEach { manager.cancel(it.tag, it.id) }
+            withTimeout(5_000) {
+                while (manager.activeNotifications.any { it.notification.channelId == WindDownScheduler.CHANNEL_ID }) delay(50)
+            }
             WindDownScheduler.fireNotification(app)
-            val notice = manager.activeNotifications.single { it.notification.channelId == WindDownScheduler.CHANNEL_ID }
+            val notice = withTimeout(5_000) {
+                while (manager.activeNotifications.none { it.notification.channelId == WindDownScheduler.CHANNEL_ID }) delay(50)
+                manager.activeNotifications.single { it.notification.channelId == WindDownScheduler.CHANNEL_ID }
+            }
             manager.cancel(notice.tag, notice.id)
         } finally {
             SmartAlarmScheduler.cancel(app, store)

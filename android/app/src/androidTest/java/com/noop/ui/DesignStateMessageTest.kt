@@ -1,6 +1,7 @@
 package com.noop.ui
 
 import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,7 +20,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -42,7 +43,7 @@ class DesignStateMessageTest {
         SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun stateMessageExposesContentAndActionInBothThemes() {
@@ -123,6 +124,11 @@ class DesignStateMessageTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.setInTouchMode(false)
         try {
+            // A preceding touch test can leave Compose in touch input mode even after
+            // the Activity gets window focus. Enter keyboard mode with a real Tab.
+            composeRule.waitUntil(5_000) { composeRule.activity.hasWindowFocus() }
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+            composeRule.waitUntil(5_000) { !composeRule.activity.window.decorView.isInTouchMode }
             previous.performSemanticsAction(SemanticsActions.RequestFocus)
             previous.assertIsFocused()
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)

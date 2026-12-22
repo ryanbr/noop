@@ -58,6 +58,8 @@ class DailyGuidanceNotificationTest {
             instrumentation.uiAutomation.grantRuntimePermission(app.packageName, permission)
         }
         val repository = WhoopRepository.from(app)
+        // Seed the shared Demo fixture using the device calendar before changing the test clock.
+        runBlocking { DemoSeeder.seedIfEmpty(repository, app) }
         val manager = checkNotNull(app.getSystemService(NotificationManager::class.java))
         val settings = GuidanceNotificationSettings.from(app)
         val category = GuidanceCategory.DailyGuidance
@@ -91,7 +93,6 @@ class DailyGuidanceNotificationTest {
             val end = Instant.ofEpochSecond(actualNow.epochSecond - 3_600)
             val night = Night(source, day, start, end, 390.0, 480.0, null, null)
             val posted = runBlocking {
-                DemoSeeder.seedIfEmpty(repository, app)
                 val session = SleepSession(source, start.epochSecond, end.epochSecond)
                 syntheticSession = session
                 repository.upsertSleepSessions(listOf(session))

@@ -206,12 +206,14 @@ class DailyTrendCardTest {
 
     @Test
     fun seededReadoutsMatchStoredDemoReadings() {
-        val today = LocalDate.now()
+        assumeTrue(BuildConfig.ENABLE_DEMO)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val repo = WhoopRepository.from(context)
         val seed = runBlocking {
             DemoSeeder.seedIfEmpty(repo, context)
             val rows = repo.daysMerged("my-whoop")
+            // Demo seeding is intentionally one-time; its latest stored date can precede today.
+            val today = LocalDate.parse(rows.maxOf { it.day })
             val rest = repo.resolvedSeries(
                 "sleep_performance", "my-whoop", today.minusDays(6).toString(), today.toString(),
             ).points
@@ -220,6 +222,7 @@ class DailyTrendCardTest {
             Triple(rows, rest, storedRest)
         }
         val (rows, rest, storedRest) = seed
+        val today = LocalDate.parse(rows.maxOf { it.day })
         val latest = rows.single { it.day == today.toString() }
         val selection = mutableStateOf(DailyTrendMetric.Charge to EffortScale.HUNDRED)
         fun unit(metric: DailyTrendMetric, scale: EffortScale) = when (metric) {
