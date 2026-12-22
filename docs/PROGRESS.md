@@ -13,7 +13,7 @@ Existing NOOP capabilities remain the baseline for each feature.
 | [005 Health overview](../specs/005-health-overview.md) | Accepted on `codex/005-health-overview` | AC-01–AC-05 passed; 6,829 JVM cases, both APKs, 17 connected tests, fixture walkthroughs, physical smoke test and independent review. | Final APK installed on the phone; repeat physical UI walkthrough unavailable after USB disconnect. Today physical acceptance remains separate. | Coordinate integration with 003/004; retain the separate Today physical gate. |
 | [006 Trends](../specs/006-trends.md) | In review on `codex/006-trends` | Product owner visually approved. Full JVM, both APKs, connected production and fixture checks, source checks and independent review passed. | Spoken TalkBack/Close–Back walkthrough remains pending. | Review the PR and complete the outstanding TalkBack observation. |
 | [007 Workout tracker](../specs/007-workout-tracker.md) | Accepted on 2026-12-21. | Full JVM regression 6,829 cases (six existing skips), both debug APKs, five API 34 connected tests, independent source review, seven screen captures, both-theme 130% walkthrough, offline Alpha import and physical WHOOP 5.0/MG presentation checks passed. | User approved the visual implementation and authorized commit and push. | See final 007 redesign evidence below. |
-| [008 Goal tracking](../specs/008-goal-tracking.md) | Planned | Pending | 001–003, Health/Trends context and decisions on goal semantics, schema and backup | Resolve goal types, periods and persistence/backup requirements. |
+| [008 Goal tracking](../specs/008-goal-tracking.md) | Accepted | AC-01–AC-06 passed, including focused/full JVM, both debug APKs, connected Goals/navigation/notification/backup/restart checks, source hygiene, independent review and product-owner visual approval. | None for the accepted redesign. | Await integration of the approved feature branch. |
 | [009 Daily recommendations](../specs/009-daily-recommendations.md) | In review | Final Full JVM suite, both debug APKs and four offline API 34 connected tests passed. Independent review completed. | Standalone Today walkthrough blocked by emulator ANRs. Existing WHOOP imports require re-import to populate guidance. 008 is optional for future work only. | Repeat the seeded Demo and empty Full Today walkthrough on a responsive emulator before acceptance. |
 | [010 Intelligent notifications](../specs/010-intelligent-notifications.md) | Integrated on `main` in [PR #15](https://github.com/kravalli/proactive_noop/pull/15) at `ea43096b`. | Both debug APKs, Full JVM suite, focused API 34 checks, independent review and the continuous offline Samsung reboot/Doze check passed. | 008 and 009 are integrated. Follow sleep schedule follows PD-10. | No open integration work. Resume Feature 003, the next unfinished roadmap dependency. |
 
@@ -1419,3 +1419,57 @@ The shared sheet's automated Close/Back focus assertions passed, and the accessi
 reading order, selected and disabled control states, and a Previous-reading update. The spoken
 announcement and TalkBack-specific dialog restoration still require direct observation. Feature 006
 remains in review until that verification is recorded.
+
+
+## Feature 008 Goals redesign (2026-12-22)
+
+The `codex/008-goal-tracking` worktree starts from completed Trends revision `ed0974d8`.
+The [approved Goals design](https://www.figma.com/design/hSIAbG1BxiklIV8Pg7asXc?node-id=6-294)
+and shared palette guide the presentation. The implementation retains the existing GoalStore,
+weekly calculation, saved goal zone, next-week target versions, history, explanation and navigation.
+It groups active and paused goals, uses the shared ring for a known minimum and source-aware text,
+and stacks progress at enlarged text. The ring track is neutral when there are no qualifying records.
+No database, backup, analytics or BLE behavior changes are required.
+
+The initial AC-01–AC-05 acceptance evidence remains above, and the redesign regression and AC-06 map
+are in [the feature spec](../specs/008-goal-tracking.md#verification-map). The independent reviewer
+`/root/review` checked the final Android diff `f0aa2029bd2829711b22c540fe4219826060e611` against
+`ed0974d8` and found no remaining code blockers. The final contrast review measured the original
+light accent on white at 3.55:1. The shared `Palette.accentTextOnRaised` role keeps the chosen accent
+when it meets 4.5:1 on both the raised and canvas surfaces and falls back to primary text otherwise.
+The token regression test verifies both appearances and the supported accent choices.
+
+Windows/JDK 17 verification uses the sequential `android/captures/008-redesign/verify.ps1` script
+with per-step timestamped logs and `status.txt`. The initial after-branch-switch run recompiled the
+app and tests. The Kotlin report warning intercepted by Windows PowerShell was resolved by running
+PowerShell 7; a missing Room export on the subsequent incremental KSP run was recovered with
+`-Pksp.incremental=false` for local verification. The final focused run covered 27 tests, and the
+full Full JVM suite passed with 6,829 tests, six existing skips, zero failures or errors. Full and
+Demo debug APKs assembled and the Demo instrumentation APK installed. API 34 emulator runs used
+seeded data, airplane mode and Wi-Fi off. An initial process-bind timeout and System UI ANR were
+diagnosed from Android exit information and the error dialog; releasing idle build processes,
+rebooting the AVD and restarting its failed System UI recovered the emulator. The existing nested
+explanation Close and Back flow passed without a shared sheet implementation change.
+
+| Criterion | Result | Final evidence |
+| --- | --- | --- |
+| AC-01 | Pass | Three executed Goals UI scenarios include create/validation, edit effective next week, pause/resume/delete, grouped history and explanation Close/Back. Separate stage/verify launches confirmed persistence across force-stop. |
+| AC-02 | Pass | Source zone, week range, user minimum/count and explanatory counting rule verified in Demo. The same test checks 150% font scaling and the palette test covers contrast. |
+| AC-03 | Pass | Existing GoalProgressTest and GoalPersistenceTest passed; the late positive-duration history write updated the open goal from no qualifying records to one. The grouped fixture exercises active and paused coverage and previous-week navigation. |
+| AC-04 | Pass | Full JVM migration/schema and settings codec regressions passed. The opt-in `goalBackup=true` Demo instrumentation round trip restored targets/intervals and verified saved workout count unchanged. No new schema or backup keys. |
+| AC-05 | Pass | Initial goal workflow gate remains satisfied. BottomBarTabsTest, MoreNavigationContractTest, four connected PrimaryNavigationTest cases and cold/warm notification focus test passed. |
+| AC-06 | Pass | Connected dark, light and 150% workflows passed. Final production captures were inspected for active/paused groups, known-denominator arc, empty and partial states, source/zone, remaining amount and reachable controls. The product owner approved the presented captures on 2026-12-22. |
+
+The final sequential run started at 10:23:52 local time and exited 0 at 10:38:22. Detached-doc-comment
+and localization checks passed, and both dark/light and enlarged-text captures were inspected. The
+emulator's original airplane mode and Wi-Fi settings were restored.
+
+Final visual evidence in ignored `android/captures/008-redesign/`:
+`008-dark-active-group.png`, `008-dark-paused-group.png`, `008-light-active-group.png`,
+`008-light-paused-group.png`, `008-light-large-progress.png`, `008-light-large-paused.png`,
+`008-dark-empty.png`, `008-primary-tab.png`, and `008-restarted.png`. The test targets are intentionally
+varied to demonstrate a realistic weekly minimum and a large target, and recorded counts come from
+retained Workout history. Physical strap verification is N/A for presentation-only changes.
+The product owner approved the final presentation and authorized committing and pushing Feature 008
+on 2026-12-22. AC-01–AC-06 are passed and the redesign is accepted. The implementation commit
+`fd3ec451` was pushed to `origin/codex/008-goal-tracking` and the remote revision was verified.

@@ -1349,6 +1349,8 @@ fun ScreenScaffold(
     // the screen on plain canvas (the "sky doesn't reach the lower cards" report on the vital
     // details). Defaulted, so every existing caller is byte-for-byte untouched.
     fullBleedBackground: Boolean = false,
+    horizontalPadding: Dp = 28.dp,
+    rowSpacing: Dp = Metrics.screenRowSpacing,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The scrolling content column. Its OUTER modifier differs by path: with no topBackground it is the
@@ -1371,14 +1373,14 @@ fun ScreenScaffold(
                 // backdrop paints behind and around the glass, while the scrolling content still stops
                 // clear of the bar. Zero when the overlay is off, so the slot layout is untouched.
                 .padding(
-                    start = 28.dp,
-                    end = 28.dp,
+                    start = horizontalPadding,
+                    end = horizontalPadding,
                     top = topPadding,
                     bottom = 28.dp + BottomBarStyleStore.barHeightForContent(),
                 ),
             // #765: one shared inter-card spacing token (was a bare `20.dp`), so the eager + lazy scaffolds
             // and every screen through them keep the SAME uniform gap between top-level cards.
-            verticalArrangement = Arrangement.spacedBy(Metrics.screenRowSpacing),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             // Compact top bar: an optional LEADING action (e.g. the Today profile avatar, mirroring iOS's
             // avatar-leading header), the screen title/subtitle, then an optional trailing action (e.g. the

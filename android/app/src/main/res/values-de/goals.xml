@@ -42,4 +42,12 @@
         <item quantity="one">%d gespeichertes Training gezählt</item>
         <item quantity="other">%d gespeicherte Trainings gezählt</item>
     </plurals>
+    <string name="goal_active_section">Aktive Ziele</string>
+    <string name="goal_paused_section">Pausierte Ziele</string>
+    <string name="goal_source_zone">Quelle: %1$s · %2$s</string>
+    <string name="goal_ring_target">/ %d</string>
+    <plurals name="goal_remaining">
+        <item quantity="one">Noch %d</item>
+        <item quantity="other">Noch %d</item>
+    </plurals>
 </resources>
