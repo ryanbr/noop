@@ -218,6 +218,16 @@ final class ConnectionReadoutTests: XCTestCase {
             "yes")
     }
 
+    // #2809: a 5/MG's range is a placeholder with newestUnix 0 until a record is dated.
+    func testClockLatchedLabelTreatsPlaceholderNewestAsNoReading() {
+        XCTAssertEqual(
+            ConnectionReadout.clockLatchedLabel(deviceClockUnix: nil, strapNewestUnix: 0),
+            "n/a (no clock reading; a 5/MG dates its own records)")
+        XCTAssertEqual(
+            ConnectionReadout.clockLatchedLabel(deviceClockUnix: 1_782_475_600, strapNewestUnix: 0),
+            "yes")
+    }
+
     func testRtcWarningFiresOnEpochEraClockOrNewest() {
         XCTAssertNotNil(ConnectionReadout.rtcWarning(deviceClockUnix: 40_000_000, strapNewestUnix: nil))
         XCTAssertNotNil(ConnectionReadout.rtcWarning(deviceClockUnix: nil, strapNewestUnix: 30_000_000))
