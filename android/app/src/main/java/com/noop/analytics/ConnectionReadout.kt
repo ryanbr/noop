@@ -250,7 +250,12 @@ object ConnectionReadout {
         // #1823: this branch has NOT read a clock - it is reached when no correlation exists, which is
         // every 5/MG. The only evidence is how the strap DATED its records, so say that rather than
         // claiming a clock reading we never took. Twin of the Swift wording.
-        if (strapNewestUnix != null) return if (strapNewestUnix < ceiling) "no (records dated 1970/71)" else "yes"
+        // #2809: 0 is the placeholder range a 5/MG gets before any record is dated, not a 1970 date.
+        if (strapNewestUnix != null) return when {
+            strapNewestUnix <= 0 -> "n/a (no clock reading; a 5/MG dates its own records)"
+            strapNewestUnix < ceiling -> "no (records dated 1970/71)"
+            else -> "yes"
+        }
         return "no (waiting for the strap clock)"
     }
 

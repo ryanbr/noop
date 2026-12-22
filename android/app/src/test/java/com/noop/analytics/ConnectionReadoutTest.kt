@@ -221,6 +221,14 @@ class ConnectionReadoutTest {
         assertEquals("yes", ConnectionReadout.clockLatchedLabel(1_782_475_600L, 40_000_000L))
     }
 
+    @Test fun clockLatchedLabelTreatsPlaceholderNewestAsNoReading() {
+        assertEquals(
+            "n/a (no clock reading; a 5/MG dates its own records)",
+            ConnectionReadout.clockLatchedLabel(null, 0L),
+        )
+        assertEquals("yes", ConnectionReadout.clockLatchedLabel(1_782_475_600L, 0L))
+    }
+
     @Test fun rtcWarningFiresOnEpochEraClockOrNewest() {
         assertTrue(ConnectionReadout.rtcWarning(40_000_000L, null) != null)
         assertTrue(ConnectionReadout.rtcWarning(null, 30_000_000L) != null)

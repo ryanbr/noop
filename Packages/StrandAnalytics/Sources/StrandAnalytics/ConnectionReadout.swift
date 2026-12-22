@@ -232,7 +232,9 @@ public enum ConnectionReadout {
         // correlation path - so the only evidence is how the strap DATED its banked records. Saying "RTC
         // reads 1970/71" there claimed a reading we never took, in the one readout a reporter quotes when
         // asking why nothing syncs. Report the evidence we actually have.
+        // #2809: 0 is the placeholder range a 5/MG gets before any record is dated, not a 1970 date.
         if let n = strapNewestUnix {
+            if n <= 0 { return "n/a (no clock reading; a 5/MG dates its own records)" }
             return n < ConnectionTrace.rtcEpochCeilingUnix ? "no (records dated 1970/71)" : "yes"
         }
         return "no (waiting for the strap clock)"
