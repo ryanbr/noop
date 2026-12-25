@@ -6,10 +6,14 @@ import Foundation
 /// `swift-packages.yml`.
 ///
 /// FIDELITY NOTE: the stored route (`RouteMath` polyline) is lat/lon ONLY — no per-point timestamp,
-/// elevation, speed, or HR is persisted. So an export carries the lat/lon track plus per-point timestamps
-/// INTERPOLATED evenly across the workout window `[startTs, endTs]` (total duration is exact; instantaneous
-/// pace is not), and workout-level metadata (sport, distance, calories, avg/max HR). That's the honest
-/// maximum from what's stored, and what Strava / Garmin Connect need to read the track as a timed activity.
+/// elevation, or speed is persisted. So an export carries the lat/lon track plus per-point timestamps
+/// INTERPOLATED evenly across the workout window `[startTs, endTs]` (total duration is exact;
+/// instantaneous pace is not), and workout-level metadata (sport, distance, calories, avg/max HR).
+/// Per-point heart rate comes from `hrSamples` (the strap's stored HR stream over the window), aligned
+/// hold-forward: each point takes the latest sample at or before its own time, a point before the
+/// first sample carries no HR, and after a gap the last sample holds forward to the window's end.
+/// With no samples the files are byte-identical to the no-HR export. That's the honest maximum from
+/// what's stored, and what Strava / Garmin Connect need to read the track as a timed activity.
 public enum RouteExporter {
 
     public enum Format: String, Sendable, Equatable {
@@ -35,31 +39,44 @@ public enum RouteExporter {
         distanceM: Double? = nil,
         energyKcal: Double? = nil,
         avgHr: Int? = nil,
-        maxHr: Int? = nil
+        maxHr: Int? = nil,
+        hrSamples: [ActivityHRSample] = []
     ) -> Data {
         switch format {
         case .gpx:
-            return Data(buildGpx(route: route, startTs: startTs, endTs: endTs, sport: sport).utf8)
+            return Data(buildGpx(route: route, startTs: startTs, endTs: endTs, sport: sport,
+                                 hrSamples: hrSamples).utf8)
         case .fit:
             return buildFit(route: route, startTs: startTs, endTs: endTs, sport: sport,
-                            distanceM: distanceM, energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr)
+                            distanceM: distanceM, energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr,
+                            hrSamples: hrSamples)
         }
     }
 
-    /// GPX 1.1 track. Each `trkpt` carries lat/lon + an interpolated `time`; no `ele`/HR (none stored).
+    /// GPX 1.1 track. Each `trkpt` carries lat/lon + an interpolated `time`, and — when `hrSamples`
+    /// cover the window — a gpxtpx heart rate. No `ele` (none stored).
     /// Takes no distance: GPX 1.1 has no track-level distance element, so a reader derives it from the
     /// trackpoints. FIT does carry one, which is why ``buildFit`` still takes it. Kotlin twin matches.
     public static func buildGpx(
         route: [RoutePoint],
         startTs: Int,
         endTs: Int,
-        sport: String?
+        sport: String?,
+        hrSamples: [ActivityHRSample] = []
     ) -> String {
         let canon = canonicalSport(sport)
         let times = interpolatedTimes(route.count, startTs, endTs)
+        let hr = alignHr(times: times, samples: hrSamples)
+        let hasHr = hr.contains { $0 != nil }
         var s = ""
         s += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-        s += "<gpx version=\"1.1\" creator=\"NOOP\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n"
+        if hasHr {
+            // The gpxtpx namespace is declared ONLY when a heart rate is emitted, so the no-HR file
+            // stays byte-identical to the export it always was.
+            s += "<gpx version=\"1.1\" creator=\"NOOP\" xmlns=\"http://www.topografix.com/GPX/1/1\" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\">\n"
+        } else {
+            s += "<gpx version=\"1.1\" creator=\"NOOP\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n"
+        }
         s += "  <metadata>\n    <time>\(iso(startTs))</time>\n  </metadata>\n"
         s += "  <trk>\n"
         s += "    <name>\(xmlEscape(displaySport(canon)))</name>\n"
@@ -68,7 +85,13 @@ public enum RouteExporter {
         for i in route.indices {
             let p = route[i]
             s += "      <trkpt lat=\"\(coord(p.lat))\" lon=\"\(coord(p.lon))\">"
-            s += "<time>\(iso(times[i]))</time></trkpt>\n"
+            s += "<time>\(iso(times[i]))</time>"
+            if let h = hr[i] {
+                // Garmin TrackPointExtension — the element Strava, Garmin Connect and the rest read
+                // per-point HR from; both platforms' GPX parsers match the local name "hr".
+                s += "<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>\(h)</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>"
+            }
+            s += "</trkpt>\n"
         }
         s += "    </trkseg>\n  </trk>\n</gpx>\n"
         return s
@@ -85,10 +108,13 @@ public enum RouteExporter {
         distanceM: Double? = nil,
         energyKcal: Double? = nil,
         avgHr: Int? = nil,
-        maxHr: Int? = nil
+        maxHr: Int? = nil,
+        hrSamples: [ActivityHRSample] = []
     ) -> Data {
         let canon = canonicalSport(sport)
         let times = interpolatedTimes(route.count, startTs, endTs)
+        let hr = alignHr(times: times, samples: hrSamples)
+        let hasHr = hr.contains { $0 != nil }
         var body: [UInt8] = []
 
         // file_id (global 0): type=activity, manufacturer=development, time_created.
@@ -96,13 +122,20 @@ public enum RouteExporter {
         body.append(0)
         u8(&body, 4); u16(&body, 255); u32(&body, fitTime(startTs))
 
-        // record (global 20): timestamp + position.
-        defn(&body, local: 1, global: 20, fields: [(253, 4, 0x86), (0, 4, 0x85), (1, 4, 0x85)])
+        // record (global 20): timestamp + position (+ heart rate when samples cover the window).
+        // The HR field is declared ONLY when at least one point carries one, so the no-HR file stays
+        // byte-identical; a point with no sample takes the 0xFF invalid sentinel, which both platforms'
+        // decoders reject rather than read as 255 bpm (validHr accepts 1...300).
+        let recordFields: [(Int, Int, Int)] = hasHr
+            ? [(253, 4, 0x86), (0, 4, 0x85), (1, 4, 0x85), (3, 1, 0x02)]
+            : [(253, 4, 0x86), (0, 4, 0x85), (1, 4, 0x85)]
+        defn(&body, local: 1, global: 20, fields: recordFields)
         for i in route.indices {
             body.append(1)
             u32(&body, fitTime(times[i]))
             s32(&body, semicircles(route[i].lat))
             s32(&body, semicircles(route[i].lon))
+            if hasHr { u8(&body, hr[i] ?? 0xFF) }
         }
 
         let elapsedMs = UInt32(max(0, endTs - startTs)) &* 1000
@@ -154,6 +187,24 @@ public enum RouteExporter {
         if n == 1 { return [startTs] }
         let span = Double(max(0, endTs - startTs))
         return (0..<n).map { i in startTs + Int((span * Double(i) / Double(n - 1)).rounded()) }
+    }
+
+    /// Hold-forward HR alignment shared by both builders: each point takes the LATEST sample at or
+    /// before its own time, or nil when no sample precedes it — a point never inherits a measurement
+    /// taken after it. Unsorted input is sorted first so the result never depends on query order.
+    /// The Kotlin `RouteExport.alignHr` twin is byte-for-byte equivalent (both callers de-duplicate
+    /// samples by timestamp, so "latest at or before" is unambiguous).
+    static func alignHr(times: [Int], samples: [ActivityHRSample]) -> [Int?] {
+        guard !samples.isEmpty else { return Array(repeating: nil, count: times.count) }
+        let sorted = samples.sorted { $0.ts < $1.ts }
+        return times.map { t in
+            var lo = 0, hi = sorted.count - 1, found = -1
+            while lo <= hi {
+                let mid = (lo + hi) / 2
+                if sorted[mid].ts <= t { found = mid; lo = mid + 1 } else { hi = mid - 1 }
+            }
+            return found >= 0 ? sorted[found].bpm : nil
+        }
     }
 
     private static func fitTime(_ unix: Int) -> UInt32 {

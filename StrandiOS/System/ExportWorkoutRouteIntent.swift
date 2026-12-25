@@ -76,14 +76,17 @@ struct ExportWorkoutRouteIntent: AppIntent {
             // than asking the wearer to pick GPX again.
             throw RouteExportIntentError.noExportableRoute
         }
-        // `energyKcal`, `avgHr` and `maxHr` are deliberately NOT passed, and GPX is unaffected either
-        // way: `buildGpx` takes none of them, so a GPX from here is byte-identical to the share sheet's.
-        // FIT does carry them as session fields, and the share sheet supplies them from the `WorkoutRow`.
-        // This path has no row, and copying them into `RouteStore` to get them would plant a second copy
-        // of a fact the database owns: the edit and merge paths re-store a route without touching them,
-        // and a later offload fills heart rate for a window after the route was saved. A stored snapshot
-        // would then disagree with the workout, which is the failure the project forbids outright. So the
-        // FIT written here is a route plus its GPS distance, and the format picker says so.
+        // `energyKcal`, `avgHr`, `maxHr` and the per-point HR track are deliberately NOT passed. FIT
+        // carries the first three as session fields and the share sheet supplies them from the
+        // `WorkoutRow`; the share sheet also aligns the strap's stored HR stream onto the route's
+        // points, so its files can carry a heart-rate track this one does not. This path has no row
+        // and — by design — reads no database: copying any of those facts into `RouteStore` would plant
+        // a second copy of a fact the database owns. The edit and merge paths re-store a route without
+        // touching them, and a later offload fills heart rate for a window after the route was saved,
+        // so a stored snapshot would disagree with the workout — the failure the project forbids
+        // outright. So the file written here is the route plus its GPS distance alone (no HR), the
+        // format picker says so, and a GPX from here is NOT byte-identical to the share sheet's when
+        // the window has HR.
         let data = RouteExporter.render(
             format.exporterFormat,
             route: newest.points.map { RoutePoint(lat: $0.lat, lon: $0.lon) },

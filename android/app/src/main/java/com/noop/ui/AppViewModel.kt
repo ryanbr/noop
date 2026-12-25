@@ -2185,6 +2185,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return runCatching { repository.hrBucketsFor(ids, from, to, bucket) }.getOrDefault(emptyList())
     }
 
+    /** Raw HR samples over ONE workout's [from, to] window at full resolution (no bucketing) — the
+     *  strap's own samples the curve, zones and Avg HR bin, read through the SAME #856-resolved ids.
+     *  The route export (GPX/FIT) aligns these onto the route's points so the exported file carries a
+     *  per-point HR track instead of GPS alone, and cannot disagree with the card it came from.
+     *  Mirrors macOS Repository.workoutHrSamples. */
+    suspend fun workoutHrSamples(
+        from: Long,
+        to: Long,
+        source: String = "",
+        rowDeviceId: String = deviceId,
+    ): List<com.noop.data.HrSample> {
+        if (to <= from) return emptyList()
+        val ids = WhoopRepository.workoutHrDeviceIds(source, rowDeviceId, deviceId)
+        return runCatching { repository.hrSamplesFor(ids, from, to) }.getOrDefault(emptyList())
+    }
+
     /** Per-zone MINUTES for a workout window, binning the strap's raw HR samples into the age-derived
      *  (Tanaka) %HRmax zones — the same display zone model the Workouts screen uses for imported zone
      *  percentages, but from the strap's own samples so a session WITHOUT imported zones still gets a

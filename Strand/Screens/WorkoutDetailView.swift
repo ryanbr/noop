@@ -327,10 +327,13 @@ struct WorkoutDetailView: View {
 
     /// Write the route to a GPX/FIT file and hand it to the system share sheet (or a Save panel on macOS).
     /// Points are decoded lat/lon only (the stored polyline), so the exporter interpolates per-point times
-    /// across the session window and carries the workout's summary (sport, distance, calories, HR).
+    /// across the session window and carries the workout's summary (sport, distance, calories, HR). The
+    /// per-point HR track comes from the strap's stored HR stream over the same window — resolved by the
+    /// same #856 ids the card's chart, zones and Avg HR use, so the file cannot disagree with the card.
     ///
-    /// The build + disk write run OFF the main actor (a long route is a non-trivial encode, and blocking
-    /// file IO must never stall the UI); only the share-sheet present hops back to the main actor.
+    /// The HR read runs on the main-actor hop (the repository is not Sendable), then the build + disk
+    /// write run OFF the main actor (a long route is a non-trivial encode, and blocking file IO must
+    /// never stall the UI); only the share-sheet present hops back to the main actor.
     @MainActor private func exportRoute(_ format: RouteExporter.Format) {
         guard route.count >= 2 else { return }
         let points = route.map { RoutePoint(lat: $0.lat, lon: $0.lon) }
@@ -338,13 +341,19 @@ struct WorkoutDetailView: View {
         let name = "noop-route-\(row.startTs).\(format.ext)"
         let startTs = row.startTs, endTs = row.endTs, sport = row.sport
         let distanceM = row.distanceM, energyKcal = row.energyKcal, avgHr = row.avgHr, maxHr = row.maxHr
-        Task.detached(priority: .userInitiated) {
-            let data = RouteExporter.render(
-                format, route: points, startTs: startTs, endTs: endTs, sport: sport,
-                distanceM: distanceM, energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr)
-            let url = NoopScratch.file(name)
-            do { try data.write(to: url) } catch { return }
-            await MainActor.run { FileExport.exportFile(at: url, suggestedName: name) }
+        let source = row.source
+        Task {
+            let hrSamples = (await repo.workoutHrSamples(from: startTs, to: endTs, source: source))
+                .map { ActivityHRSample(ts: $0.ts, bpm: $0.bpm) }
+            Task.detached(priority: .userInitiated) {
+                let data = RouteExporter.render(
+                    format, route: points, startTs: startTs, endTs: endTs, sport: sport,
+                    distanceM: distanceM, energyKcal: energyKcal, avgHr: avgHr, maxHr: maxHr,
+                    hrSamples: hrSamples)
+                let url = NoopScratch.file(name)
+                do { try data.write(to: url) } catch { return }
+                await MainActor.run { FileExport.exportFile(at: url, suggestedName: name) }
+            }
         }
     }
 

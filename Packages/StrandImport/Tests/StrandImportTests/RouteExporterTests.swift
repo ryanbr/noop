@@ -97,6 +97,54 @@ final class RouteExporterTests: XCTestCase {
         XCTAssertNil(a!.energyKcal)
     }
 
+    // MARK: - Per-point HR
+
+    /// Samples straddling the 4-point route's interpolated times [start, +600, +1200, +1800]: one
+    /// BEFORE the first point (never attributed backwards), one between points 1-2, one between points
+    /// 2-3 — hold-forward must produce [nil, 120, 150, 150].
+    private var hrSamples: [ActivityHRSample] {
+        [ActivityHRSample(ts: startTs + 90, bpm: 120),
+         ActivityHRSample(ts: startTs + 1_000, bpm: 150)]
+    }
+
+    func testAlignHrHoldsForwardAndNeverReachesIntoTheFuture() {
+        // Unsorted input: the result must not depend on query order.
+        let shuffled = [ActivityHRSample(ts: 25, bpm: 200), ActivityHRSample(ts: 5, bpm: 100)]
+        XCTAssertEqual(RouteExporter.alignHr(times: [0, 10, 20, 30], samples: shuffled),
+                       [Int?(nil), 100, 100, 200])
+        // Empty samples: every point unaligned — the no-HR path.
+        XCTAssertEqual(RouteExporter.alignHr(times: [0, 10], samples: []),
+                       [Int?](repeating: nil, count: 2))
+    }
+
+    func testGpxCarriesPerPointHrAndRoundTrips() {
+        let xml = RouteExporter.buildGpx(route: route, startTs: startTs, endTs: endTs,
+                                         sport: "running", hrSamples: hrSamples)
+        XCTAssertTrue(xml.contains("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\""))
+        // Exactly 3 points carry HR — the first (before the first sample) carries none.
+        XCTAssertEqual(xml.components(separatedBy: "<gpxtpx:hr>").count - 1, 3)
+        let a = ActivityFileImporter.parse(data: Data(xml.utf8), filename: "r.gpx").activity
+        XCTAssertNotNil(a)
+        XCTAssertEqual(a!.route.count, route.count)
+        XCTAssertEqual(a!.hrSampleCount, 3)
+        XCTAssertEqual(a!.hrSamples.map { $0.bpm }, [120, 150, 150])
+        XCTAssertEqual(a!.hrSamples.map { $0.ts }, [startTs + 600, startTs + 1200, startTs + 1800])
+    }
+
+    func testFitCarriesPerPointHrAndRoundTrips() {
+        let data = RouteExporter.render(.fit, route: route, startTs: startTs, endTs: endTs,
+                                        sport: "running", hrSamples: hrSamples)
+        let a = ActivityFileImporter.parse(data: data, filename: "r.fit").activity
+        XCTAssertNotNil(a)
+        XCTAssertEqual(a!.route.count, route.count)
+        // The leading gap is the FIT 0xFF invalid sentinel, which the decoder must reject rather than
+        // read as 255 bpm (validHr accepts 1...300) — 3 samples, not 4.
+        XCTAssertEqual(a!.hrSampleCount, 3)
+        XCTAssertEqual(a!.hrSamples.map { $0.bpm }, [120, 150, 150])
+        XCTAssertEqual(a!.hrSamples.map { $0.ts }, [startTs + 600, startTs + 1200, startTs + 1800])
+        XCTAssertFalse(a!.hrSamples.contains { $0.bpm == 255 })
+    }
+
     func testInterpolatedTimesSpanTheWindow() {
         let t = RouteExporter.interpolatedTimes(5, 1000, 2000)
         XCTAssertEqual(t.first, 1000)
