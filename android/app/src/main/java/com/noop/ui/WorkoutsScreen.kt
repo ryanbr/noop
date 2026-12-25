@@ -2,6 +2,7 @@ package com.noop.ui
 
 import com.noop.R
 import com.noop.data.HrBucket
+import com.noop.data.HrSample
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -1468,6 +1469,9 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
     // none do we derive zone-minutes from the strap's own raw HR — so we never overwrite a real
     // imported split with an on-device approximation.
     var hrCurve by remember(row.startTs) { mutableStateOf<List<HrBucket>>(emptyList()) }
+    // The strap's HR samples over the window — the export card aligns them onto the route's points
+    // (hold-forward) so a GPX/FIT carries the same HR track the card charts, not GPS alone.
+    var exportHr by remember(row.startTs) { mutableStateOf<List<HrSample>>(emptyList()) }
     var zoneColorsEnabled by remember(row.startTs) { mutableStateOf(false) }
     var zoneMinutes by remember(row.startTs) { mutableStateOf<List<Double>?>(null) }
     var zonesFromImport by remember(row.startTs) { mutableStateOf(false) }
@@ -1477,6 +1481,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
     var steps by remember(row.startTs) { mutableStateOf<Int?>(null) }
     LaunchedEffect(row.startTs, row.endTs) {
         hrCurve = vm.workoutHrBuckets(row.startTs, row.endTs, row.source, row.deviceId)
+        exportHr = vm.workoutHrSamples(row.startTs, row.endTs, row.source, row.deviceId)
         steps = if (WorkoutSport.isOnFoot(row.sport)) vm.workoutSteps(row.startTs, row.endTs) else null
         val imported = parseZonePercents(row.zonesJSON)
         if (imported != null) {
@@ -1683,7 +1688,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 exportScope.launch {
-                                    RouteExportShare.share(exportCtx, RouteExport.Format.GPX, track, row)
+                                    RouteExportShare.share(exportCtx, RouteExport.Format.GPX, track, row, exportHr)
                                 }
                             },
                         )
@@ -1693,7 +1698,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 exportScope.launch {
-                                    RouteExportShare.share(exportCtx, RouteExport.Format.FIT, track, row)
+                                    RouteExportShare.share(exportCtx, RouteExport.Format.FIT, track, row, exportHr)
                                 }
                             },
                         )

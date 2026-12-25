@@ -12,11 +12,15 @@ import kotlin.math.roundToLong
  * byte-for-byte twin of the Swift `RouteExporter` in `Packages/StrandImport`.
  *
  * FIDELITY NOTE: the stored route ([com.noop.analytics.RouteMath] polyline) is lat/lon ONLY — no per-point
- * timestamp, elevation, speed, or HR is persisted (see the workout's `routePolyline`). So an export carries
- * the lat/lon track plus per-point timestamps INTERPOLATED evenly across the workout window
- * [startTs, endTs] (total duration is exact; instantaneous pace is not), and workout-level metadata
- * (sport, distance, calories, avg/max HR). That's the honest maximum from what's stored, and it's what
- * Strava / Garmin Connect need to read the track back as a timed activity.
+ * timestamp, elevation, or speed is persisted (see the workout's `routePolyline`). So an export carries
+ * the lat/lon track plus per-point timestamps INTERPOLATED evenly across the workout window [startTs, endTs]
+ * (total duration is exact; instantaneous pace is not), and workout-level metadata (sport, distance,
+ * calories, avg/max HR). Per-point heart rate comes from `hrSamples` (the strap's stored HR stream over
+ * the window), aligned hold-forward: each point takes the latest sample at or before its own time, a
+ * point before the first sample carries no HR, and after a gap the last sample holds forward to the
+ * window's end. With no samples the files are byte-identical to the no-HR export. That's the honest
+ * maximum from what's stored, and it's what Strava / Garmin Connect need to read the track back as a
+ * timed activity.
  */
 object RouteExport {
 
@@ -46,12 +50,14 @@ object RouteExport {
         energyKcal: Double? = null,
         avgHr: Int? = null,
         maxHr: Int? = null,
+        hrSamples: List<ActivityFileImporter.HrPoint> = emptyList(),
     ): ByteArray = when (format) {
-        Format.GPX -> buildGpx(points, startTs, endTs, sport).toByteArray(Charsets.UTF_8)
-        Format.FIT -> buildFit(points, startTs, endTs, sport, distanceM, energyKcal, avgHr, maxHr)
+        Format.GPX -> buildGpx(points, startTs, endTs, sport, hrSamples).toByteArray(Charsets.UTF_8)
+        Format.FIT -> buildFit(points, startTs, endTs, sport, distanceM, energyKcal, avgHr, maxHr, hrSamples)
     }
 
-    /** GPX 1.1 track. Each `trkpt` carries lat/lon + an interpolated `time`; no `ele`/HR (none stored).
+    /** GPX 1.1 track. Each `trkpt` carries lat/lon + an interpolated `time`, and — when `hrSamples`
+     *  cover the window — a gpxtpx heart rate. No `ele` (none stored).
      *  Takes no distance: GPX 1.1 has no track-level distance element, so a reader derives it from the
      *  trackpoints. FIT does carry one, which is why [buildFit] still takes it. */
     fun buildGpx(
@@ -59,13 +65,22 @@ object RouteExport {
         startTs: Long,
         endTs: Long,
         sport: String?,
+        hrSamples: List<ActivityFileImporter.HrPoint> = emptyList(),
     ): String {
         val canon = canonicalSport(sport)
         val times = interpolatedTimes(points.size, startTs, endTs)
+        val hr = alignHr(times, hrSamples)
+        val hasHr = hr.any { it != null }
         val sb = StringBuilder(256 + points.size * 96)
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append("<gpx version=\"1.1\" creator=\"NOOP\" ")
-        sb.append("xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
+        sb.append("xmlns=\"http://www.topografix.com/GPX/1/1\"")
+        if (hasHr) {
+            // The gpxtpx namespace is declared ONLY when a heart rate is emitted, so the no-HR file
+            // stays byte-identical to the export it always was.
+            sb.append(" xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"")
+        }
+        sb.append(">\n")
         sb.append("  <metadata>\n    <time>").append(iso(startTs)).append("</time>\n  </metadata>\n")
         sb.append("  <trk>\n")
         sb.append("    <name>").append(xmlEscape(displaySport(canon))).append("</name>\n")
@@ -74,7 +89,15 @@ object RouteExport {
         for (i in points.indices) {
             val p = points[i]
             sb.append("      <trkpt lat=\"").append(coord(p.lat)).append("\" lon=\"").append(coord(p.lon))
-                .append("\"><time>").append(iso(times[i])).append("</time></trkpt>\n")
+                .append("\"><time>").append(iso(times[i])).append("</time>")
+            val h = hr[i]
+            if (h != null) {
+                // Garmin TrackPointExtension — the element Strava, Garmin Connect and the rest read
+                // per-point HR from; both platforms' GPX parsers match the local name "hr".
+                sb.append("<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>").append(h)
+                    .append("</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>")
+            }
+            sb.append("</trkpt>\n")
         }
         sb.append("    </trkseg>\n  </trk>\n</gpx>\n")
         return sb.toString()
@@ -92,9 +115,12 @@ object RouteExport {
         energyKcal: Double? = null,
         avgHr: Int? = null,
         maxHr: Int? = null,
+        hrSamples: List<ActivityFileImporter.HrPoint> = emptyList(),
     ): ByteArray {
         val canon = canonicalSport(sport)
         val times = interpolatedTimes(points.size, startTs, endTs)
+        val hr = alignHr(times, hrSamples)
+        val hasHr = hr.any { it != null }
         val body = ByteArrayOutputStream(64 + points.size * 14)
 
         // ── file_id (global 0): type=activity, manufacturer=development, time_created ──
@@ -104,13 +130,18 @@ object RouteExport {
         body.u16(255)                 // manufacturer = development
         body.u32(fitTime(startTs))
 
-        // ── record (global 20): timestamp + position ──
-        body.defn(1, 20, listOf(F(253, 4, 0x86), F(0, 4, 0x85), F(1, 4, 0x85)))
+        // ── record (global 20): timestamp + position (+ heart rate when samples cover the window) ──
+        // The HR field is declared ONLY when at least one point carries one, so the no-HR file stays
+        // byte-identical; a point with no sample takes the 0xFF invalid sentinel, which both platforms'
+        // decoders reject rather than read as 255 bpm (validHr accepts 1..300).
+        body.defn(1, 20, if (hasHr) listOf(F(253, 4, 0x86), F(0, 4, 0x85), F(1, 4, 0x85), F(3, 1, 0x02))
+                           else listOf(F(253, 4, 0x86), F(0, 4, 0x85), F(1, 4, 0x85)))
         for (i in points.indices) {
             body.write(1)             // local type 1 data header
             body.u32(fitTime(times[i]))
             body.s32(semicircles(points[i].lat))
             body.s32(semicircles(points[i].lon))
+            if (hasHr) body.u8(hr[i] ?: 0xFF)
         }
 
         val elapsedMs = ((endTs - startTs).coerceAtLeast(0)) * 1000L
@@ -168,6 +199,24 @@ object RouteExport {
         if (n == 1) return longArrayOf(startTs)
         val span = (endTs - startTs).coerceAtLeast(0).toDouble()
         return LongArray(n) { i -> startTs + (span * i / (n - 1)).roundToLong() }
+    }
+
+    /** Hold-forward HR alignment shared by both builders: each point takes the LATEST sample at or
+     *  before its own time, or null when no sample precedes it — a point never inherits a measurement
+     *  taken after it. Unsorted input is sorted first so the result never depends on query order.
+     *  The Swift `RouteExporter.alignHr` twin is byte-for-byte equivalent (both callers de-duplicate
+     *  samples by timestamp, so "latest at or before" is unambiguous). */
+    internal fun alignHr(times: LongArray, samples: List<ActivityFileImporter.HrPoint>): List<Int?> {
+        if (samples.isEmpty()) return List(times.size) { null }
+        val sorted = samples.sortedBy { it.ts }
+        return times.map { t ->
+            var lo = 0; var hi = sorted.size - 1; var found = -1
+            while (lo <= hi) {
+                val mid = (lo + hi) / 2
+                if (sorted[mid].ts <= t) { found = mid; lo = mid + 1 } else { hi = mid - 1 }
+            }
+            if (found >= 0) sorted[found].bpm else null
+        }
     }
 
     private fun fitTime(unix: Long): Long = (unix - FIT_EPOCH).coerceIn(0, 0xFFFFFFFFL)

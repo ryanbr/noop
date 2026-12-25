@@ -1,6 +1,7 @@
 package com.noop.ingest
 
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -131,6 +132,96 @@ class RouteExportTest {
         assertNull(a!!.avgHr)
         assertNull(a.maxHr)
         assertNull(a.energyKcal)
+    }
+
+    // MARK: - Per-point HR
+
+    /** Samples straddling the 4-point route's interpolated times [start, +600, +1200, +1800]: one
+     *  BEFORE the first point (never attributed backwards), one between points 1-2, one between points
+     *  2-3 — hold-forward must produce [null, 120, 150, 150]. */
+    private val hrSamples = listOf(
+        ActivityFileImporter.HrPoint(startTs + 90, 120),
+        ActivityFileImporter.HrPoint(startTs + 1_000, 150),
+    )
+
+    @Test fun alignHrHoldsForwardAndNeverReachesIntoTheFuture() {
+        // Unsorted input: the result must not depend on query order.
+        val shuffled = listOf(
+            ActivityFileImporter.HrPoint(25, 200), ActivityFileImporter.HrPoint(5, 100),
+        )
+        assertEquals(
+            listOf<Int?>(null, 100, 100, 200),
+            RouteExport.alignHr(longArrayOf(0, 10, 20, 30), shuffled),
+        )
+        // Empty samples: every point unaligned — the no-HR path.
+        assertEquals(
+            listOf<Int?>(null, null),
+            RouteExport.alignHr(longArrayOf(0, 10), emptyList()),
+        )
+    }
+
+    @Test fun gpxCarriesPerPointHrAndRoundTrips() {
+        val xml = RouteExport.buildGpx(route, startTs, endTs, "running", hrSamples)
+        assertTrue(xml.contains("xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\""))
+        // Exactly 3 points carry HR — the first (before the first sample) carries none.
+        assertEquals(3, Regex("<gpxtpx:hr>").findAll(xml).count())
+        val a = ActivityFileImporter.parse(xml.toByteArray(Charsets.UTF_8), "r.gpx").activity
+        assertNotNull(a)
+        assertEquals(route.size, a!!.route.size)
+        assertEquals(3, a.hrSampleCount)
+        assertEquals(listOf(120, 150, 150), a.hrSamples.map { it.bpm })
+        assertEquals(listOf(startTs + 600, startTs + 1200, startTs + 1800), a.hrSamples.map { it.ts })
+    }
+
+    @Test fun fitCarriesPerPointHrAndRoundTrips() {
+        val bytes = RouteExport.buildFit(route, startTs, endTs, "running", hrSamples = hrSamples)
+        val a = ActivityFileImporter.parse(bytes, "r.fit").activity
+        assertNotNull(a)
+        assertEquals(route.size, a!!.route.size)
+        // The leading gap is the FIT 0xFF invalid sentinel, which the decoder must reject rather than
+        // read as 255 bpm (validHr accepts 1..300) — 3 samples, not 4.
+        assertEquals(3, a.hrSampleCount)
+        assertEquals(listOf(120, 150, 150), a.hrSamples.map { it.bpm })
+        assertEquals(listOf(startTs + 600, startTs + 1200, startTs + 1800), a.hrSamples.map { it.ts })
+        assertTrue(a.hrSamples.none { it.bpm == 255 })
+    }
+
+    @Test fun gpxWithHrMatchesTheSwiftOracleBytes() {
+        // Oracle: Swift RouteExporter.buildGpx over this exact input (RouteExporterTests fixture),
+        // its stdout pasted verbatim. If this twin's bytes drift, this test fails here, not in review.
+        val expected = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="NOOP" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">
+  <metadata>
+    <time>2024-08-07T03:06:40Z</time>
+  </metadata>
+  <trk>
+    <name>Run</name>
+    <type>run</type>
+    <trkseg>
+      <trkpt lat="37.334900" lon="-122.009000"><time>2024-08-07T03:06:40Z</time></trkpt>
+      <trkpt lat="37.335200" lon="-122.008400"><time>2024-08-07T03:16:40Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>120</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="37.335900" lon="-122.007700"><time>2024-08-07T03:26:40Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>150</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="37.336500" lon="-122.006900"><time>2024-08-07T03:36:40Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>150</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
+"""
+        assertEquals(expected, RouteExport.buildGpx(route, startTs, endTs, "running", hrSamples))
+    }
+
+    @Test fun fitWithHrMatchesTheSwiftOracleBytes() {
+        // Oracle: Swift RouteExporter.buildFit over this exact input, its stdout pasted verbatim
+        // (lowercase hex). The leading `ff` is the 0xFF invalid sentinel on the point before the
+        // first HR sample; 78/96/96 are 120/150/150 bpm.
+        val expectedHex =
+            "0c205c08bb0000002e4649544000000000030001000102840404860004ff00c0981541410000140004" +
+            "fd048600048501048503010201c0981541739c8c1a7bf03ca9ff01189b15416eaa8c1a710c3da97801" +
+            "709d15410dcb8c1a112d3da99601c89f154104e78c1a59523da996420000130004fd04860204" +
+            "8607048609048602c89f1541c098154140771b00ffffffff430000120004fd04860204860704" +
+            "8605010003c89f1541c098154140771b0001440000220003fd048601028402010004c89f1541" +
+            "010000a208"
+        val expected = expectedHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        assertArrayEquals(expected, RouteExport.buildFit(route, startTs, endTs, "running", hrSamples = hrSamples))
     }
 
     @Test fun interpolatedTimesSpanTheWindow() {

@@ -722,7 +722,8 @@ internal class FitDecoder(raw: ByteArray) {
                 0 -> s(off, f.size, def.bigEndian)?.let { lat = semicircles(it) }
                 1 -> s(off, f.size, def.bigEndian)?.let { lon = semicircles(it) }
                 2 -> u(off, f.size, def.bigEndian)?.let { if (it != 0xFFFFL) ele = it.toDouble() / 5.0 - 500.0 }
-                3 -> u(off, f.size, def.bigEndian)?.let { hr = ActivityFileImporter.validHr(it.toDouble()) }
+                // 0xFF is the FIT invalid sentinel — never a heart rate (validHr accepts 1..300).
+                3 -> u(off, f.size, def.bigEndian)?.let { if (it != 0xFFL) hr = ActivityFileImporter.validHr(it.toDouble()) }
             }
             off += f.size
         }

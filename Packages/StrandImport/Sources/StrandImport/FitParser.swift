@@ -271,8 +271,8 @@ private struct FitDecoder {
                 if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian), v != 0xFFFF {
                     ele = Double(v) / 5.0 - 500.0
                 }
-            case 3:   // heart_rate (u8 bpm)
-                if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian) {
+            case 3:   // heart_rate (u8 bpm); 0xFF is the FIT invalid sentinel, never a heart rate
+                if let v = uintField(at: offset, size: f.size, bigEndian: def.bigEndian), v != 0xFF {
                     hr = ActivityFileImporter.validHr(Double(v))
                 }
             default:

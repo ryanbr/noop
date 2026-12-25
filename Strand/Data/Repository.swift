@@ -3334,6 +3334,18 @@ final class Repository: ObservableObject {
         return await hrBuckets(deviceIds: ids, from: from, to: to, bucketSeconds: bucket)
     }
 
+    /// Raw HR samples over ONE workout's window at full resolution — the rows the detail card's curve,
+    /// zones, Avg HR and HRR read (#856-resolved ids), unbucketed. The route export (GPX/FIT) aligns
+    /// these onto the route's points so the exported file carries a per-point heart-rate track instead
+    /// of GPS alone, and cannot disagree with the card it was exported from. The limit sits well above
+    /// the chart reads' default: a strap banks ~1 sample/second, so even a 24 h manual window fits.
+    func workoutHrSamples(from: Int, to: Int, source: String = "") async -> [HRSample] {
+        guard to > from else { return [] }
+        let ids = Self.workoutHrDeviceIds(source: source, activeStrapId: deviceId,
+                                          importedIds: importedReadIds)
+        return await hrSamples(deviceIds: ids, from: from, to: to, limit: 100_000)
+    }
+
     /// Raw HR samples binned into per-zone MINUTES for a workout window, using the age-derived
     /// (Tanaka) %HRmax zones , the same display zone model `WorkoutsView` already uses for imported
     /// zone percentages, but computed here from the strap's own samples so a session WITHOUT imported

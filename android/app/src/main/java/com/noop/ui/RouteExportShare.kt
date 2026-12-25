@@ -5,7 +5,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.noop.analytics.RouteMath
+import com.noop.data.HrSample
 import com.noop.data.WorkoutRow
+import com.noop.ingest.ActivityFileImporter
 import com.noop.ingest.RouteExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,6 +26,10 @@ object RouteExportShare {
         format: RouteExport.Format,
         track: List<RouteMath.LatLng>,
         row: WorkoutRow,
+        // The strap's HR samples over the window (AppViewModel.workoutHrSamples) — the builder aligns
+        // them onto the route's points hold-forward, so the exported file carries the same HR track
+        // the detail card charts. Empty (the default) exports GPS alone, as before.
+        hrSamples: List<HrSample> = emptyList(),
     ) {
         runCatching {
             val filename = "noop-route-${row.startTs}.${format.ext}"
@@ -31,9 +37,11 @@ object RouteExportShare {
             // string/byte build, and file IO must never block the UI. Only the chooser launch stays on Main.
             val file = withContext(Dispatchers.IO) {
                 val points = track.map { RouteExport.Point(it.lat, it.lon) }
+                val hrPoints = hrSamples.map { ActivityFileImporter.HrPoint(it.ts, it.bpm) }
                 val bytes = RouteExport.render(
                     format, points, row.startTs, row.endTs, row.sport,
                     distanceM = row.distanceM, energyKcal = row.energyKcal, avgHr = row.avgHr, maxHr = row.maxHr,
+                    hrSamples = hrPoints,
                 )
                 File(File(context.cacheDir, "exports").apply { mkdirs() }, filename)
                     .apply { writeBytes(bytes) }
