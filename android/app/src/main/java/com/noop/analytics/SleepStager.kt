@@ -524,11 +524,19 @@ object SleepStager {
      * True when HR stays in the sleep band (≤ baseline × hrSleepBandMult) across (a, b], used to
      * decide whether a pure gravity gap is a real wake or just a dropout. With no baseline or no HR
      * in the interval, the answer is false (cannot vouch for the gap → treat as a real break).
+     *
+     * The same holds when HR is itself silent for longer than [sparseBridgeGapMin] inside the interval.
+     * [b] is the first sample AFTER the gap, so on a strap that banks HR and motion together a total
+     * dropout still leaves exactly one beat in `(a, b]`, and that beat used to vouch for any number of
+     * hours. The two sides were joined into one run, which then either scored the hole as sleep or was
+     * dropped whole by the off-wrist backstop, worn hours included. The bound is the one the bridge
+     * already applies to a gap between two runs, so shorter dropouts are judged as before. Mirrors Swift.
      */
     internal fun hrSleepBandAcross(a: Long, b: Long, hr: List<HrSample>, baseline: Double?): Boolean {
         if (baseline == null) return false
         val seg = hr.filter { it.ts > a && it.ts <= b }
         if (seg.isEmpty()) return false
+        if (largestGapS(listOf(a) + seg.map { it.ts } + b) > (sparseBridgeGapMin * 60).toDouble()) return false
         // MEDIAN, not mean (#1657). [confirmSleepWithHR] twelve lines below already documents why the
         // mean is the wrong statistic here — "a real sleep night carries brief arousal / wake HR spikes
         // (observed to ~190 bpm)" that drag it above the band — and uses the median for exactly that
