@@ -1324,13 +1324,13 @@ struct MetricDetailView: View {
                                     .accessibilityHidden(true)
                                 VStack(spacing: 2) {
                                     CountUpNumber(value: v, font: StrandFont.rounded(48))
-                                        .foregroundStyle(.white)
-                                        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                                        .foregroundStyle(StrandPalette.textPrimary)
+                                        .readoutShadow()
                                     if !metric.unit.isEmpty {
                                         Text(metric.unit)
                                             .font(StrandFont.footnote)
-                                            .foregroundStyle(.white.opacity(0.85))
-                                            .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+                                            .foregroundStyle(StrandPalette.textSecondary)
+                                            .readoutShadow(radius: 4)
                                     }
                                 }
                                 .allowsHitTesting(false)

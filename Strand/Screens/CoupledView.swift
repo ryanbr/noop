@@ -209,7 +209,7 @@ struct CoupledView: View {
         .accessibilityHint("See what shaped your Charge")
     }
 
-    /// The centre stack over the vessel: the recovery % counting up in white over the fluid, a RECOVERY
+    /// The centre stack over the vessel: the recovery % counting up over the vessel, a RECOVERY
     /// overline in the SAMPLED recovery colour, and the one-word readiness pill (Push / Maintain / Rest,
     /// #205 read).
     @ViewBuilder
@@ -220,15 +220,15 @@ struct CoupledView: View {
                 CountUpText(value: r,
                             format: { "\(Int($0.rounded()))%" },
                             font: StrandFont.number(48),
-                            color: .white)
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                            color: StrandPalette.textPrimary)
+                    .readoutShadow()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             } else {
                 Text("—")
                     .font(StrandFont.number(48))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                    .foregroundStyle(StrandPalette.textPrimary)
+                    .readoutShadow()
             }
             Text("RECOVERY")
                 .font(StrandFont.overline)
@@ -309,12 +309,12 @@ struct CoupledView: View {
                                 CountUpText(value: s,
                                             format: { String(format: "%.1f", $0) },
                                             font: StrandFont.number(34),
-                                            color: .white)
+                                            color: StrandPalette.textPrimary)
                             } else {
-                                Text("—").font(StrandFont.number(34)).foregroundStyle(.white)
+                                Text("—").font(StrandFont.number(34)).foregroundStyle(StrandPalette.textPrimary)
                             }
                         }
-                        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                        .readoutShadow()
                         .lineLimit(1).minimumScaleFactor(0.5)
                         .allowsHitTesting(false)
                     }
@@ -418,8 +418,8 @@ struct CoupledView: View {
                                 CountUpText(value: p,
                                             format: { "\(Int($0.rounded()))" },
                                             font: StrandFont.number(24),
-                                            color: .white)
-                                    .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                                            color: StrandPalette.textPrimary)
+                                    .readoutShadow()
                                     .allowsHitTesting(false)
                             }
                         }

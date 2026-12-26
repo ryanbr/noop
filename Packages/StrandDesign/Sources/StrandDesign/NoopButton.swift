@@ -70,7 +70,7 @@ struct NoopButtonAppearance {
         case .secondary:
             fill = nil
             label = StrandPalette.textPrimary
-            border = nil
+            border = StrandPalette.hairline      // without it the fill vanishes on a card in light mode
             usesPanelSurface = true
         case .tertiary:
             fill = nil
@@ -198,6 +198,61 @@ public struct NoopButton: View {
             }
         }
         .buttonStyle(NoopButtonStyle(kind, fullWidth: fullWidth))
+    }
+}
+
+// MARK: - NoopButtonRow (equal columns, or a stack when a label would not fit)
+
+/// Lays sibling full-width buttons out in equal columns, or stacks them when any label would be cut.
+///
+/// An `HStack` of two `fullWidth` buttons gives each half the row and truncates whatever does not fit, so
+/// a pair sized for "Start workout" / "Add workout" loses its words in a longer language or at a larger
+/// text size. A `Layout` rather than `ViewThatFits` because the latter compares the SUM of the widths
+/// (an uneven pair passes and its longer half still truncates) and instantiates every child twice.
+public struct NoopButtonRow: Layout {
+    private let spacing: CGFloat
+
+    public init(spacing: CGFloat = NoopMetrics.rowSpacing) { self.spacing = spacing }
+
+    /// Whether every child fits an equal share of `width`. A nil `width` is an ideal-size query: no limit.
+    static func fitsInColumns(idealWidths: [CGFloat], spacing: CGFloat, width: CGFloat?) -> Bool {
+        guard let width, let widest = idealWidths.max() else { return true }
+        let count = CGFloat(idealWidths.count)
+        // Half a point of slack so a sub-pixel rounding difference cannot flip the arrangement.
+        return widest * count + spacing * (count - 1) <= width + 0.5
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        let count = CGFloat(subviews.count)
+        let gaps = spacing * (count - 1)
+        let widest = ideals.map(\.width).max() ?? 0
+        let width = proposal.width ?? (widest * count + gaps)
+        if Self.fitsInColumns(idealWidths: ideals.map(\.width), spacing: spacing, width: proposal.width) {
+            return CGSize(width: width, height: ideals.map(\.height).max() ?? 0)
+        }
+        return CGSize(width: width, height: ideals.map(\.height).reduce(0, +) + gaps)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        let count = CGFloat(subviews.count)
+        if Self.fitsInColumns(idealWidths: ideals.map(\.width), spacing: spacing, width: bounds.width) {
+            let column = (bounds.width - spacing * (count - 1)) / count
+            for (index, view) in subviews.enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (column + spacing), y: bounds.minY),
+                           proposal: ProposedViewSize(width: column, height: bounds.height))
+            }
+        } else {
+            var y = bounds.minY
+            for (view, ideal) in zip(subviews, ideals) {
+                view.place(at: CGPoint(x: bounds.minX, y: y),
+                           proposal: ProposedViewSize(width: bounds.width, height: ideal.height))
+                y += ideal.height + spacing
+            }
+        }
     }
 }
 

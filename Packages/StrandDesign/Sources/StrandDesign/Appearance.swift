@@ -369,6 +369,18 @@ private struct AdditiveBloom: ViewModifier {
     }
 }
 
+/// The soft drop shadow that lifts a read-out off a dark sky, photo or gauge. Behind the dark ink of the
+/// light theme the same black blur has nothing to lift: it reads as a grey smudge around the text. Reads
+/// the scheme itself, so a surface that pins `.dark` (the Sleep night scene) keeps its shadow.
+private struct ReadoutShadow: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let opacity: Double
+    let radius: CGFloat
+    func body(content: Content) -> some View {
+        content.shadow(color: .black.opacity(scheme == .dark ? opacity : 0), radius: radius, y: 1)
+    }
+}
+
 /// Card / floating-surface elevation. Dark separates surfaces by a lighter FILL (no resting shadow);
 /// light separates white-on-paper by a soft DROP SHADOW. Reads the scheme itself and deepens on hover.
 private struct NoopElevation: ViewModifier {
@@ -388,6 +400,11 @@ private struct NoopElevation: ViewModifier {
 public extension View {
     /// Apply the additive glow only on dark; hide it on light. See `AdditiveBloom`.
     func additiveBloom() -> some View { modifier(AdditiveBloom()) }
+
+    /// Lift text off a dark backdrop; draws nothing on light. See `ReadoutShadow`.
+    func readoutShadow(opacity: Double = 0.5, radius: CGFloat = 6) -> some View {
+        modifier(ReadoutShadow(opacity: opacity, radius: radius))
+    }
 
     /// Apply the per-scheme card/surface elevation (shadow on light, lighter-fill idiom on dark).
     func noopElevation(hovering: Bool = false) -> some View { modifier(NoopElevation(hovering: hovering)) }

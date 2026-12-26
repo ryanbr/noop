@@ -135,6 +135,9 @@ struct SleepView: View {
     @AppStorage(SleepLayoutPrefs.orderKey) private var sleepSectionOrderRaw = ""
     @AppStorage(SleepLayoutPrefs.hiddenKey) private var sleepHiddenSectionsRaw = ""
     @State private var showSleepCustomize = false
+    /// The hero sits on the night photo while this is on, and on the plain page when it is off (#1319).
+    @AppStorage(SceneBackgroundPrefs.enabledKey) private var showDayCycleBackground = true
+    @Environment(\.colorScheme) private var colorScheme
 
     /// The analytical cards to render, in saved order minus the hidden set.
     private var sleepVisibleSections: [SleepSection] {
@@ -178,10 +181,16 @@ struct SleepView: View {
                         // Bleed past ScreenScaffold's 16/24 gutters so the hero column is edge-to-edge
                         // in the upper band; the night scene itself is the fixed topBackground.
                         // Customize sits at the end of the hero (not floating in a blank band).
-                        restHero(resolved)
-                            .padding(.horizontal, -16)
-                            .padding(.top, -24)
-                            .staggeredAppear(index: 0)
+                        VStack(spacing: 0) {
+                            restHero(resolved)
+                            // Subtle Customize at the hero foot — functional, not competing with the gauge.
+                            sleepArrangeAffordance
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 6)
+                        }
+                        .padding(.horizontal, -16)
+                        .padding(.top, -24)
+                        .staggeredAppear(index: 0)
                         alarmsEntry
                         // #sleep-layout: the analytical cards render in the user's saved order minus the
                         // hidden set, below the pinned Rest hero. Reordered via the Arrange sheet.
@@ -517,7 +526,12 @@ struct SleepView: View {
             } label: {
                 Label("Customize", systemImage: "slider.horizontal.3")
                     .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.textTertiary)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .padding(.horizontal, NoopMetrics.space3)
+                    .padding(.vertical, NoopMetrics.space2)
+                    // Sits where the night photo fades into the page, so it carries its own surface: no
+                    // single ink reads over both ends of that fade.
+                    .background(NoopPanelSurface(cornerRadius: NoopMetrics.space4))
             }
             .buttonStyle(.plain)
         }
@@ -533,8 +547,8 @@ struct SleepView: View {
         VStack(spacing: 0) {
             Text("Sleep")
                 .font(StrandFont.rounded(24, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.96))
-                .shadow(color: .black.opacity(0.35), radius: 5, y: 1)
+                .foregroundStyle(StrandPalette.textPrimary)
+                .readoutShadow(opacity: 0.35, radius: 5)
                 .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
 
@@ -547,13 +561,12 @@ struct SleepView: View {
                         diameter: 184,
                         animated: true,
                         captionText: String(localized: "of 100"),
-                        numberColor: Color.white.opacity(0.98),
-                        captionColor: Color.white.opacity(0.52)
+                        captionColor: StrandPalette.textSecondary
                     )
                     Text(sleepScoreWord(score))
                         .font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(Color.white.opacity(0.90))
-                        .shadow(color: .black.opacity(0.30), radius: 2, y: 1)
+                        .foregroundStyle(StrandPalette.textPrimary)
+                        .readoutShadow(opacity: 0.30, radius: 2)
                 }
                 .padding(.top, 8)
                 .accessibilityElement(children: .ignore)
@@ -564,11 +577,11 @@ struct SleepView: View {
                         value: night.stages.asleep,
                         format: { durationText($0) },
                         font: StrandFont.number(42),
-                        color: Color.white.opacity(0.96)
+                        color: StrandPalette.textPrimary
                     )
                     Text("asleep last night")
                         .font(StrandFont.subhead)
-                        .foregroundStyle(Color.white.opacity(0.72))
+                        .foregroundStyle(StrandPalette.textSecondary)
                 }
                 .padding(.top, 14)
                 .padding(.bottom, 4)
@@ -580,14 +593,12 @@ struct SleepView: View {
                 tint: StrandPalette.restColor
             )
             .padding(.top, 8)
-
-            // Subtle Customize at the hero foot — functional, not competing with the gauge.
-            sleepArrangeAffordance
-                .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, 6)
         }
         .frame(maxWidth: .infinity)
+        // The night photo is dark in both themes, so everything drawn on it resolves its dark values:
+        // the same tokens as the rest of the app, never a hard-coded white that vanishes on the light
+        // gauge disc. With the scene switched off the column sits on the page and follows the theme.
+        .environment(\.colorScheme, showDayCycleBackground ? .dark : colorScheme)
     }
 
     /// Fixed night-scene band behind Sleep scroll content — same ScreenScaffold.topBackground pattern
@@ -1996,6 +2007,33 @@ struct SleepView: View {
                                   efficiency: nil, restingHr: nil, avgHrv: nil, stagesJSON: nil)
     }
 
+    private func nightTitle(_ title: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Sleep").strandOverline()
+            Text(title)
+                .font(StrandFont.title2)
+                .foregroundStyle(StrandPalette.textPrimary)
+        }
+    }
+
+    private func nightDatePill(_ dates: String) -> some View {
+        Text(dates)
+            .font(StrandFont.caption.weight(.semibold))
+            .foregroundStyle(StrandPalette.textSecondary)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, NoopMetrics.space3)
+            .padding(.vertical, NoopMetrics.space2)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(StrandPalette.surfaceInset)
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .stroke(StrandPalette.hairline, lineWidth: 1)
+                    }
+            )
+    }
+
     /// Header above the hypnogram with ◀/▶ to browse past nights. ◀ goes older (increasing offset),
     /// ▶ goes newer; each is disabled at its bound. The canonical SectionHeader carries the
     /// hierarchy so the hero reads like every other section. (#160)
@@ -2014,30 +2052,18 @@ struct SleepView: View {
                 .disabled(nightOffset >= lastIndex)
                 .accessibilityLabel("Previous night")
 
-                HStack(alignment: .bottom, spacing: NoopMetrics.space3) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Sleep").strandOverline()
-                        Text(title)
-                            .font(StrandFont.title2)
-                            .foregroundStyle(StrandPalette.textPrimary)
+                // Title and date pill share a line while both fit; a longer language puts the date under
+                // the title instead of breaking the title in two.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .bottom, spacing: NoopMetrics.space3) {
+                        nightTitle(title).fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: NoopMetrics.space2)
+                        nightDatePill(trailing).padding(.bottom, 1)
                     }
-                    Spacer(minLength: NoopMetrics.space2)
-                    Text(trailing)
-                        .font(StrandFont.caption.weight(.semibold))
-                        .foregroundStyle(StrandPalette.textSecondary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, NoopMetrics.space3)
-                        .padding(.vertical, NoopMetrics.space2)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(StrandPalette.surfaceInset)
-                                .overlay {
-                                    Capsule(style: .continuous)
-                                        .stroke(StrandPalette.hairline, lineWidth: 1)
-                                }
-                        )
-                        .padding(.bottom, 1)
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                        nightTitle(title)
+                        nightDatePill(trailing)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -2524,7 +2550,7 @@ struct SleepMarkCard: View {
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: NoopMetrics.gap) {
+                    NoopButtonRow(spacing: NoopMetrics.gap) {
                         // Routed through the unified NoopButton system so the two marks sit identically
                         // (sentence-case label, leading icon at 8pt, controlHeight=48, no glow).
                         NoopButton("Going to sleep", systemImage: "moon.zzz.fill",
