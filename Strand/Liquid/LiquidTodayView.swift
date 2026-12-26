@@ -564,22 +564,42 @@ struct LiquidTodayView: View {
 
     // MARK: - Scene (sky title + controls + hero)
 
+    private var dayHeading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(dayTitle)
+                .font(StrandFont.rounded(28))
+                .foregroundStyle(StrandPalette.textPrimary)
+                .readoutShadow(opacity: 0.4, radius: 10)
+            Text(dateLine)
+                .font(StrandFont.caption)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .readoutShadow(opacity: 0.35, radius: 8)
+        }
+        .lineLimit(1)
+    }
+
     private var scene: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topTrailing) {
                 Button { showDayPicker = true } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(dayTitle)
-                            .font(StrandFont.rounded(28))
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .shadow(color: .black.opacity(0.4), radius: 10, y: 1)
-                        Text(dateLine)
-                            .font(StrandFont.caption)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
+                    // A name that ends before the controls is drawn whole. Only one that would run under them
+                    // takes the fade: applied to every title it dimmed the last letters of names that fit.
+                    //
+                    // Long names fade beneath the trailing controls while an expanded transient control
+                    // participates in layout and pushes its preceding siblings left. The reserve is the
+                    // cluster's MEASURED width, not a constant: a constant is only ever right for the exact
+                    // set of controls it was written against, and this row has already gained one (Customize,
+                    // #1207) since. Measuring also means the fade tracks the sync capsule as it expands,
+                    // which is the push-left behaviour rather than a separate approximation of it.
+                    ViewThatFits(in: .horizontal) {
+                        dayHeading
+                            .padding(.trailing, headerControlsWidth + NoopMetrics.space2)
+                        dayHeading
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .headerTrailingControlFadeMask(reserving: headerControlsWidth)
                     }
-                    .contentShape(Rectangle())
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(dayTitle). Tap to pick a day, swipe to change day.")
@@ -592,13 +612,6 @@ struct LiquidTodayView: View {
                         .frame(minWidth: 320, minHeight: 360)
                         .liquidPopoverAdaptation()
                 }
-                // Long names fade beneath the trailing controls while an expanded transient control
-                // participates in layout and pushes its preceding siblings left. The reserve is the
-                // cluster's MEASURED width, not a constant: a constant is only ever right for the exact
-                // set of controls it was written against, and this row has already gained one (Customize,
-                // #1207) since. Measuring also means the fade tracks the sync capsule as it expands,
-                // which is the push-left behaviour rather than a separate approximation of it.
-                .headerTrailingControlFadeMask(reserving: headerControlsWidth)
                 HStack(spacing: headerClusterSpacing) {
                     // Profile pic (the one set in Settings) → opens Settings, matching the classic Today.
                     Button { showSettings = true } label: {
@@ -1475,7 +1488,8 @@ struct LiquidTodayView: View {
                 Image(systemName: icon)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(tint.opacity(0.72))
-                    .frame(width: 14)
+                    // Square, so a taller symbol cannot push its own tile's rows below its neighbour's.
+                    .frame(width: 14, height: 14)
                 Text(label.uppercased())
                     .font(StrandFont.overlineScaled(10))
                     .tracking(1.0)
@@ -2183,7 +2197,7 @@ private struct LiquidWordmark: View {
                     .foregroundStyle(StrandPalette.textTertiary)
             }
         }
-        .shadow(color: .black.opacity(0.25), radius: 6, y: 1)
+        .readoutShadow(opacity: 0.25)
         .rotationEffect(.degrees(rot))
         .scaleEffect(x: scaleX, y: scaleY)
         .offset(x: dx)

@@ -427,7 +427,7 @@ struct LiveView: View {
                 // one reachable without opening the live view, while Pause — the reversible one — was
                 // not. Pause/Resume is one toggle (a paused session has exactly one sensible action), and
                 // End moves to its own row so a destructive tap is not adjacent to a routine one.
-                HStack(spacing: NoopMetrics.rowSpacing) {
+                NoopButtonRow {
                     NoopButton(w.isPaused ? "Resume" : "Pause",
                                systemImage: w.isPaused ? "play.fill" : "pause.fill",
                                kind: .secondary, fullWidth: true) {
@@ -913,7 +913,7 @@ private struct LiveHeartReadout: View {
                     if displayHR != nil {
                         CountUpNumber(value: shown, font: StrandFont.rounded(88, weight: .semibold))
                             .foregroundStyle(tint)
-                            .shadow(color: .black.opacity(0.4), radius: 6, y: 1)
+                            .readoutShadow(opacity: 0.4)
                     } else {
                         Text("—")
                             .font(StrandFont.rounded(88, weight: .semibold))

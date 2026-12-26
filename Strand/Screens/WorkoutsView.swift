@@ -615,15 +615,14 @@ struct WorkoutsView: View {
         .accessibilityLabel("Add a workout")
     }
 
-    /// Equal-width primary actions share the same content width as every card below them.
+    /// Equal-width primary actions share the same content width as every card below them, and stack when a
+    /// label would be cut.
     /// #459 / PERF: the live-workout button is `WorkoutStartControl`, a leaf that owns `AppModel` itself
     /// so this screen doesn't have to — see the comment on `profile`/`intelligence` above.
     private var workoutActionRow: some View {
-        HStack(spacing: NoopMetrics.rowSpacing) {
+        NoopButtonRow {
             WorkoutStartControl()
-                .frame(maxWidth: .infinity)
             addWorkoutButton
-                .frame(maxWidth: .infinity)
         }
         .frame(maxWidth: .infinity)
     }
@@ -798,10 +797,14 @@ struct WorkoutsView: View {
                         CountUpText(
                             value: displayValue,
                             format: { String(format: "%.1f", $0) },
-                            font: StrandFont.rounded(46),
+                            font: StrandFont.rounded(40),
                             color: StrandPalette.textPrimary
                         )
-                        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+                        // One decimal makes this the widest hero numeral; keep it inside the ring's opening.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(maxWidth: diameter * 0.58)
+                        .readoutShadow()
                         Text(effortScale == .whoop ? "of 21" : "of 100")
                             .font(StrandFont.caption)
                             .foregroundStyle(StrandPalette.textSecondary)
