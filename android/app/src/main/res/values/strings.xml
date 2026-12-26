@@ -1722,6 +1722,7 @@
     <string name="l10n_settings_screen_units_12748281">Units</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_2f2bd226">Unlock WHOOP 5/MG deep data (R22)</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_70036ca8">Unlock WHOOP 5/MG deep data</string>
+    <string name="l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca">Use the strap\'s sleep onset</string>
     <string name="l10n_settings_screen_version_avail_version_is_available_5b401bd4">Version %1$s is available</string>
     <string name="l10n_settings_screen_waist_optional_d5356703">Waist (optional)</string>
     <string name="l10n_settings_screen_weight_69c0b815">Weight</string>
@@ -1735,6 +1736,7 @@
     <string name="l10n_settings_screen_whole_night_is_noop_s_default_fbfff434">Whole night is NOOP\'s default measure; Deep sleep pools HRV over slow-wave sleep only, reading lower and matching WHOOP. Switching re-scores your recent nights over the new window and takes effect right away once you have a few nights of data.</string>
     <string name="l10n_settings_screen_whoop_4_0_versus_5_0_a54c5504">WHOOP 4.0 versus 5.0: what each can read and why</string>
     <string name="l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a">WHOOP 4.0 vs 5.0/MG</string>
+    <string name="l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2">WHOOP 5 and MG only. Counts quiet time in bed as awake until the strap itself has scored ten minutes of sleep in a row. The night\'s start and end do not change.</string>
     <string name="l10n_settings_screen_whoop_5_mg_straps_hand_a_b8b239e6">Legacy R22 feature-flag experiment. The strap accepts these writes, but NOOP has not observed them enabling a separate live stream. This is not required for normal WHOOP 5/MG support or for the Raw Data Collector. It writes persistent strap settings and may do nothing on your firmware.</string>
     <string name="l10n_settings_screen_whoop_a3650379">WHOOP</string>
     <string name="l10n_settings_screen_working_13b7bfca">Working…</string>

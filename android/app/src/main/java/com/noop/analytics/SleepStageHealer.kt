@@ -66,6 +66,8 @@ object SleepStageHealer {
         // observed gravity + step density, so turning it on is a no-op for any night too sparse to trust
         // (e.g. a WHOOP 4.0, which never emits a step sample at all).
         useMotionAwareWake: Boolean = false,
+        // Opt-in "Use the strap's sleep onset" (Refs #271), threaded the same way. Default false.
+        useBandSleepOnset: Boolean = false,
     ): String? {
         val lo = start - 3_600L
         val hi = end + 3_600L
@@ -82,7 +84,14 @@ object SleepStageHealer {
         )
         // Only read when the refinement might actually use it — no point paying for it on the (default) off path.
         val steps = if (useMotionAwareWake) repo.stepSamples(deviceId, lo, hi, IntelligenceEngine.STREAM_LIMIT) else emptyList()
-        return restageFromSamples(start, end, grav, hr, rr, resp, useExperimentalSleepV2, steps, useMotionAwareWake)
+        // Read only when the strap-onset pass will use it.
+        val bandSleepState = if (useBandSleepOnset) {
+            repo.sleepStateSamples(deviceId, start, end, IntelligenceEngine.STREAM_LIMIT).map { it.ts to it.state }
+        } else {
+            emptyList()
+        }
+        return restageFromSamples(start, end, grav, hr, rr, resp, useExperimentalSleepV2, steps, useMotionAwareWake,
+            bandSleepState, useBandSleepOnset)
     }
 
     /**
@@ -123,6 +132,9 @@ object SleepStageHealer {
         // just ran, reclassifying a hot-but-still wake segment to light. Default false, self-gated on
         // observed density either way — see [WakeMotionRefinement].
         useMotionAwareWake: Boolean = false,
+        // The strap's raw band sleep_state and the opt-in that consumes it, see [SleepBandOnset].
+        bandSleepState: List<Pair<Long, Int>> = emptyList(),
+        useBandSleepOnset: Boolean = false,
     ): String? {
         if (!isDense(grav, start, end)) return null
         val segs = if (useExperimentalSleepV2) {
@@ -131,7 +143,8 @@ object SleepStageHealer {
             SleepStager.stageSession(start = start, end = end, grav = grav, hr = hr, rr = rr, resp = resp)
         }
         val refined = WakeMotionRefinement.apply(segs, grav, steps, useMotionAwareWake)
-        return AnalyticsEngine.encodeStages(refined)
+        val onsetRefined = SleepBandOnset.apply(refined, start, end, bandSleepState, useBandSleepOnset)
+        return AnalyticsEngine.encodeStages(onsetRefined)
     }
 
     /**
@@ -159,6 +172,8 @@ object SleepStageHealer {
         useExperimentalSleepV2: Boolean = false,
         // Opt-in motion-aware wake refinement (#364 follow-up), threaded the same way. Default false.
         useMotionAwareWake: Boolean = false,
+        // Opt-in "Use the strap's sleep onset" (Refs #271). Default false.
+        useBandSleepOnset: Boolean = false,
     ): List<SleepSession> {
         suspend fun editedRows(): List<SleepSession> =
             repo.sleepSessionsForDevice(computedDeviceId, windowStart, windowEnd).filter { it.userEdited }
@@ -171,7 +186,7 @@ object SleepStageHealer {
             // STRAP id (where the sensor streams live), not the computed namespace. Skip when the raw
             // isn't dense yet, or when the result already matches what's stored (steady state — no write).
             val newJSON = restageFromRaw(repo, strapDeviceId, row.effectiveStartTs, row.endTs,
-                useExperimentalSleepV2, useMotionAwareWake) ?: continue
+                useExperimentalSleepV2, useMotionAwareWake, useBandSleepOnset) ?: continue
             if (newJSON == row.stagesJSON) continue
             // Keyed by the IMMUTABLE detected startTs (never effectiveStartTs) so it lands on the right
             // primary-key row; the DAO scopes the write to userEdited = 1.

@@ -208,10 +208,10 @@
     {
       "type": "out_of_scope_twin",
       "kind": "add-unpaired-function",
-      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::analyzeRecent/27#1",
-      "identity_sha256": "3280203fe24402b51232335222f1d77bae103a6528be46084bf03b20f28f0213",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::analyzeRecent/28#1",
+      "identity_sha256": "5ac21b9d48f33cd95888f0962e85e7e37239c9e8a7e8ac4d03590329a2b17b53",
       "platform": "kotlin",
-      "rationale": "The added preserveUnscoredHistory argument matches the role of analyzeRecent in the excluded Swift app layer. This records the new Kotlin orchestration signature, not a byte-identity claim.",
+      "rationale": "The preserveUnscoredHistory and useBandSleepOnset arguments match the role of analyzeRecent in the excluded Swift app layer. This records the new Kotlin orchestration signature, not a byte-identity claim.",
       "twin_path": "Strand/Data/IntelligenceEngine.swift"
     },
     {
@@ -436,6 +436,42 @@
       "identity_sha256": "6aa52285ae46cf0ae75a690feee01765f9401825b6c9845c146163fdf5b2bb3e",
       "platform": "swift",
       "rationale": "A LOCAL binding inside the private v16 ECG decoder (#2847), not a static constant. The ledger's Swift rule treats any four-space `let` in a file-scope function as a candidate `static let`, which is how it finds file-scope constants without parsing, so a local in a top-level `private func` lands in the inventory. The Kotlin twin's equivalent is a local `val` in its own decodeWhoop5HistoricalV16, which the Kotlin rule never inventories because it matches `const val` only, and a Set-valued or object-valued local cannot be `const` in Kotlin at all. There is nothing to pair and nothing to change in either decoder."
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/IntelligenceEngine.kt::analyzeRecentOnCpu/25#1",
+      "identity_sha256": "6a7ddffde66788da6fc985b2079487d74b9055d002a7a1970f870ec8c02468f9",
+      "platform": "kotlin",
+      "rationale": "Android extracts the body of the scoring pass from analyzeRecent; the Swift counterpart is inline in the app-layer analyzeRecent. The new useBandSleepOnset argument is the strap sleep onset opt-in (#271), read from preferences by both platforms.",
+      "twin_path": "Strand/Data/IntelligenceEngine.swift"
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/SleepStageHealer.kt::restageFromRaw/7#1",
+      "identity_sha256": "b0a2f726614c8b740fd979119971bdc268c9e2c2279b2806af4acd3084262bba",
+      "platform": "kotlin",
+      "rationale": "The Swift edited-night restage is Repository.restageFromRaw in the app target, which reads the opt-ins itself; Android threads them as arguments, now including the strap sleep onset one (#271).",
+      "twin_path": "Strand/Data/Repository.swift"
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/SleepStageHealer.kt::restageFromSamples/11#1",
+      "identity_sha256": "a5fca23f6fe72cea61241423ad0c9c933a892cb37f214529defc1a7e954b95e7",
+      "platform": "kotlin",
+      "rationale": "Pure half of the Android edited-night restage, kept apart as a test seam. Swift runs the same staging and post-passes inline in the app-layer Repository.restageFromRaw.",
+      "twin_path": "Strand/Data/Repository.swift"
+    },
+    {
+      "type": "out_of_scope_twin",
+      "kind": "add-unpaired-function",
+      "identity": "kotlin\u0000android/app/src/main/java/com/noop/analytics/SleepStageHealer.kt::selfHealEditedStages/8#1",
+      "identity_sha256": "53f8c3871ca1fa8c4f5e9db1a64a3b37b44fe1d36820bca059eaa03030589cbd",
+      "platform": "kotlin",
+      "rationale": "The Swift self-heal is Repository.selfHealEditedStages in the app target; this records the new Android orchestration signature carrying the strap sleep onset opt-in (#271).",
+      "twin_path": "Strand/Data/Repository.swift"
     }
   ]
 }

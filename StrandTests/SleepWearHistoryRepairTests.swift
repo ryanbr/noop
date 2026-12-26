@@ -20,6 +20,7 @@ final class SleepWearHistoryRepairTests: XCTestCase {
             RescoreBackgroundScheduler.owedKey, RescoreBackgroundScheduler.owedTokenKey,
             RescoreBackgroundScheduler.lastPassSecondsKey, DayCycleMode.storageKey,
             PuffinExperiment.experimentalSleepV2Key, PuffinExperiment.motionAwareWakeKey,
+            PuffinExperiment.bandSleepOnsetKey,
         ]
         let saved = keys.map { ($0, defaults.object(forKey: $0)) }
         defer {
@@ -32,6 +33,7 @@ final class SleepWearHistoryRepairTests: XCTestCase {
         defaults.set(DayCycleMode.midnight.rawValue, forKey: DayCycleMode.storageKey)
         defaults.set(true, forKey: PuffinExperiment.experimentalSleepV2Key)
         defaults.set(false, forKey: PuffinExperiment.motionAwareWakeKey)
+        defaults.set(false, forKey: PuffinExperiment.bandSleepOnsetKey)
         try await body()
     }
 

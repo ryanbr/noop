@@ -122,6 +122,14 @@ class PuffinExperiment(
         get() = prefs.getBoolean(KEY_MOTION_AWARE_WAKE, false)
         set(v) = prefs.edit().putBoolean(KEY_MOTION_AWARE_WAKE, v).apply()
 
+    /** True if the user opted in to "Use the strap's sleep onset" (default false, Refs #271): a post-pass
+     *  ([com.noop.analytics.SleepBandOnset]) that counts quiet time in bed as wake until the strap's own
+     *  band state has read asleep for ten minutes in a row. WHOOP 5/MG only in effect: a 4.0 banks no band
+     *  state. Not validated on held-out nights. Mirrors the macOS `PuffinExperiment.bandSleepOnsetKey`. */
+    var bandSleepOnset: Boolean
+        get() = prefs.getBoolean(KEY_BAND_SLEEP_ONSET, false)
+        set(v) = prefs.edit().putBoolean(KEY_BAND_SLEEP_ONSET, v).apply()
+
     /**
      * Send the CLIENT_HELLO even when the suppression latch says not to (default false, #1635).
      *
@@ -350,6 +358,9 @@ class PuffinExperiment(
 
         /** "Motion-aware wake refinement" opt-in (mirrors macOS `PuffinExperiment.motionAwareWakeKey`). */
         const val KEY_MOTION_AWARE_WAKE = "noopMotionAwareWake"
+
+        /** "Use the strap's sleep onset" opt-in (mirrors macOS `PuffinExperiment.bandSleepOnsetKey`). */
+        const val KEY_BAND_SLEEP_ONSET = "noopBandSleepOnset"
 
         fun from(context: Context): PuffinExperiment =
             PuffinExperiment(

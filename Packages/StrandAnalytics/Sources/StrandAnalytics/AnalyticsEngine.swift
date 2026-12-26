@@ -482,6 +482,11 @@ public enum AnalyticsEngine {
                                   // caller/test byte-identical; IntelligenceEngine threads
                                   // `PuffinExperiment.motionAwareWakeEnabled`.
                                   useMotionAwareWake: Bool = false,
+                                  // Opt-in "Use the strap's sleep onset" (Refs #271): before the strap's own
+                                  // persistent sleep onset, `SleepBandOnset` turns epochs the strap did not
+                                  // score asleep into wake. Reads `bandSleepState`, which must then be the
+                                  // strap's raw samples. Default false keeps callers/tests byte-identical.
+                                  useBandSleepOnset: Bool = false,
                                   // Caller-supplied, already-staged sleep sessions to fold in ALONGSIDE the
                                   // motion detector's — the day owner's OWN device-provided hypnogram (an
                                   // Oura ring's SleepNet night, #773), reconstructed from its persisted
@@ -556,6 +561,10 @@ public enum AnalyticsEngine {
         let refinedSessions = useMotionAwareWake
             ? detectedSessions.map { WakeMotionRefinement.refine($0, grav: gravity, steps: steps) }
             : detectedSessions
+        // Strap sleep onset runs after it, on detected sessions only (never on `providedSleep`).
+        let onsetSessions = useBandSleepOnset
+            ? refinedSessions.map { SleepBandOnset.refine($0, bandSleepState: bandSleepState) }
+            : refinedSessions
         // #804 Fix A: fold in the caller's device-provided hypnogram (see `providedSleep`). Empty = the
         // byte-identical motion-only path. Otherwise enrich each provided session's nightly restingHR/avgHRV
         // from THIS day's hr/rr over its window (the stored ring row carries neither), using the SAME helpers
@@ -563,7 +572,7 @@ public enum AnalyticsEngine {
         // provided one (provided is authoritative where they collide; a separate nap survives).
         let allSessions: [SleepSession]
         if providedSleep.isEmpty {
-            allSessions = refinedSessions
+            allSessions = onsetSessions
         } else {
             let rrSorted = rr.sortedByTsStable()
             let enrichedProvided: [SleepSession] = providedSleep.map { s in
@@ -582,7 +591,7 @@ public enum AnalyticsEngine {
                 return SleepSession(start: s.start, end: s.end, efficiency: s.efficiency,
                                     stages: s.stages, restingHR: rhr, avgHRV: hrv, hrOnly: s.hrOnly)
             }
-            let keptDetected = refinedSessions.filter { d in
+            let keptDetected = onsetSessions.filter { d in
                 !enrichedProvided.contains { $0.start < d.end && d.start < $0.end }
             }
             allSessions = keptDetected + enrichedProvided

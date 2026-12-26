@@ -326,6 +326,8 @@ object AnalyticsEngine {
      * @param baselines personal baselines for recovery normalization.
      * @param maxHROverride explicit HRmax (bpm) to use for strain/zones; null →
      *   Tanaka from profile.age.
+     *
+     * Swift twin: `AnalyticsEngine.analyzeDay`.
      */
     fun analyzeDay(
         day: String,
@@ -429,6 +431,11 @@ object AnalyticsEngine {
         // flag. Default false keeps every pure-function caller/test byte-identical; IntelligenceEngine
         // threads PuffinExperiment.from(context).motionAwareWake. Mirrors Swift.
         useMotionAwareWake: Boolean = false,
+        // Opt-in "Use the strap's sleep onset" (Refs #271): before the strap's own persistent sleep onset,
+        // [SleepBandOnset] turns epochs the strap did not score asleep into wake. Reads [bandSleepState],
+        // which must then be the strap's raw samples. Default false keeps callers/tests byte-identical.
+        // Mirrors Swift.
+        useBandSleepOnset: Boolean = false,
         // Caller-supplied, already-staged sessions to fold in ALONGSIDE the motion detector's — the day
         // owner's OWN device-provided hypnogram (an Oura ring's SleepNet night, #773), reconstructed via
         // [sleepSessionFromProvided]. The fix for #804: a ring sends no gravity vector, so detectSleep stages
@@ -489,13 +496,19 @@ object AnalyticsEngine {
         } else {
             detectedSessions
         }
+        // Strap sleep onset runs after it, on detected sessions only (never on `providedSleep`).
+        val onsetSessions = if (useBandSleepOnset) {
+            refinedSessions.map { SleepBandOnset.refine(it, bandSleepState) }
+        } else {
+            refinedSessions
+        }
         // #804 Fix A: fold in the caller's device-provided hypnogram (see [providedSleep]). Empty = the
         // byte-identical motion-only path. Otherwise enrich each provided session's nightly restingHR/avgHRV
         // from THIS day's hr/rr over its window (the stored ring row carries neither), using the SAME helpers
         // detectSleep populates a session with, then keep only the detected sessions that DON'T overlap a
         // provided one (provided is authoritative where they collide; a separate nap survives).
         val allSessions: List<DetectedSleep> = if (providedSleep.isEmpty()) {
-            refinedSessions
+            onsetSessions
         } else {
             val rrSorted = rr.sortedBy { it.ts }
             val enrichedProvided = providedSleep.map { s ->
@@ -510,7 +523,7 @@ object AnalyticsEngine {
                     avgHRV = s.avgHRV ?: SleepStager.sessionAvgHRV(s.start, s.end, rrSorted),
                 )
             }
-            val keptDetected = refinedSessions.filter { d ->
+            val keptDetected = onsetSessions.filter { d ->
                 enrichedProvided.none { it.start < d.end && d.start < it.end }
             }
             keptDetected + enrichedProvided

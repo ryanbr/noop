@@ -1691,6 +1691,7 @@
     <string name="l10n_settings_screen_units_12748281">Unità</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_2f2bd226">Sblocca i dati approfonditi WHOOP 5/MG (R22)</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_70036ca8">Sblocca i dati approfonditi WHOOP 5/MG</string>
+    <string name="l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca">Usa l\'addormentamento rilevato dalla fascia</string>
     <string name="l10n_settings_screen_version_avail_version_is_available_5b401bd4">È disponibile la versione %1$s</string>
     <string name="l10n_settings_screen_waist_optional_d5356703">Vita (facoltativo)</string>
     <string name="l10n_settings_screen_weight_69c0b815">Peso</string>
@@ -1704,6 +1705,7 @@
     <string name="l10n_settings_screen_whole_night_is_noop_s_default_fbfff434">La notte intera è la misura predefinita di NOOP; Sonno profondo calcola l\'HRV solo sul sonno a onde lente, con valori più bassi e in linea con WHOOP. Il cambio ricalcola i punteggi delle notti recenti sulla nuova finestra e ha effetto subito, appena hai qualche notte di dati.</string>
     <string name="l10n_settings_screen_whoop_4_0_versus_5_0_a54c5504">WHOOP 4.0 e 5.0 a confronto: cosa può leggere ciascuno e perché</string>
     <string name="l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a">WHOOP 4.0 vs 5.0/MG</string>
+    <string name="l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2">Solo WHOOP 5 e MG. Il tempo di quiete a letto conta come veglia finché la fascia stessa non ha rilevato dieci minuti di sonno consecutivi. L\'inizio e la fine della notte non cambiano.</string>
     <string name="l10n_settings_screen_whoop_5_mg_straps_hand_a_b8b239e6">Vecchio esperimento con i flag R22. La fascia accetta queste scritture, ma NOOP non ha osservato l\'attivazione di un flusso dal vivo separato. Non è necessario per il normale supporto WHOOP 5/MG né per il Raccoglitore dati grezzi. Scrive impostazioni persistenti sulla fascia e potrebbe non avere effetto sul tuo firmware.</string>
     <string name="l10n_settings_screen_whoop_a3650379">WHOOP</string>
     <string name="l10n_settings_screen_working_13b7bfca">Elaborazione…</string>
