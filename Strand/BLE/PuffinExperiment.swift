@@ -279,6 +279,15 @@ enum PuffinExperiment {
 
     static var motionAwareWakeEnabled: Bool { UserDefaults.standard.bool(forKey: motionAwareWakeKey) }
 
+    /// Opt-in "Use the strap's sleep onset" (Refs #271, default OFF): a post-pass (`SleepBandOnset`, in
+    /// `StrandAnalytics`) that counts quiet time in bed as wake until the strap's own band state has read
+    /// asleep for ten minutes in a row. WHOOP 5/MG only in effect: a 4.0 banks no band state. Not
+    /// validated on held-out nights. Read at the staging call sites (`Repository.restageFromRaw`,
+    /// `IntelligenceEngine`). Mirrors the Android `PuffinExperiment.KEY_BAND_SLEEP_ONSET`.
+    static let bandSleepOnsetKey = "noopBandSleepOnset"
+
+    static var bandSleepOnsetEnabled: Bool { UserDefaults.standard.bool(forKey: bandSleepOnsetKey) }
+
     /// Opt-in "WHOOP MG ECG (experimental)": unlock the gated, user-initiated ECG ("Labrador") probe that
     /// asks an MG strap to start its ECG subsystem. Default OFF, and OFF is not merely the default — with
     /// this key false the four ECG opcodes are dropped by the BLEManager allowlist, so no ECG byte can

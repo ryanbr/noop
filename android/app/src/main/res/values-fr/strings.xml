@@ -1435,6 +1435,7 @@
     <string name="l10n_settings_screen_units_12748281">Unités</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_2f2bd226">Débloquer les données approfondies WHOOP 5/MG (R22)</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_70036ca8">Débloquer les données profondes WHOOP 5/MG</string>
+    <string name="l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca">Utiliser l\'endormissement détecté par le bracelet</string>
     <string name="l10n_settings_screen_version_avail_version_is_available_5b401bd4">La version %1$s est disponible</string>
     <string name="l10n_settings_screen_waist_optional_d5356703">Taille (facultatif)</string>
     <string name="l10n_settings_screen_weight_69c0b815">Poids</string>
@@ -1448,6 +1449,7 @@
     <string name="l10n_settings_screen_whole_night_is_noop_s_default_fbfff434">Toute la nuit est la mesure par défaut de NOOP; Le sommeil profond met en commun la VFC sur le sommeil à ondes lentes uniquement, en lisant plus bas et correspondant à WHOOP. Un changement recalcule vos dernières nuits sur la nouvelle fenêtre et prend effet dès que vous avez quelques nuits de données.</string>
     <string name="l10n_settings_screen_whoop_4_0_versus_5_0_a54c5504">WHOOP 4.0 versus 5.0: ce que chacun peut lire et pourquoi</string>
     <string name="l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a">WHOOP 4.0 vs 5.0/MG</string>
+    <string name="l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2">WHOOP 5 et MG uniquement. Le temps calme passé au lit compte comme éveil tant que le bracelet n\'a pas lui-même relevé dix minutes de sommeil d\'affilée. Le début et la fin de la nuit ne changent pas.</string>
     <string name="l10n_settings_screen_whoop_5_mg_straps_hand_a_b8b239e6">Les bracelets WHOOP 5/MG ne fournissent à une nouvelle application que la fréquence cardiaque en direct. L\'application officielle active les flux plus profonds (HR haute fréquence + mouvement + historique) en écrivant un ensemble de drapeaux de fonctionnalités, une séquence que deux projets indépendants ont documentée. Avec ceci activé, le bouton ci-dessous envoie cette séquence exacte à votre bracelet. Contrairement à tout le reste ici il écrit sur le bracelet, mais c\'est réversible (il ne change que les données que le bracelet émet) et c\'est la même chose que fait l\'application officielle. Expérimental: il peut ne rien faire sur votre firmware.</string>
     <string name="l10n_settings_screen_whoop_a3650379">WHOOP</string>
     <string name="l10n_settings_screen_working_13b7bfca">Traitement en cours…</string>

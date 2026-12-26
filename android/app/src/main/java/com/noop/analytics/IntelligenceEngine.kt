@@ -446,6 +446,8 @@ object IntelligenceEngine {
         // OWN observed gravity + step density (see [WakeMotionRefinement]), so existing callers / tests
         // and any night too sparse to trust (e.g. a WHOOP 4.0) are unaffected either way.
         useMotionAwareWake: Boolean = false,
+        // Opt-in "Use the strap's sleep onset" (Refs #271), threaded the same way. Default false.
+        useBandSleepOnset: Boolean = false,
         // Sleep & Rest test-mode trace sink (Test Centre E5). The analytics layer is Context-free, so the
         // Context-aware caller (AppViewModel / WhoopBleClient) reads TestCentre.active(SLEEP) and passes a
         // non-null sink ONLY when the mode is on, routing each line to the .sleep-tagged strap log. null (the
@@ -533,7 +535,8 @@ object IntelligenceEngine {
             }
             val (out, healed) = analyzeRecentOnCpu(repo, profile, maxDays, importedDeviceId, maxHROverride,
                 nowSeconds, ownerSource, manualStepCoefficient, persistStepsCalibration, baselineEpoch,
-                recoveryEpoch, diag, useExperimentalSleepV2, useMotionAwareWake, sleepTraceSink, recoveryTraceSink,
+                recoveryEpoch, diag, useExperimentalSleepV2, useMotionAwareWake, useBandSleepOnset,
+                sleepTraceSink, recoveryTraceSink,
                 stepsTraceSink, universalSink, workoutsTraceSink, hrvTraceSink, deepHrvWindow,
                 spo2CandidateDisplay, effortMethod, dayCycleMode)
             val result = if (healed == 0) out
@@ -544,7 +547,8 @@ object IntelligenceEngine {
             // are gone), so this can never loop. Mirrors the Swift pendingForcedRescore re-arm.
             else analyzeRecentOnCpu(repo, profile, maxDays, importedDeviceId, maxHROverride,
                 nowSeconds, ownerSource, manualStepCoefficient, persistStepsCalibration, baselineEpoch,
-                recoveryEpoch, diag, useExperimentalSleepV2, useMotionAwareWake, sleepTraceSink, recoveryTraceSink,
+                recoveryEpoch, diag, useExperimentalSleepV2, useMotionAwareWake, useBandSleepOnset,
+                sleepTraceSink, recoveryTraceSink,
                 stepsTraceSink, universalSink, workoutsTraceSink, hrvTraceSink, deepHrvWindow,
                 spo2CandidateDisplay, effortMethod, dayCycleMode).first
             // Write the pruned cache back, after the heal re-pass so the payload reflects whichever pass ran
@@ -638,6 +642,8 @@ object IntelligenceEngine {
         useExperimentalSleepV2: Boolean = false,
         // Opt-in motion-aware wake refinement (#364 follow-up), threaded the same way. Default false.
         useMotionAwareWake: Boolean = false,
+        // Opt-in "Use the strap's sleep onset" (Refs #271), threaded the same way. Default false.
+        useBandSleepOnset: Boolean = false,
         // Sleep & Rest test-mode trace sink (Test Centre E5). null = byte-identical default; when non-null
         // each scored day threads it into AnalyticsEngine.analyzeDay so detectSleep's gate trace + the Rest
         // sub-score line forward line-by-line to the .sleep-tagged strap log. Mirrors Swift.
@@ -865,6 +871,7 @@ object IntelligenceEngine {
             tzOffsetSeconds.toString(), sleepNeedHours.toString(),
             sleepConsistency?.toString() ?: "nil", habitualMidsleepSec?.toString() ?: "nil",
             useExperimentalSleepV2.toString(), useMotionAwareWake.toString(),
+            useBandSleepOnset.toString(),
             deepHrvWindow.toString(), spo2CandidateDisplay.toString(),
             // #1545: MUST be here. The Effort recipe changes every day's strain, so a cached scan
             // produced under one method is stale the moment the user switches — serving it would show a
@@ -1107,6 +1114,9 @@ object IntelligenceEngine {
             // Fall back to the prior pass's persisted per-session state when the raw stream is absent (an older
             // DB banded before the v15 stream landed), so a legacy install keeps the H7 confirm. Mirrors Swift.
             var bandSleepState = repo.sleepStateSamples(owner, from, to).map { it.ts to it.state }
+            // The strap-onset rule reads only the strap's own samples: the fallback below is a
+            // carried-forward per-epoch series, so a night that needs it is left as staged.
+            val useBandSleepOnsetForDay = useBandSleepOnset && bandSleepState.isNotEmpty()
             if (bandSleepState.isEmpty()) {
                 bandSleepState = bandSleepStateSamples(repo, computedId, from, to)
             }
@@ -1212,6 +1222,7 @@ object IntelligenceEngine {
                 useSleepStagerV2 = useExperimentalSleepV2,
                 // #364 follow-up: same threading for the motion-aware wake refinement post-pass.
                 useMotionAwareWake = useMotionAwareWake,
+                useBandSleepOnset = useBandSleepOnsetForDay,
                 // #804 Fix A: the owner's own device-provided hypnogram (empty for WHOOP/non-ring days).
                 providedSleep = providedSleep,
                 // Sleep & Rest test mode (Test Centre E5): thread the trace sink straight through. null (the
@@ -1651,6 +1662,7 @@ object IntelligenceEngine {
             windowEnd = nowSeconds,
             useExperimentalSleepV2 = useExperimentalSleepV2,
             useMotionAwareWake = useMotionAwareWake,
+            useBandSleepOnset = useBandSleepOnset,
         )
         // #299: [editsByStart] / [editOnsetByStart] are now built PER DAY inside the scoring loop (scoped to
         // the day each edit belongs to), NOT window-wide here. sleepEditedDaily folds any edited row that
@@ -2925,7 +2937,7 @@ object IntelligenceEngine {
     internal val DAY_CACHE_CONFIG_FIELDS: List<String> = listOf(
         "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "maxHROverride",
         "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
-        "experimentalSleepV2", "motionAwareWake", "deepHrvWindow", "spo2CandidateDisplay",
+        "experimentalSleepV2", "motionAwareWake", "bandSleepOnset", "deepHrvWindow", "spo2CandidateDisplay",
         "effortMethod", "dayCycleMode",
     )
 

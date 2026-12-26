@@ -1777,6 +1777,12 @@ final class Repository: ObservableObject {
         let steps = useMotionAwareWake
             ? ((try? await store.stepSamples(deviceId: deviceId, from: lo, to: hi, limit: 200_000)) ?? [])
             : []
+        // Strap sleep onset (Refs #271): read only when the toggle is on.
+        let useBandSleepOnset = PuffinExperiment.bandSleepOnsetEnabled
+        let bandSleepState = useBandSleepOnset
+            ? ((try? await store.sleepStateSamples(deviceId: deviceId, from: start, to: end, limit: 200_000)) ?? [])
+                .map { (ts: $0.ts, state: $0.state) }
+            : []
         // Which staging engine re-stages this window (Settings → Experimental · Sleep staging). The flag is
         // **default ON** (#277 promoted V2 over V1; #351 extended it to every strap family), so unless the
         // user has explicitly turned it OFF this re-stages with the cardiorespiratory recipe `SleepStagerV2`;
@@ -1790,7 +1796,9 @@ final class Repository: ObservableObject {
                 : SleepStager.stageSession(start: start, end: end, grav: grav, hr: hr, rr: rr, resp: resp)
             // #364 follow-up: motion-aware wake refinement post-pass, same toggle-shaped no-op when off
             // as every other Experimental switch here.
-            return WakeMotionRefinement.apply(staged, grav: grav, steps: steps, enabled: useMotionAwareWake)
+            let refined = WakeMotionRefinement.apply(staged, grav: grav, steps: steps, enabled: useMotionAwareWake)
+            return SleepBandOnset.apply(refined, start: start, end: end, bandSleepState: bandSleepState,
+                                        enabled: useBandSleepOnset)
         }.value
         return AnalyticsEngine.encodeStages(segs)
     }

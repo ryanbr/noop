@@ -1556,6 +1556,7 @@
     <string name="l10n_settings_screen_units_12748281">度量单位</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_2f2bd226">解锁 WHOOP 5.0/MG 的深层数据 (R22协议)</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_70036ca8">解锁 WHOOP 5.0/MG 深层数据</string>
+    <string name="l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca">使用手环记录的入睡时间</string>
     <string name="l10n_settings_screen_version_avail_version_is_available_5b401bd4">发现新版本：%1$s 已发布</string>
     <string name="l10n_settings_screen_waist_optional_d5356703">腰围 (可选填)</string>
     <string name="l10n_settings_screen_weight_69c0b815">体重</string>
@@ -1569,6 +1570,7 @@
     <string name="l10n_settings_screen_whole_night_is_noop_s_default_fbfff434">【整夜(Whole night)】是 NOOP 的默认算法；【深度睡眠(Deep sleep)】则仅汇总慢波睡眠期间的 HRV，计算出的数值会偏低，且更接近官方 WHOOP 的计算结果。切换算法会基于新窗口重新评估您最近几个晚上的分数，只要您有连续几晚的数据，就能立即生效。</string>
     <string name="l10n_settings_screen_whoop_4_0_versus_5_0_a54c5504">WHOOP 4.0 与 5.0 对比：它们各自能测什么？</string>
     <string name="l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a">WHOOP 4.0 vs 5.0/MG</string>
+    <string name="l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2">仅适用于 WHOOP 5 和 MG。在手环自身连续判定十分钟睡眠之前，卧床安静时间计为清醒。本晚的开始和结束时间保持不变。</string>
     <string name="l10n_settings_screen_whoop_5_mg_straps_hand_a_b8b239e6">WHOOP 5.0/MG 手环默认只会向新连接的 App 发送实时心率。官方 App 会通过写入一组特定的功能标识指令序列（目前已有两个独立项目开源记录了这段序列），来开启手环的深层数据流（如高采样率心率 + 运动幅度 + 历史数据）。开启本功能后，下方的按钮会向您的手环发送这串完全一致的序列。与本界面的其他设置不同，它是真正向手环写入数据的，但该操作是可逆的（仅改变手环要吐出的数据类型），且与官方 App 所做的事情完全一样。实验性功能：您的固件版本可能对此毫无反应。</string>
     <string name="l10n_settings_screen_whoop_a3650379">WHOOP</string>
     <string name="l10n_settings_screen_working_13b7bfca">正在处理…</string>

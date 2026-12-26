@@ -102,7 +102,7 @@ final class IntelligenceEngine: ObservableObject {
     nonisolated static let dayCacheConfigFields: [String] = [
         "hrvBaseline", "rhrBaseline", "age", "sex", "stepTicksPerStep", "maxHROverride",
         "tzOffset", "sleepNeedHours", "sleepConsistency", "habitualMidsleep",
-        "experimentalSleepV2", "motionAwareWake", "deepHrvWindow", "spo2CandidateDisplay",
+        "experimentalSleepV2", "motionAwareWake", "bandSleepOnset", "deepHrvWindow", "spo2CandidateDisplay",
         "effortMethod", "dayCycleMode",
     ]
 
@@ -1055,6 +1055,7 @@ final class IntelligenceEngine: ObservableObject {
         // detached loop.
         let useSleepStagerV2Global = PuffinExperiment.experimentalSleepV2Enabled
         let useMotionAwareWakeGlobal = PuffinExperiment.motionAwareWakeEnabled
+        let useBandSleepOnsetGlobal = PuffinExperiment.bandSleepOnsetEnabled
         // Cache eligibility for the whole pass: never reuse while a Test-Centre trace is active (a cached
         // scan carries no fresh gate trace). Owner-level eligibility (registered WHOOP) is checked per day.
         // #1575: an active trace no longer disables reuse. Swift was already safe by construction here —
@@ -1100,7 +1101,8 @@ final class IntelligenceEngine: ObservableObject {
             String(sleepNeedHours.bitPattern),
             sleepConsistency.map { String($0.bitPattern) } ?? "nil",
             habitualMidsleepSec.map { "\($0)" } ?? "nil",
-            "\(useSleepStagerV2Global)", "\(useMotionAwareWakeGlobal)", "\(deepHrvWindow)",
+            "\(useSleepStagerV2Global)", "\(useMotionAwareWakeGlobal)", "\(useBandSleepOnsetGlobal)",
+            "\(deepHrvWindow)",
             "\(spo2CandidateDisplayOn)",
             // #1545: MUST be here. The Effort recipe changes every day's strain, so a cached scan
             // produced under one method is stale the moment the user switches — serving it would show a
@@ -1432,6 +1434,9 @@ final class IntelligenceEngine: ObservableObject {
                 // older DB banded before the v21 stream landed), so a legacy install keeps the H7 confirm.
                 var bandSleepState = (try? await store.sleepStateSamples(deviceId: owner, from: from, to: to))?
                     .map { (ts: $0.ts, state: $0.state) } ?? []
+                // The strap-onset rule reads only the strap's own samples: the fallback below is a
+                // carried-forward per-epoch series, so a night that needs it is left as staged.
+                let useBandSleepOnset = PuffinExperiment.bandSleepOnsetEnabled && !bandSleepState.isEmpty
                 if bandSleepState.isEmpty {
                     bandSleepState = await Self.bandSleepStateSamples(computedId: computedId,
                                                                      from: from, to: to, store: store)
@@ -1543,6 +1548,7 @@ final class IntelligenceEngine: ObservableObject {
                                                      // #364 follow-up: same threading for the motion-aware wake
                                                      // refinement post-pass.
                                                      useMotionAwareWake: useMotionAwareWake,
+                                                     useBandSleepOnset: useBandSleepOnset,
                                                      // #804 Fix A: the owner's own device-provided hypnogram
                                                      // (empty for WHOOP / non-ring days → default path).
                                                      providedSleep: providedSleep,

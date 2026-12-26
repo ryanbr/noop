@@ -678,6 +678,8 @@ fun SettingsScreen(
     // "Motion-aware wake refinement" (#364 follow-up) — OFF by default. Self-gates on observed gravity +
     // step density, so it is a no-op on a sparse (e.g. WHOOP 4.0) night regardless of this switch.
     var motionAwareWake by remember { mutableStateOf(puffinExperiment.motionAwareWake) }
+    // "Use the strap's sleep onset" (Refs #271) — OFF by default.
+    var bandSleepOnset by remember { mutableStateOf(puffinExperiment.bandSleepOnset) }
 
     // Whether to surface the WHOOP 5/MG-only probes (puffin / R22 / broadcast-HR / frame-capture). Gated
     // so a confident 4.0 owner never sees 5/MG controls that can't touch their strap (#22). The model
@@ -3167,6 +3169,42 @@ fun SettingsScreen(
                 }
                 Text(
                     uiString(R.string.l10n_settings_screen_reviews_each_scored_wake_block_for_537924ea),
+                    style = NoopType.caption,
+                    color = Palette.textTertiary,
+                )
+
+                // --- Strap sleep onset (Refs #271) — OFF by default. ---
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        uiString(R.string.l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca),
+                        style = NoopType.subhead,
+                        color = Palette.textPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = bandSleepOnset,
+                        onCheckedChange = {
+                            bandSleepOnset = it
+                            puffinExperiment.bandSleepOnset = it
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Palette.surfaceBase,
+                            checkedTrackColor = Palette.accent,
+                            uncheckedThumbColor = Palette.textSecondary,
+                            uncheckedTrackColor = Palette.surfaceInset,
+                            uncheckedBorderColor = Palette.hairline,
+                        ),
+                        modifier = Modifier.semantics {
+                            contentDescription = uiString(R.string.l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca)
+                        },
+                    )
+                }
+                Text(
+                    uiString(R.string.l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2),
                     style = NoopType.caption,
                     color = Palette.textTertiary,
                 )

@@ -1636,6 +1636,7 @@
     <string name="l10n_settings_screen_units_12748281">Единицы</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_2f2bd226">Разблокировать расширенные данные WHOOP 5/MG (R22)</string>
     <string name="l10n_settings_screen_unlock_whoop_5_mg_deep_data_70036ca8">Разблокировать глубокие данные WHOOP 5/MG</string>
+    <string name="l10n_settings_screen_use_the_strap_s_sleep_onset_7e405bca">Использовать момент засыпания по данным браслета</string>
     <string name="l10n_settings_screen_version_avail_version_is_available_5b401bd4">Доступна версия %1$s</string>
     <string name="l10n_settings_screen_waist_optional_d5356703">Талия (необязательно)</string>
     <string name="l10n_settings_screen_weight_69c0b815">Вес</string>
@@ -1649,6 +1650,7 @@
     <string name="l10n_settings_screen_whole_night_is_noop_s_default_fbfff434">Вся ночь — мера NOOP по умолчанию; «Глубокий сон» собирает ВСР только по медленноволновому сну, даёт более низкие значения и совпадает с WHOOP. Переключение пересчитает ваши недавние ночи по новому окну и вступит в силу сразу, как только накопится несколько ночей данных.</string>
     <string name="l10n_settings_screen_whoop_4_0_versus_5_0_a54c5504">WHOOP 4.0 против 5.0: что каждый может читать и почему</string>
     <string name="l10n_settings_screen_whoop_4_0_vs_5_0_2babb05a">WHOOP 4.0 против 5.0/MG</string>
+    <string name="l10n_settings_screen_whoop_5_and_mg_only_counts_e0847ff2">Только WHOOP 5 и MG. Спокойное время в постели считается бодрствованием, пока сам браслет не зафиксирует десять минут сна подряд. Начало и конец ночи не меняются.</string>
     <string name="l10n_settings_screen_whoop_5_mg_straps_hand_a_b8b239e6">Старый эксперимент с флагами R22. Браслет принимает эти записи, но NOOP не наблюдал включения отдельного живого потока. Для обычной поддержки WHOOP 5/MG и Сборщика сырых данных это не требуется. Записывает постоянные настройки браслета и может ничего не дать на вашей прошивке.</string>
     <string name="l10n_settings_screen_whoop_a3650379">Whoop</string>
     <string name="l10n_settings_screen_working_13b7bfca">Обработка…</string>

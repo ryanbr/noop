@@ -104886,6 +104886,122 @@
         }
       }
     },
+    "Use the strap's sleep onset": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einschlafzeitpunkt des Gurts verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar el inicio del sueño de la correa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser l'endormissement détecté par le bracelet"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa l'addormentamento rilevato dalla fascia"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Użyj momentu zaśnięcia wykrytego przez pasek"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar o início do sono detetado pela bracelete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать момент засыпания по данным браслета"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用手环记录的入睡时间"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用手環記錄的入睡時間"
+          }
+        }
+      }
+    },
+    "WHOOP 5 and MG only. Counts quiet time in bed as awake until the strap itself has scored ten minutes of sleep in a row. The night's start and end do not change.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur WHOOP 5 und MG. Ruhige Zeit im Bett zählt als wach, bis der Gurt selbst zehn Minuten Schlaf am Stück erkannt hat. Beginn und Ende der Nacht ändern sich nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo WHOOP 5 y MG. El tiempo de quietud en la cama cuenta como vigilia hasta que la propia correa haya registrado diez minutos de sueño seguidos. El inicio y el final de la noche no cambian."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WHOOP 5 et MG uniquement. Le temps calme passé au lit compte comme éveil tant que le bracelet n'a pas lui-même relevé dix minutes de sommeil d'affilée. Le début et la fin de la nuit ne changent pas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo WHOOP 5 e MG. Il tempo di quiete a letto conta come veglia finché la fascia stessa non ha rilevato dieci minuti di sonno consecutivi. L'inizio e la fine della notte non cambiano."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko WHOOP 5 i MG. Spokojny czas w łóżku liczy się jako czuwanie, dopóki sam pasek nie zarejestruje dziesięciu minut snu z rzędu. Początek i koniec nocy się nie zmieniają."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas WHOOP 5 e MG. O tempo de repouso na cama conta como vigília até a própria bracelete ter registado dez minutos de sono seguidos. O início e o fim da noite não mudam."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только WHOOP 5 и MG. Спокойное время в постели считается бодрствованием, пока сам браслет не зафиксирует десять минут сна подряд. Начало и конец ночи не меняются."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅适用于 WHOOP 5 和 MG。在手环自身连续判定十分钟睡眠之前，卧床安静时间计为清醒。本晚的开始和结束时间保持不变。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅適用於 WHOOP 5 和 MG。在手環本身連續判定十分鐘睡眠之前，臥床安靜時間計為清醒。當晚的開始與結束時間維持不變。"
+          }
+        }
+      }
+    },
     "Motion-aware wake refinement": {
       "localizations": {
         "de": {

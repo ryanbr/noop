@@ -23,6 +23,7 @@ final class DetectedWorkoutReconciliationTests: XCTestCase {
             RescoreBackgroundScheduler.owedKey, RescoreBackgroundScheduler.owedTokenKey,
             RescoreBackgroundScheduler.lastPassSecondsKey, DayCycleMode.storageKey,
             PuffinExperiment.experimentalSleepV2Key, PuffinExperiment.motionAwareWakeKey,
+            PuffinExperiment.bandSleepOnsetKey,
             PuffinExperiment.autoDetectWorkoutsKey,
             WorkoutSource.dismissedDefaultsKey,
             "testcentre.active.workouts", "testcentre.active.master",
@@ -38,6 +39,7 @@ final class DetectedWorkoutReconciliationTests: XCTestCase {
         defaults.set(DayCycleMode.midnight.rawValue, forKey: DayCycleMode.storageKey)
         defaults.set(true, forKey: PuffinExperiment.experimentalSleepV2Key)
         defaults.set(false, forKey: PuffinExperiment.motionAwareWakeKey)
+        defaults.set(false, forKey: PuffinExperiment.bandSleepOnsetKey)
         defaults.set(false, forKey: PuffinExperiment.autoDetectWorkoutsKey)
         TestCentre.activate(.workouts)
         try await body()
