@@ -34,6 +34,23 @@ struct LiftProgramItemSheet: View {
     @State private var maxRpeText: String = ""
     @State private var note: String = ""
 
+    /// The known exercise whose muscles the picker is showing, so clearing one there clears it.
+    @State private var classifiedName: String?
+    /// The form as it was opened, to tell whether leaving would lose anything.
+    @State private var opened: Form?
+    @State private var confirmingLeave = false
+
+    private struct Form: Equatable {
+        var exercise, sets, reps, weight, rest, maxRpe, note: String
+        var primary: LiftMuscle?
+        var secondaries: Set<LiftMuscle>
+    }
+    private var form: Form {
+        Form(exercise: exercise, sets: setsText, reps: repsText, weight: weightText, rest: restText,
+             maxRpe: maxRpeText, note: note, primary: primary, secondaries: secondaries)
+    }
+    private var hasChanges: Bool { opened != nil && opened != form }
+
     /// The user's own exercise vocabulary, for suggestions and for adopting a known classification.
     @State private var vocabulary: [LiftExerciseRow] = []
     @State private var loaded = false
@@ -63,7 +80,11 @@ struct LiftProgramItemSheet: View {
     private var maxRpeInvalid: Bool {
         !maxRpeText.trimmingCharacters(in: .whitespaces).isEmpty && maxRpe == nil
     }
-    private var canSave: Bool { !trimmedExercise.isEmpty && !maxRpeInvalid }
+    /// Sets, reps or rest typed as something other than a whole number.
+    private var countInvalid: Bool {
+        ![setsText, repsText, restText].allSatisfy(LiftFormat.isWholeNumberOrBlank)
+    }
+    private var canSave: Bool { !trimmedExercise.isEmpty && !maxRpeInvalid && !countInvalid }
 
     private var suggestions: [LiftExerciseRow] {
         LiftExerciseVocabulary.suggestions(vocabulary, matching: exercise)
@@ -91,6 +112,7 @@ struct LiftProgramItemSheet: View {
         .keyboardDoneToolbar($focused)
         .dismissesKeyboardOnTap($focused)
         .task { await loadIfNeeded() }
+        .guardsUnsavedChanges(hasChanges, confirming: $confirmingLeave) { dismiss() }
         .confirmationDialog(
             forgetting.map { Text(String(localized: "Forget \($0.name)?")) } ?? Text(""),
             isPresented: Binding(get: { forgetting != nil },
@@ -199,6 +221,12 @@ struct LiftProgramItemSheet: View {
                         }
                         Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                     }
+                    if countInvalid {
+                        Text("Sets, reps and rest are whole numbers. Rest is in seconds: for 1 min 30, type 90.")
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.statusWarning)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if maxRpeInvalid {
                         Text("Max RPE must be between 1 and 10.")
                             .font(StrandFont.footnote)
@@ -242,7 +270,7 @@ struct LiftProgramItemSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Cancel") { dismiss() }
+            Button("Cancel") { if hasChanges { confirmingLeave = true } else { dismiss() } }
                 .buttonStyle(.plain)
                 .font(StrandFont.body)
                 .foregroundStyle(StrandPalette.textSecondary)
@@ -286,6 +314,7 @@ struct LiftProgramItemSheet: View {
         exercise = row.name
         primary = row.primaryMuscle
         secondaries = Set(row.secondaryMuscles)
+        classifiedName = row.name
         focused = nil
     }
 
@@ -303,6 +332,7 @@ struct LiftProgramItemSheet: View {
             maxRpeText = item.targetRpe.map { LiftFormat.trim($0) } ?? ""
             note = item.note ?? ""
         }
+        defer { opened = form }
         guard let store = await repo.storeHandle() else { return }
         vocabulary = (try? await store.liftExercises(deviceId: repo.deviceId)) ?? []
         // An existing line adopts whatever classification its exercise already carries, so editing a
@@ -310,6 +340,7 @@ struct LiftProgramItemSheet: View {
         if let item, let known = vocabulary.first(where: { $0.name == item.exercise }) {
             primary = known.primaryMuscle
             secondaries = Set(known.secondaryMuscles)
+            classifiedName = known.name
         }
     }
 
@@ -324,6 +355,7 @@ struct LiftProgramItemSheet: View {
                 try await LiftExerciseVocabulary.remember(
                     name, primary: primary,
                     secondaries: LiftExerciseVocabulary.ordered(secondaries, excluding: primary),
+                    replacingMuscles: classifiedName == name,
                     known: vocabulary, deviceId: repo.deviceId, in: store)
             } catch let full as WhoopStore.LiftExerciseVocabularyFull {
                 // Refused rather than silently dropped: the user typed a name and deserves to know

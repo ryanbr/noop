@@ -26,6 +26,16 @@ struct LiftProgramEditorSheet: View {
     @State private var items: [LiftProgramItemRow] = []
     @State private var loaded = false
     @State private var saving = false
+    @State private var saveFailed = false
+    /// The program as it was opened, to tell whether leaving would lose anything.
+    @State private var opened: Draft?
+    @State private var confirmingLeave = false
+
+    private struct Draft: Equatable {
+        var name, note: String
+        var items: [LiftProgramItemRow]
+    }
+    private var hasChanges: Bool { opened != nil && opened != Draft(name: name, note: note, items: items) }
 
     /// The line being added or edited (nil = that sheet is closed).
     @State private var editingItem: ItemEditTarget?
@@ -65,6 +75,12 @@ struct LiftProgramEditorSheet: View {
         .keyboardDoneToolbar($focused)
         .dismissesKeyboardOnTap($focused)
         .task { await loadIfNeeded() }
+        .guardsUnsavedChanges(hasChanges, confirming: $confirmingLeave) { dismiss() }
+        .alert("The program could not be saved", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Your changes are still here. Try again.")
+        }
         .sheet(item: $editingItem) { target in
             LiftProgramItemSheet(item: target.item) { saved in
                 apply(saved, replacing: target.item)
@@ -236,7 +252,7 @@ struct LiftProgramEditorSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Cancel") { dismiss() }
+            Button("Cancel") { if hasChanges { confirmingLeave = true } else { dismiss() } }
                 .buttonStyle(.plain)
                 .font(StrandFont.body)
                 .foregroundStyle(StrandPalette.textSecondary)
@@ -281,6 +297,7 @@ struct LiftProgramEditorSheet: View {
     private func loadIfNeeded() async {
         guard !loaded else { return }
         loaded = true
+        defer { opened = Draft(name: name, note: note, items: items) }
         guard let program else { return }
         name = program.name
         note = program.note ?? ""
@@ -306,8 +323,6 @@ struct LiftProgramEditorSheet: View {
             updatedAt: now,
             archived: program?.archived ?? false
         )
-        _ = try? await store.upsertLiftPrograms([row])
-
         // `ord` is the array index: reordering the list is all it takes to reorder the program.
         let ordered = items.enumerated().map { index, item in
             LiftProgramItemRow(
@@ -325,7 +340,13 @@ struct LiftProgramEditorSheet: View {
                 note: item.note
             )
         }
-        _ = try? await store.replaceLiftProgramItems(programId: id, items: ordered)
+        do {
+            _ = try await store.upsertLiftPrograms([row])
+            _ = try await store.replaceLiftProgramItems(programId: id, items: ordered)
+        } catch {
+            saveFailed = true
+            return
+        }
 
         await onSaved()
         dismiss()

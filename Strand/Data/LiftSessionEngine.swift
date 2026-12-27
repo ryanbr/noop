@@ -263,12 +263,15 @@ struct LiftSessionEngine: Equatable {
         return max(0, endsAt - now)
     }
 
-    /// The nearest earlier set of this exercise already performed in THIS session. Nil for the first
-    /// set, or when nothing before it has been done yet.
+    /// The nearest earlier WORKING set of this exercise already performed in THIS session. Nil for the
+    /// first set, or when nothing before it has been done yet.
+    ///
+    /// Warm-ups are passed over: a light warm-up says nothing about the working weight that follows it,
+    /// and carrying it forward put the warm-up's numbers, in grey, under every working set after it.
     func previousSetInSession(for slot: LiftSlot) -> LiftRecordedSet? {
         (1..<max(1, slot.setIndex)).reversed()
             .compactMap { recordedSet(for: LiftSlot(exerciseIndex: slot.exerciseIndex, setIndex: $0)) }
-            .first
+            .first { !$0.isWarmup }
     }
 
     /// The numbers a slot shows in grey, in order of preference: this exercise earlier in THIS
@@ -321,9 +324,13 @@ struct LiftSessionEngine: Equatable {
     /// Starting a set while ANOTHER set is in progress abandons that one — nothing is recorded,
     /// because nothing was finished. Starting an already-completed slot re-opens it for a redo,
     /// dropping its previous record so the set is not counted twice.
+    ///
+    /// Leaving a rest this way closes it out first, exactly as `advance` does: walking to another machine
+    /// ends the rest as surely as the button, and its measured duration belongs to the set before it.
     mutating func start(_ slot: LiftSlot, now: Int) {
         guard planItem(for: slot) != nil else { return }
         pushHistory()
+        closeRunningRest(now: now)
         sets.removeAll { $0.slot == slot }
         stage = .working(slot)
         stageStartedAt = now
@@ -349,11 +356,7 @@ struct LiftSessionEngine: Equatable {
 
         case .resting(let slot, _):
             pushHistory()
-            // Record what was ACTUALLY rested — the figure each set row shows, and the one thing
-            // only the taps can know.
-            if let i = sets.firstIndex(where: { $0.slot == slot }) {
-                sets[i].restSec = max(0, now - stageStartedAt)
-            }
+            closeRunningRest(now: now)
             if let next = slotAfter(slot) {
                 stage = .working(next)
                 stageStartedAt = now
@@ -451,12 +454,18 @@ struct LiftSessionEngine: Equatable {
     mutating func finish(now: Int) {
         guard stage != .finished else { return }
         pushHistory()
-        if case .resting(let slot, _) = stage,
-           let i = sets.firstIndex(where: { $0.slot == slot }), sets[i].restSec == nil {
-            sets[i].restSec = max(0, now - stageStartedAt)
-        }
+        closeRunningRest(now: now)
         stage = .finished
         stageStartedAt = now
+    }
+
+    /// Record what was ACTUALLY rested after the set the session is resting from — the figure each set
+    /// row shows, and the one thing only the taps can know. Written once: a tap after every set is done
+    /// must not replace a real rest with the seconds since the previous tap.
+    private mutating func closeRunningRest(now: Int) {
+        guard case .resting(let slot, _) = stage,
+              let i = sets.firstIndex(where: { $0.slot == slot }), sets[i].restSec == nil else { return }
+        sets[i].restSec = max(0, now - stageStartedAt)
     }
 
     mutating func undo() {

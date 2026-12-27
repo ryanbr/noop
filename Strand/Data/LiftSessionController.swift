@@ -92,6 +92,8 @@ final class LiftSessionController: ObservableObject {
     /// and hands it over; until it does (a session resumed straight into the bar after a relaunch, say)
     /// the grey numbers fall through to the program's target, which is the layer below.
     @Published private var lastSession: [String: [Int: LiftSetCarry]] = [:]
+    /// Exercises last done BEFORE the running program was last edited — see `planOutranksLastSession`.
+    @Published private var editedSinceLastDone: Set<String> = []
     /// The running rest's warning and end, and the end they were set for — see `scheduleRestTimers`.
     private var restTimers: [Task<Void, Never>] = []
     private var scheduledRestEnd: Int?
@@ -360,8 +362,11 @@ final class LiftSessionController: ObservableObject {
 
     /// Hand over what the store knows about previous sessions. Called by the sheet once it has read
     /// it; safe to call again if it reloads.
-    func setLastSession(_ values: [String: [Int: LiftSetCarry]]) {
+    ///
+    /// `editedSince` names the exercises last done before the program was last edited.
+    func setLastSession(_ values: [String: [Int: LiftSetCarry]], editedSince: Set<String> = []) {
         lastSession = values
+        editedSinceLastDone = editedSince
     }
 
     /// The grey numbers a slot shows — the one chain every surface reads, so the sheet, the minimised
@@ -376,7 +381,30 @@ final class LiftSessionController: ObservableObject {
     }
 
     private func lastSessionSets(for slot: LiftSlot) -> [Int: LiftSetCarry] {
-        engine?.planItem(for: slot).flatMap { lastSession[$0.exercise] } ?? [:]
+        guard let item = engine?.planItem(for: slot), let last = lastSession[item.exercise] else { return [:] }
+        if editedSinceLastDone.contains(item.exercise),
+           Self.planOutranksLastSession(item, last: last) { return [:] }
+        return last
+    }
+
+    /// Whether a line's targets, in a program edited since the exercise was last done, are new numbers
+    /// rather than last session's own.
+    ///
+    /// Finishing a session writes each line's heaviest set back as its target (`applyingHeaviestSets`), so
+    /// a target that still equals last session's heaviest set says nothing new, and last session's numbers,
+    /// set by set, are the better guide. One that differs was typed since: the lifter raised or lowered the
+    /// plan, and showing last session's numbers over it made that edit look ignored. A target of zero is
+    /// the placeholder of a line added during a session, never a plan.
+    static func planOutranksLastSession(_ item: LiftPlanItem, last: [Int: LiftSetCarry]) -> Bool {
+        guard let top = last.values.max(by: {
+            ($0.weightKg ?? -1, $0.reps ?? -1) < ($1.weightKg ?? -1, $1.reps ?? -1)
+        }) else { return false }
+        if let planned = item.targetWeightKg, planned > 0,
+           abs(planned - (top.weightKg ?? 0)) > 0.01 { return true }
+        if let planned = item.targetRepsLow, planned > 0, let done = top.reps {
+            return !(planned...max(planned, item.targetRepsHigh ?? planned)).contains(done)
+        }
+        return false
     }
 
     /// Mark a slot as a warm-up (or not). Applies immediately when the set already exists, and is
@@ -494,8 +522,27 @@ final class LiftSessionController: ObservableObject {
         return pendingValues[slot] ?? PendingSetValues(weightKg: nil, reps: nil, rpe: nil)
     }
 
+    /// Take back the last step — the step, never what was typed.
+    ///
+    /// The engine restores a snapshot, and typing is not a step of its own, so a snapshot can predate
+    /// numbers typed since. They are carried over: a set that is still recorded keeps its numbers, and one
+    /// that is pending again holds them the way any number typed in advance is held.
     func undo() {
-        engine?.undo()
+        guard let before = engine, before.canUndo else { return }
+        var after = before
+        after.undo()
+        let slots = Set(after.allSlots)
+        pendingValues = pendingValues.filter { slots.contains($0.key) && !after.isCompleted($0.key) }
+        for set in before.sets where slots.contains(set.slot) {
+            if after.isCompleted(set.slot) {
+                after.updateSet(set.slot, weightKg: set.weightKg, reps: set.reps,
+                                rpe: set.rpe, isWarmup: set.isWarmup)
+            } else {
+                let typed = PendingSetValues(weightKg: set.weightKg, reps: set.reps, rpe: set.rpe)
+                if !typed.isEmpty { pendingValues[set.slot] = typed }
+            }
+        }
+        engine = after
         persist()
     }
 
@@ -509,6 +556,30 @@ final class LiftSessionController: ObservableObject {
     /// Sets never started. Finishing asks once whether to complete them with their grey numbers or
     /// discard them; a set that WAS done is never in question (`setsToSave`).
     var unfinishedSlots: [LiftSlot] { engine?.unperformedSlots ?? [] }
+
+    /// Unfinished sets the lifter typed reps into. Often a set that was done and never ticked, so the
+    /// finish sheet offers to keep these, and says so before a discard drops them.
+    var filledInUnfinishedSlots: [LiftSlot] {
+        unfinishedSlots.filter { (pendingValues[$0]?.reps ?? 0) > 0 }
+    }
+
+    /// What finishing does with the sets never started.
+    enum UnfinishedSets: Hashable {
+        /// Save them all, with typed numbers else the grey ones.
+        case complete
+        /// Save those with reps typed into them, and zero the rest.
+        case keepFilledIn
+        /// Zero them all.
+        case discard
+    }
+
+    /// The session could not be written: it goes back to where it stood, still on disk, so nothing is lost
+    /// and Save can be tried again.
+    func saveFailed() {
+        guard engine?.isFinished == true else { return }
+        engine?.undo()
+        persist()
+    }
 
     /// One set as the finished session saves it. Timing is nil for a set completed at finish without
     /// ever being started: there is no moment to record, and inventing one would give it a rest and a
@@ -532,12 +603,17 @@ final class LiftSessionController: ObservableObject {
     /// (16 Sep 2026). A rating typed for the set always wins, and a previous set's rating is never copied
     /// onto another — only the plan's own number fills a blank. Sets never started are the only
     /// unfinished ones: they save with their grey numbers (and anything typed in advance) when
-    /// `completingUnfinished`; otherwise as 0 kg × 0 reps, which every figure leaves out
+    /// completed; otherwise as 0 kg × 0 reps, which every figure leaves out
     /// (`LiftMetrics.isPerformed`) and Edit sets still shows, so a discard made by mistake can be filled
-    /// back in. Done sets keep the order they happened in and their timing; sets never started follow in
+    /// back in. `.keepFilledIn` sits between the two. Done sets keep the order they happened in and their timing; sets never started follow in
     /// plan order, with no timing.
     func setsToSave(completingUnfinished: Bool) -> [FinishedSet] {
+        setsToSave(unfinished: completingUnfinished ? .complete : .discard)
+    }
+
+    func setsToSave(unfinished: UnfinishedSets) -> [FinishedSet] {
         guard let engine else { return [] }
+        let filledIn = Set(filledInUnfinishedSlots)
         // The plan's max RPE, which the session shows grey in the RPE field.
         func planned(_ slot: LiftSlot) -> Double? { engine.planItem(for: slot)?.targetRpe }
         var out = engine.sets.map { set -> FinishedSet in
@@ -549,10 +625,11 @@ final class LiftSessionController: ObservableObject {
         for slot in engine.allSlots where !engine.isCompleted(slot) {
             let typed = pendingValues[slot]
             let grey = carry(for: slot)
+            let keeps = unfinished == .complete || (unfinished == .keepFilledIn && filledIn.contains(slot))
             out.append(FinishedSet(slot: slot,
-                                   weightKg: completingUnfinished ? typed?.weightKg ?? grey.weightKg : 0,
-                                   reps: completingUnfinished ? typed?.reps ?? grey.reps : 0,
-                                   rpe: completingUnfinished ? typed?.rpe ?? planned(slot) : nil,
+                                   weightKg: keeps ? typed?.weightKg ?? grey.weightKg : 0,
+                                   reps: keeps ? typed?.reps ?? grey.reps : 0,
+                                   rpe: keeps ? typed?.rpe ?? planned(slot) : nil,
                                    isWarmup: pendingWarmups.contains(slot),
                                    startTs: nil, endTs: nil, restSec: nil))
         }
