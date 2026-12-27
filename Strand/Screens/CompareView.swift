@@ -180,13 +180,14 @@ struct CompareView: View {
                        // Liquid finish: the day-of-sky backdrop carries the liquid atmosphere across the
                        // analysis tabs, exactly like Today and the batch-1 screens.
                        topBackground: liquidScaffoldSky()) {
+            // Windowed once per redraw and handed to every section that reads it.
+            let series = activeSeries
             VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
-                metricSection
+                metricSection(series)
 
                 if selected.count < minSelection {
                     ComingSoon(what: "Compare needs at least two metrics with history. Import your WHOOP export in Data Sources first.")
                 } else {
-                    let series = activeSeries
                     if series.allSatisfy({ $0.rows.isEmpty }) {
                         ComingSoon(what: loadedOnce
                             ? "No data for these metrics in \(range.phrase). Widen the range or pick metrics you've logged."
@@ -215,16 +216,16 @@ struct CompareView: View {
 
     // MARK: - Active windowed series
 
-    /// A full-history series' rows over a given range, taken RELATIVE TO THAT SERIES'
-    /// LATEST data point (not "now"); `.all` returns everything.
-    private func slice(_ full: [(day: String, value: Double)], _ r: CompareRange) -> [(day: String, value: Double)] {
-        guard let n = r.days else { return full }
+    /// A full-history series' rows over a `days`-long window ending at that series' LATEST data point
+    /// (not "now"); nil returns everything. `full` is ascending by day.
+    ///
+    /// Compares the "yyyy-MM-dd" strings, which sort in date order, so only the cutoff needs date
+    /// maths. Parsing every row here froze the screen on long histories: this runs on every redraw.
+    static func window(_ full: [(day: String, value: Double)], days: Int?) -> [(day: String, value: Double)] {
+        guard let n = days else { return full }
         guard let lastDay = full.last?.day, let last = parseCompareDay(lastDay) else { return [] }
-        let cutoff = last.addingTimeInterval(-Double(n - 1) * 86_400)
-        return full.filter { row in
-            guard let d = parseCompareDay(row.day) else { return false }
-            return d >= cutoff
-        }
+        let cutoff = compareDayParser.string(from: last.addingTimeInterval(-Double(n - 1) * 86_400))
+        return full.filter { $0.day >= cutoff }
     }
 
     /// The range actually used for a series: the SELECTED range when its window holds
@@ -232,7 +233,7 @@ struct CompareView: View {
     /// overlay against dense ones, and switching ranges stays visibly distinct.
     private func effectiveRange(_ full: [(day: String, value: Double)]) -> CompareRange {
         guard !full.isEmpty else { return range }
-        for r in range.widening where !slice(full, r).isEmpty { return r }
+        for r in range.widening where !Self.window(full, days: r.days).isEmpty { return r }
         return .all
     }
 
@@ -240,7 +241,7 @@ struct CompareView: View {
     private var activeSeries: [CompareSeries] {
         selected.enumerated().map { idx, metric in
             let full = fullSeries[metric.id] ?? []
-            let rows = slice(full, effectiveRange(full))
+            let rows = Self.window(full, days: effectiveRange(full).days)
             return CompareSeries(
                 metric: metric,
                 color: Self.seriesPalette[idx % Self.seriesPalette.count],
@@ -270,8 +271,7 @@ struct CompareView: View {
 
     /// "N readings · <range>" caption near the control, flagging any auto-widen.
     /// Whole-phrase variants per count so translators see complete sentences.
-    private var rangeCaption: String {
-        let series = activeSeries
+    private func rangeCaption(_ series: [CompareSeries]) -> String {
         let total = series.reduce(0) { $0 + $1.rows.count }
         if anyWidened {
             return total == 1
@@ -334,16 +334,20 @@ struct CompareView: View {
     /// so a repository refresh can safely replace cached rows instead of leaving
     /// Compare on a stale pre-sync snapshot.
     private func loadSelected() async {
+        var loaded: [String: [(day: String, value: Double)]] = [:]
         for metric in selected {
-            let s = await repo.resolvedSeries(key: metric.key, source: metric.source).values
-            fullSeries[metric.id] = s
+            loaded[metric.id] = await repo.resolvedSeries(key: metric.key, source: metric.source).values
         }
+        // A superseded load must not overwrite the newer one's rows.
+        guard !Task.isCancelled else { return }
+        // Assigned once, so the screen redraws once instead of once per metric.
+        fullSeries.merge(loaded) { _, new in new }
         loadedOnce = true
     }
 
     // MARK: - Metric picker section (chips + range control)
 
-    private var metricSection: some View {
+    private func metricSection(_ series: [CompareSeries]) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.gap) {
             SectionHeader("Metrics", overline: "Overlay 2-4 signals")
             NoopCard {
@@ -365,10 +369,10 @@ struct CompareView: View {
                     }
 
                     if selected.count >= minSelection {
-                        Text(rangeCaption)
+                        Text(rangeCaption(series))
                             .font(StrandFont.footnote)
                             .foregroundStyle(anyWidened ? StrandPalette.statusWarning : StrandPalette.textTertiary)
-                            .accessibilityLabel(rangeCaption)
+                            .accessibilityLabel(rangeCaption(series))
                     }
 
                     if selected.isEmpty {

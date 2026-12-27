@@ -48,4 +48,29 @@ final class CompareRestoreTests: XCTestCase {
             CompareView.restoreSelection("\(recovery),\(recovery),\(hrv)", minSelection: 2, maxSelection: 4)?.map(\.id),
             [recovery, hrv])
     }
+
+    // MARK: - Range window
+
+    private let history: [(day: String, value: Double)] = [
+        ("2024-12-31", 1), ("2025-12-26", 2), ("2025-12-27", 3),
+        ("2026-12-19", 4), ("2026-12-20", 5), ("2026-12-26", 6),
+    ]
+
+    private func days(_ n: Int?) -> [String] {
+        CompareView.window(history, days: n).map(\.day)
+    }
+
+    func testWindowEndsAtLatestPointAndIncludesCutoffDay() {
+        XCTAssertEqual(days(7), ["2026-12-20", "2026-12-26"])
+        XCTAssertEqual(days(1), ["2026-12-26"])
+    }
+
+    func testWindowCrossesYearBoundary() {
+        XCTAssertEqual(days(365), ["2025-12-27", "2026-12-19", "2026-12-20", "2026-12-26"])
+    }
+
+    func testWindowWithoutLimitOrData() {
+        XCTAssertEqual(days(nil), history.map(\.day))
+        XCTAssertTrue(CompareView.window([], days: 7).isEmpty)
+    }
 }
