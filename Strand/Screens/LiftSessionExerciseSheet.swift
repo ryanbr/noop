@@ -18,6 +18,8 @@ struct LiftSessionExerciseSheet: View {
     @State private var exercise = ""
     @State private var primary: LiftMuscle?
     @State private var secondaries: Set<LiftMuscle> = []
+    /// The known exercise whose muscles the picker is showing, so clearing one there clears it.
+    @State private var classifiedName: String?
     /// The user's own exercise names, most recently used first.
     @State private var vocabulary: [LiftExerciseRow] = []
     /// Set when the vocabulary is full, so the refusal is explained rather than silent.
@@ -61,6 +63,7 @@ struct LiftSessionExerciseSheet: View {
                   let known = vocabulary.first(where: { $0.name == trimmedExercise }) else { return }
             primary = known.primaryMuscle
             secondaries = Set(known.secondaryMuscles)
+            classifiedName = known.name
         }
         .alert("You've saved the most exercises NOOP remembers",
                isPresented: Binding(get: { vocabularyFullLimit != nil },
@@ -116,6 +119,7 @@ struct LiftSessionExerciseSheet: View {
         exercise = row.name
         primary = row.primaryMuscle
         secondaries = Set(row.secondaryMuscles)
+        classifiedName = row.name
         focused = nil
     }
 
@@ -135,6 +139,7 @@ struct LiftSessionExerciseSheet: View {
         if let store = await repo.storeHandle() {
             do {
                 try await LiftExerciseVocabulary.remember(name, primary: primary, secondaries: ordered,
+                                                          replacingMuscles: classifiedName == name,
                                                           known: vocabulary, deviceId: repo.deviceId,
                                                           in: store)
             } catch let full as WhoopStore.LiftExerciseVocabularyFull {

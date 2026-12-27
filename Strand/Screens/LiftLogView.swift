@@ -114,24 +114,32 @@ struct LiftLogView: View {
                 }
             }
 
-            HStack(spacing: NoopMetrics.rowSpacing) {
-                Button {
-                    editing = ProgramEditTarget(id: "new", program: nil)
-                } label: {
-                    Label("New program", systemImage: "plus")
-                }
-                .buttonStyle(NoopButtonStyle(.secondary))
-
-                // Filling a dozen exercise lines by hand on a phone is the most tedious thing in the
-                // feature; a spreadsheet on a computer does it in a couple of minutes.
-                Button {
-                    importing = true
-                } label: {
-                    Label("Import", systemImage: "tablecells")
-                }
-                .buttonStyle(NoopButtonStyle(.secondary))
+            // Stacked when the two labels do not fit side by side, as at large text sizes.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.rowSpacing) { newProgramButton; importButton }
+                VStack(alignment: .leading, spacing: NoopMetrics.rowSpacing) { newProgramButton; importButton }
             }
         }
+    }
+
+    private var newProgramButton: some View {
+        Button {
+            editing = ProgramEditTarget(id: "new", program: nil)
+        } label: {
+            Label("New program", systemImage: "plus")
+        }
+        .buttonStyle(NoopButtonStyle(.secondary))
+    }
+
+    /// Filling a dozen exercise lines by hand on a phone is the most tedious thing in the feature; a
+    /// spreadsheet on a computer does it in a couple of minutes.
+    private var importButton: some View {
+        Button {
+            importing = true
+        } label: {
+            Label("Import", systemImage: "tablecells")
+        }
+        .buttonStyle(NoopButtonStyle(.secondary))
     }
 
     private var emptyState: some View {
@@ -175,7 +183,8 @@ struct LiftLogView: View {
 
                 Button(session.isActive ? "Running" : "Start") { Task { await start(program) } }
                     .buttonStyle(.noopPrimary)
-                    .frame(maxWidth: 110)
+                    // The label's own width: a fixed one broke longer words ("Démarrer") in two.
+                    .fixedSize(horizontal: true, vertical: false)
                     .accessibilityLabel("Start this program")
             }
         }

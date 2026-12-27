@@ -26,11 +26,23 @@ enum LiftExerciseVocabulary {
     /// on (deviceId, name), so a known name is updated — its muscles, and when it was last used — never
     /// duplicated. Throws `WhoopStore.LiftExerciseVocabularyFull` for a NEW name once the vocabulary is
     /// full, which the caller explains rather than dropping the name silently.
+    ///
+    /// `replacingMuscles` when the muscles come from a picker that was showing this exercise's own: an
+    /// empty picker then means "none". Otherwise an empty picker only means nobody said, and what is known
+    /// is kept.
     static func remember(_ name: String, primary: LiftMuscle?, secondaries: [LiftMuscle],
+                         replacingMuscles: Bool = false,
                          known vocabulary: [LiftExerciseRow], deviceId: String,
                          in store: WhoopStore) async throws {
         let now = Int(Date().timeIntervalSince1970)
         let existing = vocabulary.first { $0.name == name }
+        // The upsert keeps a stored muscle when it is handed none, so one the user took away has to go
+        // with its row before the exercise is written again under the same id.
+        if replacingMuscles, let existing,
+           (primary == nil && existing.primaryMuscle != nil)
+            || (secondaries.isEmpty && !existing.secondaryMuscles.isEmpty) {
+            _ = try await store.deleteLiftExercise(id: existing.id)
+        }
         _ = try await store.upsertLiftExercises([LiftExerciseRow(
             id: existing?.id ?? UUID().uuidString,
             deviceId: deviceId,
@@ -159,5 +171,18 @@ struct LiftMusclePicker: View {
     private func select(primary muscle: LiftMuscle) {
         primary = muscle
         secondaries.remove(muscle)
+    }
+}
+
+extension View {
+    /// Keep a form open while it holds changes: a swipe down stops dismissing it, and leaving through
+    /// Cancel asks first. Both editors write only on Save, so a swipe used to throw everything away.
+    func guardsUnsavedChanges(_ hasChanges: Bool, confirming: Binding<Bool>,
+                              leave: @escaping () -> Void) -> some View {
+        interactiveDismissDisabled(hasChanges)
+            .confirmationDialog("Leave without saving?", isPresented: confirming, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive, action: leave)
+                Button("Keep editing", role: .cancel) { }
+            }
     }
 }
