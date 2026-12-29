@@ -694,11 +694,11 @@ class AiCoach(
             messages = messages,
             key = key,
             customAuthHeader = customAuthHeader,
-            modernParams = false,
+            modernParams = provider == AiProvider.OPENAI,
         )
         val responseText = if (code in 200..299) {
             text
-        } else if (code == 400 && shouldRetryOpenAiModernParams(text)) {
+        } else if (provider == AiProvider.CUSTOM && code == 400 && shouldRetryOpenAiModernParams(text)) {
             val (retryCode, retryText) = executeOpenAiCompatible(
                 provider = provider,
                 url = url,
@@ -741,21 +741,7 @@ class AiCoach(
         customAuthHeader: CustomAiAuthHeader,
         modernParams: Boolean,
     ): Pair<Int, String> {
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-        if (modernParams) {
-            // #1074: same 4096 cap as the standard path below. This modern-params leg fronts REASONING
-            // models, which count hidden thinking tokens against max_completion_tokens — so 900 starved
-            // them into truncated/empty replies even more readily. A cap, not a target.
-            body.put("max_completion_tokens", 4096)
-        } else {
-            body.put("temperature", 0.6)
-            // #1074: 900 truncated detailed coaching replies mid-sentence on cloud providers (the reporter
-            // hit it on a DeepSeek "pro" model). 4096 lets a full multi-section reply complete; it is a cap,
-            // not a target, so short answers are unaffected. Matches the Gemini leg's maxOutputTokens.
-            body.put("max_tokens", 4096)
-        }
+        val body = OpenAiWireParams.build(provider, model, messages, modernParams, stream = false)
 
         val builder = Request.Builder()
             .url(url)
@@ -938,7 +924,7 @@ class AiCoach(
     // ---------------------------------------------------------------------------------------
 
     /** Stream an OpenAI-compatible chat (OpenAI + Custom). Same body as [callOpenAiCompatible]'s
-     *  standard-params path, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
+     *  OpenAI or custom-server params, with `stream: true`. SSE parsed via [SseDeltas.openAiDelta]. */
     private fun callOpenAiCompatibleStream(
         provider: AiProvider,
         url: String,
@@ -953,13 +939,9 @@ class AiCoach(
         messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         for (m in history) messages.put(JSONObject().put("role", m.role).put("content", m.text))
 
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", messages)
-            .put("temperature", 0.6)
-            .put("max_tokens", 4096)
-            .put("stream", true)
-            .toString()
+        val body = OpenAiWireParams.build(
+            provider, model, messages, modernParams = provider == AiProvider.OPENAI, stream = true,
+        ).toString()
 
         val builder = Request.Builder().url(url).addHeader("Content-Type", "application/json")
             .post(body.toRequestBody(JSON))
