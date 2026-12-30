@@ -144,3 +144,37 @@ class ManualWorkoutFloorTest {
         assertEquals(60L, WorkoutEditing.MIN_MANUAL_SPAN_SECONDS)
     }
 }
+
+/**
+ * #3014: elevated-HR suggestion filtering for the manual Add Workout dialog.
+ * Mirror of Swift `WorkoutSourceTests.testSelectManualHrSuggestionsFiltersOrdersAndCaps`.
+ */
+class ManualWorkoutHrSuggestionsTest {
+    @Test
+    fun filtersOrdersAndCapsCandidates() {
+        val dayStart = 1_700_000_000L
+        val dayEnd = dayStart + 86_400L
+        val now = dayStart + 50_000L
+        val candidates = listOf(
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart - 3_600L, dayStart - 1_800L, 140, 160, 30),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 1_000L, dayStart + 1_030L, 135, 150, 0),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 2_000L, dayStart + 3_200L, 130, 145, 20),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 10_000L, dayStart + 11_800L, 145, 165, 30),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 20_000L, dayStart + 21_800L, 150, 170, 30),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 30_000L, dayStart + 31_800L, 155, 175, 30),
+            com.noop.analytics.AutoWorkoutDetector.DetectedWorkout(dayStart + 49_000L, now + 60L, 160, 180, 18),
+        )
+        val picked = WorkoutEditing.selectManualHrSuggestions(
+            candidates = candidates,
+            dayStartSec = dayStart,
+            dayEndSec = dayEnd,
+            nowSec = now,
+            maxCount = 3,
+        )
+        assertEquals(listOf(dayStart + 30_000L, dayStart + 20_000L, dayStart + 10_000L), picked.map { it.startSec })
+        assertEquals(
+            emptyList<com.noop.analytics.AutoWorkoutDetector.DetectedWorkout>(),
+            WorkoutEditing.selectManualHrSuggestions(candidates, dayStart, dayEnd, now, maxCount = 0),
+        )
+    }
+}

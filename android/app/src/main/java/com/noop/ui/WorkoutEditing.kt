@@ -649,4 +649,28 @@ object WorkoutMerge {
             steps = mergedSteps,
         )
     }
+
+    /**
+     * Filter, order, and cap elevated-HR candidates for the manual Add Workout dialog (#3014).
+     * Mirrors Swift `WorkoutSource.selectManualHrSuggestions`: keeps windows starting in
+     * `[dayStartSec, dayEndSec)`, ending no later than `nowSec`, and meeting `MIN_MANUAL_SPAN_SECONDS`.
+     */
+    fun selectManualHrSuggestions(
+        candidates: List<com.noop.analytics.AutoWorkoutDetector.DetectedWorkout>,
+        dayStartSec: Long,
+        dayEndSec: Long,
+        nowSec: Long,
+        maxCount: Int = 3,
+    ): List<com.noop.analytics.AutoWorkoutDetector.DetectedWorkout> {
+        if (maxCount <= 0) return emptyList()
+        return candidates
+            .filter { w ->
+                w.startSec >= dayStartSec &&
+                    w.startSec < dayEndSec &&
+                    w.endSec <= nowSec &&
+                    (w.endSec - w.startSec) >= MIN_MANUAL_SPAN_SECONDS
+            }
+            .sortedByDescending { it.startSec }
+            .take(maxCount)
+    }
 }

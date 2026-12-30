@@ -1,4 +1,5 @@
 import XCTest
+import StrandAnalytics
 import WhoopStore
 @testable import Strand
 
@@ -586,6 +587,28 @@ final class WorkoutSourceTests: XCTestCase {
         XCTAssertEqual(newEnd, newStart.addingTimeInterval(45 * 60 + 17))
         // The length is what survives, including the seconds a duration field cannot show.
         XCTAssertEqual(newEnd.timeIntervalSince(newStart), end.timeIntervalSince(start))
+    }
+
+    // MARK: - Manual HR suggestions (#3014)
+
+    func testSelectManualHrSuggestionsFiltersOrdersAndCaps() {
+        let dayStart = 1_700_000_000
+        let dayEnd = dayStart + 86_400
+        let now = dayStart + 50_000
+        let candidates = [
+            DetectedWorkout(startSec: dayStart - 3_600, endSec: dayStart - 1_800, avgBpm: 140, peakBpm: 160, durationMin: 30), // prior day
+            DetectedWorkout(startSec: dayStart + 1_000, endSec: dayStart + 1_030, avgBpm: 135, peakBpm: 150, durationMin: 0),  // sub-minute
+            DetectedWorkout(startSec: dayStart + 2_000, endSec: dayStart + 3_200, avgBpm: 130, peakBpm: 145, durationMin: 20),
+            DetectedWorkout(startSec: dayStart + 10_000, endSec: dayStart + 11_800, avgBpm: 145, peakBpm: 165, durationMin: 30),
+            DetectedWorkout(startSec: dayStart + 20_000, endSec: dayStart + 21_800, avgBpm: 150, peakBpm: 170, durationMin: 30),
+            DetectedWorkout(startSec: dayStart + 30_000, endSec: dayStart + 31_800, avgBpm: 155, peakBpm: 175, durationMin: 30),
+            DetectedWorkout(startSec: dayStart + 49_000, endSec: now + 60, avgBpm: 160, peakBpm: 180, durationMin: 18),        // ends in future
+        ]
+        let picked = WorkoutSource.selectManualHrSuggestions(
+            candidates, dayStartSec: dayStart, dayEndSec: dayEnd, nowSec: now, maxCount: 3)
+        XCTAssertEqual(picked.map(\.startSec), [dayStart + 30_000, dayStart + 20_000, dayStart + 10_000])
+        XCTAssertTrue(WorkoutSource.selectManualHrSuggestions(
+            candidates, dayStartSec: dayStart, dayEndSec: dayEnd, nowSec: now, maxCount: 0).isEmpty)
     }
 
 }

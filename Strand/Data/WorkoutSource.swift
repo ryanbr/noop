@@ -430,6 +430,30 @@ enum WorkoutSource: Equatable {
             end: Date(timeIntervalSince1970: TimeInterval(s + durationSeconds)),
             sport: sport, avgHr: avgHr, energyKcal: energyKcal, distanceM: distanceM, now: now)
     }
+
+    /// Filter, order, and cap elevated-HR candidates for the manual Add Workout sheet (#3014).
+    /// Keeps windows that start inside `[dayStartSec, dayEndSec)`, finish no later than `nowSec`, and
+    /// satisfy `minManualSpanSeconds` so every offered chip produces a valid row when tapped.
+    static func selectManualHrSuggestions(
+        _ candidates: [DetectedWorkout],
+        dayStartSec: Int,
+        dayEndSec: Int,
+        nowSec: Int,
+        maxCount: Int = 3
+    ) -> [DetectedWorkout] {
+        guard maxCount > 0 else { return [] }
+        return Array(
+            candidates
+                .filter { w in
+                    w.startSec >= dayStartSec &&
+                    w.startSec < dayEndSec &&
+                    w.endSec <= nowSec &&
+                    w.endSec - w.startSec >= minManualSpanSeconds
+                }
+                .sorted { $0.startSec > $1.startSec }
+                .prefix(maxCount)
+        )
+    }
 }
 
 // MARK: - Filter predicate (#64)

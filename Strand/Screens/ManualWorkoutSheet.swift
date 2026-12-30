@@ -1,5 +1,6 @@
 import SwiftUI
 import StrandDesign
+import StrandAnalytics
 import WhoopStore
 
 /// Carries the measured natural height of the Sport picker's floating suggestion panel up to the
@@ -24,6 +25,9 @@ private struct SuggestionsHeightKey: PreferenceKey {
 struct ManualWorkoutSheet: View {
     /// The row being edited, or nil for a new manual workout.
     let editing: WorkoutRow?
+    /// Optional loader returning elevated-HR windows for the selected start day (#3014).
+    /// Only queried for a fresh add (`editing == nil`); tapping a chip fills start, end, and avg HR.
+    let loadHrSuggestions: ((_ day: Date) async -> [DetectedWorkout])?
     /// Called with the validated row (and the original, when editing) once the user taps Save.
     let onSave: (_ row: WorkoutRow, _ replacing: WorkoutRow?) -> Void
 
@@ -64,9 +68,14 @@ struct ManualWorkoutSheet: View {
     /// itself (capped at 168) instead of being squeezed to the text field's height. See `suggestionList`.
     @State private var suggestionsHeight: CGFloat = 0
 
+    /// Candidate elevated-HR windows for the currently selected start day (#3014). Never auto-applied.
+    @State private var hrSuggestions: [DetectedWorkout] = []
+
     init(editing: WorkoutRow? = nil,
+         loadHrSuggestions: ((_ day: Date) async -> [DetectedWorkout])? = nil,
          onSave: @escaping (_ row: WorkoutRow, _ replacing: WorkoutRow?) -> Void) {
         self.editing = editing
+        self.loadHrSuggestions = loadHrSuggestions
         self.onSave = onSave
         // Pre-fill from the edited row (display "detected" as "Activity" so a re-label starts clean).
         let e = editing
@@ -157,6 +166,11 @@ struct ManualWorkoutSheet: View {
                 // Raise the Sport field above the following rows so its floating suggestion dropdown
                 // (an overlay, see `sportPicker`) draws ON TOP of Start / End / Duration, not behind them.
                 .zIndex(1)
+                if editing == nil, !hrSuggestions.isEmpty {
+                    field(String(localized: "Elevated HR")) {
+                        hrSuggestionStrip
+                    }
+                }
                 field(String(localized: "Start")) {
                     DatePicker("", selection: startBinding, in: ...Date(),
                                displayedComponents: [.date, .hourAndMinute])
@@ -198,6 +212,53 @@ struct ManualWorkoutSheet: View {
             if avgHrEditedNote { noteRow(String(localized: "Avg HR is shown as typed. The HR graph, zones and Effort stay from the recorded session.")) }
             footer
         }
+        // Attach to `formContent` (always rendered), not a conditional Group (#2808).
+        .task(id: suggestionDayStart) {
+            guard editing == nil, let load = loadHrSuggestions else {
+                hrSuggestions = []
+                return
+            }
+            hrSuggestions = await load(suggestionDayStart)
+        }
+    }
+
+    private var suggestionDayStart: Date {
+        Calendar.current.startOfDay(for: start)
+    }
+
+    private var hrSuggestionStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: NoopMetrics.space2) {
+                ForEach(hrSuggestions, id: \.startSec) { w in
+                    Button {
+                        applySuggestion(w)
+                    } label: {
+                        Text(suggestionLabel(w))
+                            .font(StrandFont.footnote)
+                            .foregroundStyle(StrandPalette.textPrimary)
+                            .padding(.horizontal, NoopMetrics.space3)
+                            .padding(.vertical, NoopMetrics.space2)
+                            .background(StrandPalette.surfaceInset, in: inputShape)
+                            .overlay(inputShape.strokeBorder(StrandPalette.effortColor.opacity(0.45), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func suggestionLabel(_ w: DetectedWorkout) -> String {
+        let fmt = AppClock.hourMinuteFormatter()
+        let s = fmt.string(from: Date(timeIntervalSince1970: TimeInterval(w.startSec)))
+        let e = fmt.string(from: Date(timeIntervalSince1970: TimeInterval(w.endSec)))
+        return "\(s)-\(e) · \(w.durationMin)m · \(w.avgBpm) bpm"
+    }
+
+    /// Directly sets both endpoints (bypassing `startBinding`, which preserves the old length).
+    private func applySuggestion(_ w: DetectedWorkout) {
+        start = Date(timeIntervalSince1970: TimeInterval(w.startSec))
+        end = Date(timeIntervalSince1970: TimeInterval(w.endSec))
+        avgHrText = String(w.avgBpm)
     }
 
     // MARK: - Sport picker

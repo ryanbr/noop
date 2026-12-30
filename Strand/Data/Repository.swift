@@ -3282,6 +3282,32 @@ final class Repository: ObservableObject {
             detectedDismissedTokens: dismissedDetectedSpans)
     }
 
+    /// Elevated-HR workout window suggestions for a single calendar day inside the manual Add Workout
+    /// sheet (#3014). Reuses `AutoWorkoutDetector.detect` (HR-only, excluding saved workouts) without
+    /// depending on the Today auto-detect toggle or dismissal stores. PURE READ: never writes a row.
+    func elevatedHrWorkoutSuggestions(forDayOf day: Date, maxCount: Int = 3) async -> [DetectedWorkout] {
+        let cal = Calendar.current
+        let dayStartDate = cal.startOfDay(for: day)
+        guard let dayEndDate = cal.date(byAdding: .day, value: 1, to: dayStartDate) else { return [] }
+        let nowSec = Int(Date().timeIntervalSince1970)
+        let dayStartSec = Int(dayStartDate.timeIntervalSince1970)
+        let dayEndSec = Int(dayEndDate.timeIntervalSince1970)
+        guard dayStartSec < nowSec else { return [] }
+        // Read slightly past midnight so sessions starting late on the selected day stay intact.
+        let queryEndSec = min(dayEndSec + 6 * 3_600, nowSec)
+        let samples = await hrSamples(from: dayStartSec, to: queryEndSec, limit: 200_000)
+        guard samples.count >= 2 else { return [] }
+        let hr = samples.map { (ts: $0.ts, bpm: $0.bpm) }
+        let restingBpm = days.last(where: { $0.restingHr != nil })?.restingHr
+        let savedSpans = await workoutRows().map { SavedWorkoutSpan(startSec: $0.startTs, endSec: $0.endTs) }
+        let candidates = AutoWorkoutDetector.detect(
+            hr: hr, restingBpm: restingBpm, motion: nil, savedSpans: savedSpans,
+            minimumSustainedMinutes: AutoWorkoutDetector.minSustainedMin)
+        return WorkoutSource.selectManualHrSuggestions(
+            candidates, dayStartSec: dayStartSec, dayEndSec: dayEndSec,
+            nowSec: nowSec, maxCount: maxCount)
+    }
+
     /// SAVE a suggested window as a manual-style "Workout" (generic sport , we don't claim a sport we
     /// didn't classify). Built through the same `WorkoutSource.buildManualRow` the manual sheet uses, so
     /// it persists exactly like a hand-entered session under the strap source. After saving, the screen
