@@ -350,3 +350,52 @@ private suspend fun autoDetectCandidate(
         .filterNot { AutoWorkoutPrefs.isDismissed(it, legacyDismissed, detectedDismissed) }
         .maxByOrNull { it.startSec }
 }
+
+/**
+ * Elevated-HR workout window suggestions for a single calendar day inside the manual Add Workout
+ * dialog (#3014). Mirrors Swift `Repository.elevatedHrWorkoutSuggestions(forDayOf:maxCount:)`: reuses
+ * [AutoWorkoutDetector.detect] (HR-only, excluding saved workouts) without gating on the Today
+ * auto-detect toggle or dismissal stores. PURE READ: never writes a row.
+ */
+internal suspend fun elevatedHrWorkoutSuggestions(
+    viewModel: AppViewModel,
+    days: List<DailyMetric>,
+    dayEpochSec: Long,
+    maxCount: Int = 3,
+): List<AutoWorkoutDetector.DetectedWorkout> {
+    val zone = ZoneId.systemDefault()
+    val localDay = Instant.ofEpochSecond(dayEpochSec).atZone(zone).toLocalDate()
+    val dayStartSec = localDay.atStartOfDay(zone).toEpochSecond()
+    val dayEndSec = localDay.plusDays(1).atStartOfDay(zone).toEpochSecond()
+    val nowSec = System.currentTimeMillis() / 1000L
+    if (dayStartSec >= nowSec) return emptyList()
+    // Read slightly past midnight so sessions starting late on the selected day stay intact.
+    val queryEndSec = minOf(dayEndSec + 6L * 3_600L, nowSec)
+    val repo = viewModel.repo
+    val hr = repo.hrSamplesUnion(viewModel.deviceId, dayStartSec, queryEndSec, limit = 200_000)
+    if (hr.size < 2) return emptyList()
+    val restingHr = days.lastOrNull { it.restingHr != null }?.restingHr
+    val savedFrom = dayStartSec - 86_400L
+    val savedTo = queryEndSec + 86_400L
+    val saved = mergeAutoDetectSavedRows(
+        whoopRows = repo.workoutsUnion(viewModel.deviceId, savedFrom, savedTo),
+        computedRows = repo.detectedWorkoutsUnion(viewModel.deviceId, savedFrom, savedTo),
+        appleRows = repo.workouts("apple-health", savedFrom, savedTo),
+        healthConnectRows = repo.workouts("health-connect", savedFrom, savedTo),
+        liftingRows = repo.workouts(LiftingImporter.SOURCE_ID, savedFrom, savedTo),
+        activityFileRows = repo.workouts(ActivityFileImporter.SOURCE_ID, savedFrom, savedTo),
+    ).map { it.startTs to it.endTs }
+    val candidates = AutoWorkoutDetector.detect(
+        hr = hr,
+        restingHR = restingHr,
+        gravity = emptyList(),
+        savedWorkouts = saved,
+    )
+    return WorkoutEditing.selectManualHrSuggestions(
+        candidates = candidates,
+        dayStartSec = dayStartSec,
+        dayEndSec = dayEndSec,
+        nowSec = nowSec,
+        maxCount = maxCount,
+    )
+}

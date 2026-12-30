@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import com.noop.analytics.ActivityHeatmap
+import com.noop.analytics.AutoWorkoutDetector
 import com.noop.analytics.RouteMath
 import com.noop.ingest.RouteExport
 import kotlinx.coroutines.launch
@@ -375,6 +377,9 @@ fun WorkoutsScreen(vm: AppViewModel) {
         ManualWorkoutDialog(
             editing = target.editing,
             isCopy = target.isCopy,
+            loadHrSuggestions = { dayEpochSec ->
+                elevatedHrWorkoutSuggestions(vm, recentDays, dayEpochSec)
+            },
             onDismiss = { dialog = null },
             onSave = { row, replacing ->
                 vm.saveManualWorkout(row, replacing)
@@ -2047,6 +2052,7 @@ private fun Cell(text: String, modifier: Modifier, color: Color? = null) {
 private fun ManualWorkoutDialog(
     editing: WorkoutRow?,
     isCopy: Boolean = false,
+    loadHrSuggestions: (suspend (dayEpochSec: Long) -> List<AutoWorkoutDetector.DetectedWorkout>)? = null,
     onDismiss: () -> Unit,
     onSave: (row: WorkoutRow, replacing: WorkoutRow?) -> Unit,
 ) {
@@ -2085,6 +2091,19 @@ private fun ManualWorkoutDialog(
                 java.util.Locale.US.let { String.format(it, "%.2f", v) }.trimEnd('0').trimEnd('.')
             } ?: "",
         )
+    }
+    var hrSuggestions by remember { mutableStateOf<List<AutoWorkoutDetector.DetectedWorkout>>(emptyList()) }
+    val suggestionDaySec = remember(startMillis) {
+        val zone = ZoneId.systemDefault()
+        Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDate().atStartOfDay(zone).toEpochSecond()
+    }
+    LaunchedEffect(suggestionDaySec, editing == null) {
+        val loader = loadHrSuggestions
+        hrSuggestions = if (editing != null || loader == null) {
+            emptyList()
+        } else {
+            runCatching { loader(suggestionDaySec) }.getOrDefault(emptyList())
+        }
     }
 
     // Build the validated row (null disables Save). Start = the chosen date+time. Captured fields preserved.
@@ -2149,6 +2168,50 @@ private fun ManualWorkoutDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SportPickerField(sport, onChange = { sport = it })
+                if (editing == null && hrSuggestions.isNotEmpty()) {
+                    val timeFmt = remember {
+                        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                            .withLocale(Locale.getDefault())
+                            .withZone(ZoneId.systemDefault())
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            uiString(R.string.manual_workout_elevated_hr),
+                            style = NoopType.footnote,
+                            color = Palette.textSecondary,
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            hrSuggestions.forEach { w ->
+                                val s = timeFmt.format(Instant.ofEpochSecond(w.startSec))
+                                val e = timeFmt.format(Instant.ofEpochSecond(w.endSec))
+                                Text(
+                                    uiString(
+                                        R.string.manual_workout_hr_suggestion_chip,
+                                        s, e, w.durationMin, w.avgBpm,
+                                    ),
+                                    style = NoopType.footnote,
+                                    color = Palette.textPrimary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Palette.surfaceInset)
+                                        .border(1.dp, Palette.effortColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            startMillis = w.startSec * 1000L
+                                            endMillis = w.endSec * 1000L
+                                            durationMin = WorkoutEditing.spanDurationMin(w.startSec, w.endSec)
+                                                .coerceAtLeast(1)
+                                                .toString()
+                                            avgHr = w.avgBpm.toString()
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 SpanTimeField(
                     uiString(R.string.l10n_workouts_screen_started_faa9e7e7),
                     startMillis,
