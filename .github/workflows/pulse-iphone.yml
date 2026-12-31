@@ -1,0 +1,36 @@
+name: Pulse iPhone
+on:
+  push:
+    branches: ['pulse/ios-sport']
+    paths:
+      - 'Strand/**'
+      - 'StrandiOS/**'
+      - 'StrandTests/**'
+      - 'Packages/**'
+      - 'project.yml'
+      - 'Tools/pulse-ios.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulse-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: bash Tools/pulse-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-iPhone-${{ github.run_number }}
+          path: build/Pulse.ipa
+          if-no-files-found: error
+          retention-days: 7
