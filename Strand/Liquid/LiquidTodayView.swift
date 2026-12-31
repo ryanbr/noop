@@ -344,7 +344,11 @@ struct LiquidTodayView: View {
                 liquidRefreshIndicator   // grows in the revealed space; a vessel filling with the pull
 
                 VStack(alignment: .leading, spacing: 12) {
+                    #if os(iOS)
+                    pulseHeader
+                    #else
                     scene
+                    #endif
                     // The strain/illness early-warning banner, dropped in the liquid Home rewrite. Liquid is
                     // the DEFAULT Today on both platforms (RootTabView.swift's liquidTodayEnabled = true,
                     // RootView.swift likewise), so while this was unmounted a RAISED health alert had no
@@ -367,12 +371,26 @@ struct LiquidTodayView: View {
                     ForEach(sectionOrder) { section in
                         switch section {
                         case .hero:
+                            #if os(iOS)
+                            pulseScores
+                            #else
                             heroCard
+                            #endif
                             if chargeLegacyRRGap { ChargeLegacyRRGapNote() }
                         case .liveSession: if liveSessionsBeta { liveSessionStartRow }
-                        case .synthesis: synthesisSection
+                        case .synthesis:
+                            #if os(iOS)
+                            pulseOutlook
+                            #else
+                            synthesisSection
+                            #endif
                         case .keyMetrics: keyMetricsSection
-                        case .workouts: lastWorkoutsSection
+                        case .workouts:
+                            #if os(iOS)
+                            pulseDay
+                            #else
+                            lastWorkoutsSection
+                            #endif
                         case .heartRate: heartRateSection
                         case .recoveryVitals: recoveryVitalsSection
                         case .yourCards: yourCardsSection
@@ -401,7 +419,11 @@ struct LiquidTodayView: View {
                     Color.clear.frame(height: 90) // floating tab-bar clearance
                 }
                 .padding(.horizontal, NoopMetrics.screenHPadding)
-                .padding(.top, 30) // sit the title lower into the sky, not jammed under the status bar
+                #if os(iOS)
+                .padding(.top, 8)
+                #else
+                .padding(.top, 30)
+                #endif
             }
             #if os(macOS)
             // Keep the phone-shaped column readable + centred on the wide mac detail pane. The sky is a
@@ -446,6 +468,9 @@ struct LiquidTodayView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: skyBehindCards ? nil : 340, alignment: .top)
+                    #if os(iOS)
+                    .opacity(0.22)
+                    #endif
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                 }
@@ -1348,7 +1373,15 @@ struct LiquidTodayView: View {
                 // The label names the window the DETAILED tiles graph, so it is only honest while they
                 // are drawn: with the trend graphs off (the default) nothing in this section renders a
                 // trend, and the header was still announcing one (#2376).
+                #if os(iOS)
+                Text(String(localized: "My dashboard", table: "Pulse")).font(StrandFont.title2)
+                Spacer(minLength: 0)
+                if keyMetricsDetailed {
+                    Text(trendWindowLabel).font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                }
+                #else
                 sectionHead("KEY METRICS", trailing: keyMetricsDetailed ? trendWindowLabel : nil)
+                #endif
                 // #430 parity: the SAME editor the classic grid uses — selection + order + Detailed tiles.
                 Button { customizationDestination = .keyMetrics } label: {
                     Text(String(localized: "Edit").uppercased())
@@ -3216,3 +3249,226 @@ private extension View {
         #endif
     }
 }
+
+#if os(iOS)
+private extension LiquidTodayView {
+    var pulseHeader: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Button { showSettings = true } label: {
+                    ProfileAvatarView(imageData: profile.avatarImageData, size: 36)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profile and settings")
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    dayArrow(back: true)
+                    Button { showDayPicker = true } label: {
+                        Text(dayTitle).font(StrandFont.subhead.weight(.bold)).lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .frame(minHeight: 44)
+                    }
+                    .popover(isPresented: $showDayPicker) {
+                        DatePicker("", selection: dayPickerBinding, in: ...Repository.logicalDay(Date()),
+                                   displayedComponents: [.date])
+                            .datePickerStyle(.graphical)
+                            .labelsHidden()
+                            .padding(12)
+                            .frame(minWidth: 320, minHeight: 360)
+                            .liquidPopoverAdaptation()
+                    }
+                    dayArrow(back: false)
+                }
+                .padding(.horizontal, 2)
+                .background(Capsule().fill(StrandPalette.surfaceRaised.opacity(0.84)))
+                .overlay(Capsule().strokeBorder(StrandPalette.hairline))
+                .foregroundStyle(StrandPalette.textPrimary)
+                .buttonStyle(.plain)
+                Spacer(minLength: 0)
+                LiquidBatteryButton()
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "waveform.path.ecg").foregroundStyle(StrandPalette.accent)
+                Text(verbatim: "PULSE").font(StrandFont.overline).tracking(2.4)
+                Spacer(minLength: 0)
+                Text(dateLine).font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Button { customizationDestination = .today } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(StrandFont.subhead).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Customize Today")
+            }
+            .foregroundStyle(StrandPalette.textPrimary)
+        }
+    }
+
+    func dayArrow(back: Bool) -> some View {
+        let delta = back ? 1 : -1
+        let next = Self.clampedDayOffset(current: selectedDayOffset, delta: delta, maxOffset: earliestDayOffset)
+        return Button {
+            withAnimation(poseStill ? nil : StrandMotion.interactive) { selectedDayOffset = next }
+        } label: {
+            Image(systemName: back ? "chevron.left" : "chevron.right")
+                .font(StrandFont.caption.weight(.bold))
+                .frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(back ? String(localized: "Previous day", table: "Pulse")
+                                      : String(localized: "Next day", table: "Pulse")))
+        .disabled(next == selectedDayOffset)
+        .opacity(next == selectedDayOffset ? 0.3 : 1)
+    }
+
+    func pulsePercent(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return intText(value) + "%"
+    }
+
+    var pulseScores: some View {
+        let recovery = chargeDisplay.pct
+        let effort = effortStrain(displayDay)
+        return VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                PulseDial(title: String(localized: "Sleep", table: "Pulse"),
+                          value: restScore, text: pulsePercent(restScore),
+                          color: StrandPalette.restLine, metric: HeroRingMetric.rest,
+                          guide: { guideSection = .rest })
+                PulseDial(title: String(localized: "Recovery", table: "Pulse"),
+                          value: recovery, text: pulsePercent(recovery),
+                          color: recovery.map { StrandPalette.recoveryColor($0) } ?? StrandPalette.chargeColor,
+                          metric: HeroRingMetric.charge, guide: { guideSection = .charge })
+                PulseDial(title: String(localized: "Effort", table: "Pulse"),
+                          value: effort, text: effortText(effort),
+                          color: StrandPalette.effortColor, metric: HeroRingMetric.effort,
+                          guide: { guideSection = .effort })
+            }
+            HStack(spacing: 6) {
+                Text(chargeDisplay.stateLabel)
+                if let source = heroSourceLabel {
+                    Text("·")
+                    Text(verbatim: source)
+                }
+            }
+            .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
+            .multilineTextAlignment(.center)
+        }
+    }
+
+    var pulseOutlook: some View {
+        VStack(spacing: 10) {
+            if selectedDayOffset == 0 {
+                Button {
+                    withAnimation(poseStill ? nil : StrandMotion.interactive) { synthesisExpanded.toggle() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "sparkles").foregroundStyle(StrandPalette.accent)
+                            Text(String(localized: "Daily outlook", table: "Pulse")).font(StrandFont.headline)
+                            Spacer()
+                            Image(systemName: synthesisExpanded ? "chevron.up" : "chevron.down")
+                                .font(StrandFont.caption)
+                        }
+                        Text(chargeDisplay.calibrationDetail ?? synthLine)
+                            .font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
+                        if synthesisExpanded {
+                            if let why = chargeDisplay.calibrationReason(
+                                dayKeys: repo.days.map(\.day), nightlyHrv: repo.days.map(\.avgHrv),
+                                today: Repository.logicalDayKey(Date())) {
+                                Text(why).font(StrandFont.footnote)
+                            }
+                            if let note = effortZeroNote { Text(note).font(StrandFont.footnote) }
+                            Text(LocalizedStringKey(readiness.summary)).font(StrandFont.footnote)
+                        }
+                    }
+                    .foregroundStyle(StrandPalette.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(15)
+                    .background(NoopPanelSurface(tint: StrandPalette.accent, cornerRadius: 16,
+                                                 surfaceOpacity: cardOpacity))
+                }
+                .buttonStyle(LiquidPressStyle())
+            }
+            HStack(spacing: 10) {
+                PulseMetricLink(title: String(localized: "Health · HRV", table: "Pulse"),
+                                value: unitText(displayDay?.avgHrv, "ms"),
+                                icon: "heart.text.square", color: StrandPalette.chargeColor,
+                                route: .health, opacity: cardOpacity)
+                if selectedDayOffset == 0 {
+                    PulseMetricLink(title: String(localized: "Stress", table: "Pulse"),
+                                    value: unitText(stress, "/ 3", decimals: 1), icon: "waveform.path",
+                                    color: StrandPalette.effortColor, route: .stress, opacity: cardOpacity)
+                } else {
+                    PulseMetricLink(title: String(localized: "Rest HR", table: "Pulse"),
+                                    value: unitText(displayDay?.restingHr.map(Double.init), "bpm"),
+                                    icon: "heart", color: StrandPalette.metricRose,
+                                    route: .metric("rhr"), opacity: cardOpacity)
+                }
+            }
+        }
+    }
+
+    var pulseDay: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Text(String(localized: "My day", table: "Pulse")).font(StrandFont.title2)
+                Spacer()
+                NavigationLink(value: TabRoute.workouts) {
+                    Text(String(localized: "History", table: "Pulse"))
+                        .font(StrandFont.subhead.weight(.medium)).frame(minHeight: 44)
+                }
+                if selectedDayOffset == 0 { LiquidAddButton() }
+            }
+            if selectedDayOffset == 0 { WorkoutStartControl() }
+            VStack(spacing: 0) {
+                ForEach(Array(workouts.enumerated()), id: \.offset) { _, row in
+                    NavigationLink {
+                        WorkoutDetailView(row: row).environmentObject(repo)
+                    } label: {
+                        PulseEventRow(title: WorkoutSource.displaySport(row.sport),
+                                      detail: eventDetail(row), icon: eventIcon(row.sport),
+                                      tint: StrandPalette.effortColor, value: effortText(row.strain))
+                    }
+                    .buttonStyle(LiquidPressStyle())
+                    Divider().padding(.leading, 65)
+                }
+                NavigationLink(value: TabRoute.sleep) {
+                    PulseEventRow(title: String(localized: "Sleep", table: "Pulse"),
+                                  detail: displayDay?.totalSleepMin == nil ? String(localized: "no data yet") : sleepText,
+                                  icon: "bed.double.fill", tint: StrandPalette.restLine,
+                                  value: pulsePercent(restScore))
+                }
+                .buttonStyle(LiquidPressStyle())
+            }
+            .background(NoopPanelSurface(cornerRadius: 16, surfaceOpacity: cardOpacity))
+
+            if selectedDayOffset == 0,
+               let range = CoupledView.optimalStrainRange(recovery: displayDay?.recovery) {
+                Text(String(localized: "My plan", table: "Pulse")).font(StrandFont.title2)
+                    .padding(.top, 8)
+                PulseEffortPlan(band: range, strain: effortStrain(displayDay),
+                                scale: effortScale, opacity: cardOpacity)
+            }
+        }
+    }
+
+    func eventDetail(_ row: WorkoutRow) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(row.startTs))
+        return AppClock.hourMinuteFormatter().string(from: date) + " · " + workoutSub(row)
+    }
+
+    func eventIcon(_ sport: String) -> String {
+        switch sport.lowercased() {
+        case "running", "treadmill run": return "figure.run"
+        case "walking", "treadmill walk": return "figure.walk"
+        case "hiking": return "figure.hiking"
+        case "cycling", "indoor cycle", "mountain biking": return "bicycle"
+        case "strength", "weightlifting", "bodybuilding": return "dumbbell.fill"
+        case "open-water swim", "pool swim", "swimming": return "figure.pool.swim"
+        default: return "figure.mixed.cardio"
+        }
+    }
+}
+#endif
