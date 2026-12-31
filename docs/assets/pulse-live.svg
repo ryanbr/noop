@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="428" height="800" viewBox="0 0 428 800" role="img" aria-labelledby="title description">
+<title id="title">Pulse · Séance en direct</title>
+<desc id="description">Maquette avec données fictives de course, écrans verrouillés en mouvement et en pause et vues de la Dynamic Island.</desc>
+<defs>
+<linearGradient id="night" x2="0.35" y2="1"><stop stop-color="#0b1628"/><stop offset="0.48" stop-color="#233452"/><stop offset="1" stop-color="#0a1121"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#166c78" stop-opacity=".85"/><stop offset="1" stop-color="#166c78" stop-opacity="0"/></radialGradient>
+<linearGradient id="panel" x2="1" y2="0.3"><stop stop-color="#101823"/><stop offset="1" stop-color="#0a1019"/></linearGradient>
+<path id="heart" fill="#ff685c" d="M0 5C0 -1 7 -2 9 2C11 -2 18 -1 18 5C18 9 13 13 9 16C5 13 0 9 0 5"/>
+<g id="target" stroke="currentColor" fill="none" stroke-width="1.4"><circle r="6"/><circle r="3"/><circle r=".6"/></g>
+<g id="watch" stroke="#61ecd5" stroke-width="1.4" fill="none"><circle r="5.6"/><path d="M0 -7V-9M-2 -9H2M4 -5L6 -7M0 0V-4"/></g>
+<g id="metrics" font-size="13" font-weight="600">
+<path fill="#61ecd5" d="M0 0L14 -6L8 8L6 2Z"/><text x="20" y="5">3,2 km</text>
+<g transform="translate(121 0)" fill="none" stroke="#61ecd5" stroke-width="1.5"><path d="M-6 4A7 7 0 1 1 6 4Z M0 1L4 -4"/></g>
+<use xlink:href="#watch" x="236" y="1"/><text x="250" y="5">5:40 /km</text>
+</g>
+<g id="goal">
+<text font-size="13" font-weight="600" y="5">Running</text>
+<use xlink:href="#target" x="260" color="#bdcad7"/>
+<text font-size="12" x="316" y="4" text-anchor="end" fill="#bdcad7">30 min</text>
+<rect y="16" width="316" height="5" rx="2.5" fill="#303a46"/>
+</g>
+<g id="card">
+<rect width="380" height="144" rx="30" fill="url(#panel)" stroke="#ffffff" stroke-opacity=".14"/>
+<use xlink:href="#goal" x="31" y="71"/>
+<use xlink:href="#metrics" x="31" y="115"/>
+</g>
+</defs>
+<rect width="428" height="800" fill="url(#night)"/>
+<ellipse cx="432" cy="147" rx="337" ry="474" fill="url(#glow)"/>
+<g font-family="-apple-system, Helvetica Neue, Arial, sans-serif" fill="#f3f8ff">
+<g transform="translate(25 36)">
+<path d="M0 0H7L11 -9L17 8L22 -3L25 0H33" stroke="#61ecd5" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+<text x="43" y="5" font-weight="700" font-size="14" letter-spacing="3">PULSE</text>
+<text x="378" y="4" font-size="11" fill="#beeee8" text-anchor="end" letter-spacing="1.3">MAQUETTE iOS</text>
+<text y="47" font-weight="700" font-size="29" letter-spacing="-.8">Séance en direct</text>
+</g>
+<g font-size="11" font-weight="600" letter-spacing="1.4" fill="#cadbe9">
+<text x="27" y="123">ÉCRAN VERROUILLÉ</text>
+<text x="27" y="313">EN PAUSE</text>
+<text x="27" y="503">DYNAMIC ISLAND</text>
+</g>
+<g transform="translate(24 136)">
+<use xlink:href="#card"/>
+<use xlink:href="#heart" x="31" y="26"/>
+<text x="57" y="45" font-size="29" font-weight="700">148</text>
+<text x="111" y="43" font-size="13" fill="#9eaec2">bpm</text>
+<text x="347" y="45" text-anchor="end" font-size="29" font-weight="700" fill="#61ecd5">18:10</text>
+<text x="95" y="76" font-size="13" font-weight="600" fill="#74c9ff">Z3</text>
+<rect x="31" y="87" width="191" height="5" rx="2.5" fill="#61ecd5"/>
+<text x="165" y="120" font-size="13" font-weight="600">10,8 km/h</text>
+</g>
+<g transform="translate(24 326)">
+<use xlink:href="#card"/>
+<path d="M35 26V43M44 26V43" stroke="#ff685c" stroke-width="5" stroke-linecap="round"/>
+<text x="58" y="44" font-size="28">–</text><text x="82" y="43" font-size="13" fill="#9eaec2">bpm</text>
+<text x="347" y="45" text-anchor="end" font-size="29" font-weight="700" fill="#60acff">18:10</text>
+<text x="95" y="76" font-size="13" fill="#60acff">Pause</text>
+<rect x="31" y="87" width="191" height="5" rx="2.5" fill="#60acff"/>
+<text x="165" y="120" font-size="13" font-weight="600">–</text>
+</g>
+<g transform="translate(104 519)">
+<rect width="220" height="43" rx="22" fill="black"/>
+<text x="18" y="27" font-size="14" font-weight="700" fill="#61ecd5">18:10</text>
+<use xlink:href="#heart" transform="translate(153 15) scale(.8)"/>
+<text x="174" y="27" font-size="15" font-weight="600" fill="#ff685c">148</text>
+</g>
+<g transform="translate(24 585)">
+<rect width="380" height="140" rx="42" fill="#000"/>
+<use xlink:href="#heart" x="31" y="22"/>
+<text x="56" y="37" font-size="19" font-weight="600" fill="#ff685c">148</text>
+<text x="347" y="37" text-anchor="end" font-size="19" font-weight="600" fill="#61ecd5">18:10</text>
+<use xlink:href="#goal" x="31" y="65"/>
+<text x="95" y="70" font-size="13" fill="#74c9ff">Z3</text>
+<rect x="31" y="81" width="191" height="5" rx="2.5" fill="#61ecd5"/>
+<use xlink:href="#metrics" x="31" y="109"/>
+<text x="165" y="114" font-size="13" font-weight="600">10,8 km/h</text>
+</g>
+<text x="214" y="766" font-size="12" text-anchor="middle" fill="#9fb4ca">Données fictives · Rendu indicatif avant essai sur iPhone</text>
+</g>
+</svg>
