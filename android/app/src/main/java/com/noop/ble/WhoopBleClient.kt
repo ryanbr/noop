@@ -6273,6 +6273,22 @@ class WhoopBleClient(
         disSerial?.let { onSerial?.invoke(it) }
     }
 
+    /** The services are the strap's own answer to "which family is this?", so they override a wrong
+     *  registry label in EITHER direction. See [ConnectedFamilyCorrection]; twin of the Swift
+     *  `correctRegistryModel(connectedTo:proven:)`. */
+    private fun correctRegistryModelFromServices(address: String?, exposesWhoop4: Boolean, exposesWhoop5: Boolean) {
+        val proven = ConnectedFamilyCorrection.provenByServices(exposesWhoop4, exposesWhoop5) ?: return
+        ioScope.launch {
+            runCatching {
+                val row = ConnectedFamilyCorrection.rowToCorrect(repository.pairedDevices(), address, proven)
+                    ?: return@launch
+                val label = ConnectedFamilyCorrection.modelLabel(proven)
+                repository.setDeviceModel(row.id, label)
+                log("Corrected device model \"${row.model}\" -> \"$label\" from the connected strap's services")
+            }.onFailure { log("Device model correction from the connected strap's services failed: ${it.message}") }
+        }
+    }
+
     /** The strap's own DIS attestation is ground truth (a WHOOP 4.0 never attests a 5AM/5AG serial). When
      *  it positively identifies a 5-generation strap but the active registry row still resolves to WHOOP
      *  4.0 — a wrong Add-Device pick, or a legacy "4.0" row — correct the model so the Devices display and
@@ -7583,6 +7599,8 @@ class WhoopBleClient(
             // 1. Custom service: capture the cmd-write char, FIRE THE BOND, queue the notify subs.
             val whoop4 = g.getService(WHOOP4_SERVICE)
             val whoop5 = g.getService(WHOOP5_SERVICE)
+            correctRegistryModelFromServices(g.device.address, exposesWhoop4 = whoop4 != null,
+                exposesWhoop5 = whoop5 != null)
             if (whoop4 != null) {
                 // Verified WHOOP 4.0 path: capture the cmd-write char + queue the notify subscriptions.
                 // We do NOT fire the bond write here. Android allows only ONE outstanding GATT operation,

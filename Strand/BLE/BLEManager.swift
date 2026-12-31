@@ -577,6 +577,10 @@ public final class BLEManager: NSObject, ObservableObject {
     /// (`DeviceRegistry`, and the coordinator that watches it) follows too — the store write above is not
     /// observable, so without this the UI would keep showing the old id until relaunch.
     var onSerialIdentityAdopted: ((String) -> Void)?
+    /// Fired after BLEManager rewrites a registry row's model (the connected-service correction and the DIS
+    /// attestation correction). Same reason as `onSerialIdentityAdopted`: the store write is not observable,
+    /// so without this the Devices card keeps the stale label until relaunch.
+    var onRegistryModelCorrected: (() -> Void)?
     private var registryStore: DeviceRegistryStore?
     /// #716: true once the seeded "WHOOP" model has been stamped to the correct family.
     private var modelStamped = false
@@ -5083,10 +5087,78 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     private func discoverPrimaryServices(on p: CBPeripheral) {
+        // Both WHOOP vendor services, not only the selected family's. The adopt paths in `connectCore`
+        // (#1997) and state restoration attach to a strap of EITHER family while `selectedModel` may still
+        // name the other one. Filtering discovery to the selected family's service then hid the strap's
+        // real vendor service, so `didDiscoverServices` could never see which family it had connected to:
+        // a WHOOP 4.0 behind a stale "5.0 / MG" preference got no command characteristic at all.
+        // Discovery is a read of the GATT table and sends nothing to the strap.
         p.discoverServices([
-            selectedModel.scanService, BLEManager.heartRateService, BLEManager.batteryService,
-            BLEManager.disService,
+            BLEManager.customService, BLEManager.whoop5Service, BLEManager.heartRateService,
+            BLEManager.batteryService, BLEManager.disService,
         ])
+    }
+
+    /// Re-point the family-dependent connection state at `model` once the connected strap's GATT table has
+    /// proved which family it is. Mirrors what `connectCore` sets before a connect; reached only from
+    /// `didDiscoverServices`, before any characteristic has been subscribed, so no frame is in flight.
+    private func adoptConnectedFamily(_ model: WhoopModel) {
+        selectedModel = model
+        state.batteryRatedHours = model.deviceFamily == .whoop5
+            ? BatteryEstimator.ratedLifeHoursWhoop5 : BatteryEstimator.ratedLifeHoursWhoop4
+        reassembler = Reassembler(family: model.deviceFamily)
+        router.family = model.deviceFamily
+        configureCollectorFamily()
+    }
+
+    /// The family a connected strap's discovered services prove, or nil when they prove nothing (neither
+    /// vendor service, or both). Only an unambiguous answer may relabel a device or switch the decoder.
+    nonisolated static func familyProvenByServices(exposesWhoop4: Bool, exposesWhoop5: Bool) -> WhoopModel? {
+        guard exposesWhoop4 != exposesWhoop5 else { return nil }
+        return exposesWhoop4 ? .whoop4 : .whoop5mg
+    }
+
+    /// The registry row whose model should be rewritten to `proven`, the family the connected strap's own
+    /// services just proved, or nil to leave the registry alone.
+    ///
+    /// Unlike the DIS attestation correction this works in BOTH directions. A WHOOP 4.0 recorded as
+    /// "WHOOP 5.0 / MG" is otherwise never corrected: the attestation can only upgrade 4.0 → 5.0, and the
+    /// #716 stamp only replaces the "WHOOP" placeholder. Targeting follows `reconcileModelFromAttestation`:
+    /// the row that carries this strap's id, else the sole non-archived row when it has never been adopted.
+    /// Never "whichever row is active" — with two straps paired that would relabel the other one.
+    nonisolated static func registryRowToCorrect(_ rows: [PairedDevice], peripheralId: String,
+                                                 proven: WhoopModel) -> PairedDevice? {
+        guard !peripheralId.isEmpty else { return nil }
+        let live = rows.filter { $0.status != .archived }
+        let byId = live.filter { $0.peripheralId?.caseInsensitiveCompare(peripheralId) == .orderedSame }
+        let target: PairedDevice?
+        if byId.isEmpty {
+            target = (live.count == 1 && live[0].peripheralId == nil) ? live[0] : nil
+        } else {
+            // Two rows claiming one strap is a registry problem this path must not guess its way through.
+            target = byId.count == 1 ? byId[0] : nil
+        }
+        // Compare FAMILIES, not strings: the registry holds several spellings of each model ("4.0",
+        // "WHOOP 4.0", "5.0 MG", …), and only a row that resolves to the wrong family is wrong. The legacy
+        // "WHOOP" placeholder resolves to 5.0 / MG, so a 4.0 still carrying it is corrected here too.
+        guard let row = target, row.sourceKind == .liveBLE,
+              let recorded = DeviceFamily.forRegistryDevice(model: row.model, brand: row.brand),
+              recorded != proven.deviceFamily else { return nil }
+        return row
+    }
+
+    private func correctRegistryModel(connectedTo peripheral: CBPeripheral, proven: WhoopModel) {
+        guard let rs = registryStore else { return }
+        do {
+            guard let row = Self.registryRowToCorrect(try rs.all(),
+                                                      peripheralId: peripheral.identifier.uuidString,
+                                                      proven: proven) else { return }
+            try rs.setModel(row.id, model: proven.rawValue)
+            log("Corrected device model \"\(row.model)\" → \"\(proven.rawValue)\" from the connected strap's services")
+            onRegistryModelCorrected?()
+        } catch {
+            log("Device model correction from the connected strap's services failed: \(error.localizedDescription)")
+        }
     }
 
     private func resetCharacteristics() {
@@ -5430,6 +5502,7 @@ public final class BLEManager: NSObject, ObservableObject {
         else { return }
         try? rs.setModel(attesting.id, model: "WHOOP 5.0 / MG")
         log("Corrected device model \"\(attesting.model ?? "nil")\" → \"WHOOP 5.0 / MG\" from DIS attestation (variant=\(variant.label))")
+        onRegistryModelCorrected?()
     }
 
     private func requestNotify(_ c: CBCharacteristic, on p: CBPeripheral, reason: String) {
@@ -6631,14 +6704,29 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         // and the next launch scanned the wrong service until the fallback rotation recovered. This is the
         // Apple analogue of the Android fix in WhoopBleClient's connect-time family resolution. Checked
         // once here rather than inside the loop so a strap exposing both services can't thrash the pref.
-        if services.contains(where: { $0.uuid == BLEManager.whoop5Service }) {
+        let exposesWhoop4 = services.contains { $0.uuid == BLEManager.customService }
+        let exposesWhoop5 = services.contains { $0.uuid == BLEManager.whoop5Service }
+        if exposesWhoop5 {
             persistSelectedModel(.whoop5mg)
-        } else if services.contains(where: { $0.uuid == BLEManager.customService }) {
+        } else if exposesWhoop4 {
             persistSelectedModel(.whoop4)
         }
+        // The services are the strap's own answer to "which family is this?", so they override a stale
+        // preference and a wrong registry label. Both only for the strap this link belongs to.
+        if self.peripheral?.identifier == peripheral.identifier,
+           let proven = Self.familyProvenByServices(exposesWhoop4: exposesWhoop4, exposesWhoop5: exposesWhoop5) {
+            if proven != selectedModel {
+                log("Connected strap exposes the \(proven.rawValue) service, not \(selectedModel.rawValue) — decoding it as \(proven.rawValue)")
+                adoptConnectedFamily(proven)
+            }
+            correctRegistryModel(connectedTo: peripheral, proven: proven)
+        }
+        // Discovery now asks for both vendor services. Open only the selected family's, which is exactly
+        // what the old family-filtered discovery returned, so a strap exposing both behaves as before.
+        let vendorService = selectedModel.scanService
         for s in services {
             switch s.uuid {
-            case BLEManager.customService:
+            case BLEManager.customService where vendorService == BLEManager.customService:
                 peripheral.discoverCharacteristics(
                     [BLEManager.cmdWriteChar, BLEManager.cmdNotifyChar,
                      BLEManager.eventNotifyChar, BLEManager.dataNotifyChar], for: s)
@@ -6652,7 +6740,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                 // source for its firmware at all.
                 peripheral.discoverCharacteristics(
                     BLEManager.disChars.map { $0 }, for: s)
-            case BLEManager.whoop5Service:
+            case BLEManager.whoop5Service where vendorService == BLEManager.whoop5Service:
                 // EXPERIMENTAL WHOOP 5.0/MG path: discover the puffin command + notify characteristics
                 // so we can send CLIENT_HELLO and receive frames. Live HR/battery still arrive over the
                 // standard 0x2A37/0x2A19 profiles (discovered alongside this); this custom path is

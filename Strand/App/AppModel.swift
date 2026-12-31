@@ -656,6 +656,7 @@ final class AppModel: ObservableObject {
         self.ble.onSerialIdentityAdopted = { [weak registry] serialId in
             registry?.setActive(serialId)
         }
+        self.ble.onRegistryModelCorrected = { [weak registry] in registry?.reload() }
         self.sourceCoordinator = coordinator
         bindOuraFeatureStatusMirror()
         // #814 READ SPINE (HIGH-1): drive the read side off the registry's `activeDeviceId` for the WHOLE
