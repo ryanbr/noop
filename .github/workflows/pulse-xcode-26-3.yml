@@ -1,0 +1,28 @@
+name: Pulse · Xcode 26.3
+on:
+  workflow_dispatch:
+  push:
+    branches: ['pulse/ios-sport']
+    paths: ['.github/workflows/pulse-xcode-26-3.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version && brew install xcodegen
+      - run: bash Tools/pulse-ios.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-iPhone-Xcode26.3
+          path: build/Pulse.ipa
+          if-no-files-found: error
+          retention-days: 7
