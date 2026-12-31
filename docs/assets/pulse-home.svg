@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420" height="1110" viewBox="0 0 420 1110" role="img">
+<title>Pulse · Accueil iPhone, aperçu avec données fictives</title>
+<defs>
+<linearGradient id="night" x2="0.05" y2="1"><stop stop-color="#1b2b3a"/><stop offset="0.36" stop-color="#0b121a"/><stop offset="1" stop-color="#080c11"/></linearGradient>
+<linearGradient id="card" x2="0.9" y2=".6"><stop stop-color="#1d2931"/><stop offset="1" stop-color="#131a21"/></linearGradient>
+<linearGradient id="wash" x2="0.8" y2="1"><stop stop-color="#163333"/><stop offset="1" stop-color="#132028"/></linearGradient>
+<path id="right" d="M0 -4l4 4-4 4" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="b"><rect width="380" height="88" rx="17" fill="url(#card)" stroke="#2d3842"/></g>
+<g id="plus"><circle r="17" fill="#27353f" stroke="#394852"/><path d="M-6 0H6M0 -6V6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></g>
+<g id="settings" stroke="#d4e5e9" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M-9 -6H-5M0 -6H9M-9 0H1M6 0H9M-9 6H-3M2 6H9"/><circle cx="-3" cy="-6" r="2"/><circle cx="4" r="2"/><circle cx="-1" cy="6" r="2"/></g>
+</defs>
+<rect width="420" height="1110" rx="24" fill="url(#night)"/>
+<g font-family="-apple-system, Helvetica Neue, Arial, sans-serif" fill="#f3f7fa">
+<g transform="translate(20 39)">
+<circle cx="20" r="19" fill="#2c4452" stroke="#466879"/>
+<g fill="#c6dfec"><circle cx="20" cy="-5" r="6"/><path d="M9 10Q11 -1 20 3Q29 -1 31 10Z"/></g>
+<rect x="101" y="-20" width="178" height="40" rx="20" fill="#111c27" stroke="#334552"/>
+<text font-weight="600" font-size="15" text-anchor="middle" x="190" y="5">Aujourd’hui</text>
+<use xlink:href="#right" transform="translate(121 0) scale(-1 1)" color="#e5edf1"/>
+<use xlink:href="#right" x="257" color="#596478"/>
+<circle cx="360" r="17" fill="#16292c" stroke="#364850" stroke-width="3"/><circle cx="360" r="17" fill="none" stroke="#42e5b3" stroke-width="3" stroke-linecap="round" stroke-dasharray="81 110" transform="rotate(-90 360 0)"/>
+<text x="360" y="4" text-anchor="middle" font-size="11" font-weight="bold">76</text>
+<path d="M0 49H6L10 41L15 56L20 46L23 49H28" stroke="#4fe9b6" stroke-width="2.1" stroke-linejoin="round" fill="none"/>
+<text x="35" y="53" font-weight="700" font-size="12" letter-spacing="2.5">PULSE</text>
+<text x="334" y="54" text-anchor="end" fill="#b3c2cf" font-size="13">samedi 12 septembre</text>
+<use xlink:href="#settings" x="361" y="49"/>
+</g>
+<g transform="translate(79 175)" text-anchor="middle"><circle r="53" fill="#83bafb" fill-opacity=".045" stroke="#334350" stroke-width="6"/><circle r="45" stroke="#83bafb" stroke-opacity=".22" fill="none"/><circle r="53" fill="none" stroke="#83bafb" stroke-width="6" stroke-dasharray="286.39 334" stroke-linecap="round" transform="rotate(-90)"/><text y="9" font-size="26" font-weight="700">86%</text><text y="81" font-size="11" letter-spacing=".7" font-weight="700" fill="#83bafb">SOMMEIL</text></g>
+<g transform="translate(210 175)" text-anchor="middle"><circle r="53" fill="#35e4a0" fill-opacity=".045" stroke="#334350" stroke-width="6"/><circle r="45" stroke="#35e4a0" stroke-opacity=".22" fill="none"/><circle r="53" fill="none" stroke="#35e4a0" stroke-width="6" stroke-dasharray="259.75 334" stroke-linecap="round" transform="rotate(-90)"/><text y="9" font-size="26" font-weight="700">78%</text><text y="81" font-size="11" letter-spacing=".7" font-weight="700" fill="#35e4a0">RÉCUPÉRATION</text></g>
+<g transform="translate(341 175)" text-anchor="middle"><circle r="53" fill="#429cf5" fill-opacity=".045" stroke="#334350" stroke-width="6"/><circle r="45" stroke="#429cf5" stroke-opacity=".22" fill="none"/><circle r="53" fill="none" stroke="#429cf5" stroke-width="6" stroke-dasharray="196.63 334" stroke-linecap="round" transform="rotate(-90)"/><text y="9" font-size="26" font-weight="700">12,4</text><text y="81" font-size="11" letter-spacing=".7" font-weight="700" fill="#429cf5">EFFORT</text></g>
+<text text-anchor="middle" font-size="12" x="210" y="284" fill="#aabecc">Récupération du jour · WHOOP</text>
+<g transform="translate(20 301)">
+<rect width="380" height="91" rx="16" stroke="#254344" fill="url(#wash)"/>
+<path d="M25 14Q26 23 35 24Q26 25 25 34Q24 25 15 24Q24 23 25 14Z M34 11l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="#52e8bf"/>
+<text x="46" y="30" font-size="16" font-weight="bold">Bilan du jour</text>
+<use xlink:href="#right" transform="translate(360 23) rotate(90)" color="#dbe5e8"/>
+<g fill="#becdd7" font-size="14"><text x="16" y="55">Ta récupération est bonne. Tu peux viser une</text><text x="16" y="74">séance soutenue aujourd’hui.</text></g>
+</g>
+<g transform="translate(20 402)">
+<g transform="translate(0 0)"><rect width="185" height="80" rx="16" fill="url(#card)" stroke="#2a3a43"/><text x="41" y="27" font-size="13" font-weight="600">Santé · VFC</text><text x="15" y="60" font-size="22" font-weight="bold">68 ms</text><use xlink:href="#right" x="165" y="22" color="#8697a1"/></g><g transform="translate(195 0)"><rect width="185" height="80" rx="16" fill="url(#card)" stroke="#2a3a43"/><text x="41" y="27" font-size="13" font-weight="600">Stress</text><text x="15" y="60" font-size="22" font-weight="bold">1,2 / 3</text><use xlink:href="#right" x="165" y="22" color="#8697a1"/></g>
+<path d="M23 30C4 16 21 10 23 18C26 10 42 16 23 30Z" fill="#40dca1"/>
+<path d="M210 23H214L217 16L221 30L225 19L228 23H231" stroke="#59a9ff" stroke-width="2" fill="none" stroke-linejoin="round"/>
+</g>
+<g transform="translate(20 520)">
+<text font-size="22" font-weight="bold" y="6">Ma journée</text><text x="255" y="4" font-size="14" fill="#65e6be">Historique</text><use xlink:href="#plus" x="361" y="-1"/>
+<rect y="27" width="380" height="48" rx="16" fill="#64eac0"/>
+<text x="199" y="57" font-size="15" font-weight="bold" fill="#0b2725" text-anchor="middle">Démarrer une séance</text>
+<g transform="translate(90 50)" stroke="#0b2725" fill="none" stroke-linecap="round" stroke-width="2"><circle cx="4" cy="-8" r="1.5"/><path d="M-8 -2l4 -4 5 2 4 4 4 -1M1 -4l-3 6 6 3-1 5M-2 2l-4 5-6 -1"/></g>
+<rect y="86" width="380" height="138" rx="16" fill="url(#card)" stroke="#2a3845"/>
+<path d="M66 155H379" stroke="#30414b"/>
+<g transform="translate(0 120)"><rect y="-21" x="12" width="42" height="42" rx="12" fill="#429cf5" opacity=".15"/><text x="66" y="-2" font-size="15" font-weight="bold">Running</text><text x="66" y="16" fill="#b7c7d2" font-size="12">09:20 · 42 min · 7,3 km</text><text x="345" text-anchor="end" y="5" font-size="16" font-weight="bold" fill="#429cf5">11,3</text><use xlink:href="#right" x="359" color="#8497a4"/></g><g transform="translate(0 189)"><rect y="-21" x="12" width="42" height="42" rx="12" fill="#83bafb" opacity=".15"/><text x="66" y="-2" font-size="15" font-weight="bold">Sommeil</text><text x="66" y="16" fill="#b7c7d2" font-size="12">7 h 42</text><text x="345" text-anchor="end" y="5" font-size="16" font-weight="bold" fill="#83bafb">86%</text><use xlink:href="#right" x="359" color="#8497a4"/></g>
+<g transform="translate(33 120)" stroke="#66b6ff" fill="none" stroke-linecap="round" stroke-width="2.5"><circle cx="4" cy="-10" r="1.4"/><path d="M-8 -2l4 -4 5 2 4 4 4 -1M1 -4l-3 6 6 3-1 5M-2 2l-4 5-6 -1"/></g>
+<path d="M22 182V196M44 187V196M22 192H44M26 187H29M34 187H41" stroke="#83bafb" stroke-width="2.8" stroke-linecap="round"/>
+<text y="263" font-size="22" font-weight="bold">Mon plan</text>
+<g transform="translate(0 278)">
+<use xlink:href="#b"/><g stroke="#c7dbe4" fill="none" stroke-width="1.5"><circle cx="22" cy="24" r="8"/><circle cx="22" cy="24" r="4"/></g><text x="41" y="29" font-size="15" font-weight="600">Zone d’effort cible</text>
+<text x="340" y="30" font-weight="bold" font-size="18" fill="#58a7f6" text-anchor="end">14–18</text><use xlink:href="#right" x="356" y="24" color="#c7d0de"/>
+<rect x="16" y="49" width="348" height="5" rx="2.5" fill="#374554"/><rect x="246" y="46" width="65" height="11" rx="5.5" fill="#366898"/><circle cx="220" cy="51.5" r="5.5" fill="white"/>
+<g fill="#b9c9d6" font-size="12"><text x="16" y="75">12,4</text><text x="364" y="75" text-anchor="end">21</text></g>
+</g>
+<text y="408" font-size="22" font-weight="bold">Mon tableau de bord</text><text x="376" y="406" fill="#61e5b9" font-size="11" letter-spacing="1" text-anchor="end">MODIFIER</text>
+<g transform="translate(0 424)"><rect width="185" height="116" rx="16" fill="url(#card)" stroke="#2a3845"/><text x="14" y="25" fill="#b9c9d6" font-size="11" font-weight="600" letter-spacing=".9">FC AU REPOS</text><text x="14" y="57" font-size="22" font-weight="bold">53 bpm</text><path d="M14 93L29 83 40 93 52 95 65 89 78 97 91 96 107 90 120 96 133 76 146 88 160 95 172 90" stroke="#ff8377" stroke-width="2" stroke-linejoin="round" fill="none"/></g><g transform="translate(195 424)"><rect width="185" height="116" rx="16" fill="url(#card)" stroke="#2a3845"/><text x="14" y="25" fill="#b9c9d6" font-size="11" font-weight="600" letter-spacing=".9">PAS</text><text x="14" y="57" font-size="22" font-weight="bold">8 624</text><path d="M14 99L29 90 40 95 52 79 65 84 78 90 91 96 107 85 120 90 133 81 146 99 160 91 172 83" stroke="#5ce2b3" stroke-width="2" stroke-linejoin="round" fill="none"/></g>
+</g>
+<text x="210" y="1090" font-size="11" text-anchor="middle" fill="#97aebe">Maquette de l’accueil · données fictives</text>
+</g>
+</svg>

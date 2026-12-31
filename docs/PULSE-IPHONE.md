@@ -2,6 +2,23 @@
 
 La branche `pulse/ios-sport` ajoute le suivi sportif au fork iOS de NOOP. L’app et les widgets conservent leurs identifiants NOOP. Si une version de NOOP est déjà installée, sauvegarder les données avant toute mise à jour.
 
+## Accueil
+
+![Maquette de l’accueil sur données fictives](assets/pulse-home.svg)
+
+Cette maquette illustre l’organisation de l’écran, avec des exemples fictifs. L’interface native s’adapte aux mesures disponibles, à la langue, au thème et aux réglages de l’iPhone.
+
+- Utiliser les flèches, toucher la date ou balayer l’écran pour changer de journée.
+- Toucher le centre d’un anneau pour ouvrir ses tendances. Toucher son titre pour comprendre le calcul.
+- Déplier le bilan du jour pour lire les explications. Les raccourcis santé et stress ouvrent les écrans spécialisés.
+- Dans **Ma journée**, démarrer une séance, ouvrir une activité enregistrée ou accéder au sommeil. Le bouton **+** affiche les actions rapides.
+- La plage d’effort de **Mon plan** dépend de la récupération disponible pour la journée. Le point marque l’effort atteint. Sans récupération du jour, aucune plage n’est affichée.
+- Utiliser les curseurs en haut pour réorganiser les rubriques du tableau de bord. Le thème sombre, les graphiques et l’échelle sur 21 sont des valeurs initiales. Les réglages existants sont conservés.
+
+Le calcul reste celui de NOOP. L’affichage sur 21 convertit l’échelle interne 0–100 de manière linéaire. Les scores ne sont pas interchangeables avec les scores propriétaires de WHOOP.
+
+Les choix de navigation s’appuient sur le [guide public de l’accueil WHOOP](https://www.whoop.com/us/en/thelocker/the-all-new-whoop-home-screen/). Les illustrations et les composants de cette version sont propres au fork.
+
 ## Préparer l’iPhone
 
 1. Dans [Actions](https://github.com/nonop-on-github/noop/actions), ouvrir le dernier résultat **Pulse iPhone** de la branche. Une compilation réussie dépose une archive **Pulse-iPhone** pendant sept jours. Décompresser l’archive et importer `Pulse.ipa` dans le gestionnaire de signature. Le paquet n’a pas de signature de distribution Apple.
@@ -16,6 +33,8 @@ La branche `pulse/ios-sport` ajoute le suivi sportif au fork iOS de NOOP. L’ap
 **Après coup.** Activer la détection dans les entraînements. Après la synchronisation, vérifier les suggestions sur Aujourd’hui, choisir le sport puis confirmer. Le détecteur local cherche un effort soutenu dans les dernières 48 heures de fréquence cardiaque disponibles. Il peut manquer un effort court ou peu intense. Aucun trajet n’est reconstitué après coup.
 
 ## Écran verrouillé et Dynamic Island
+
+[Aperçu de l’écran verrouillé et de la Dynamic Island](assets/pulse-live.svg)
 
 Le menu **Objectif** fixe une durée indicative pour la séance en cours. L’atteindre ne termine pas la séance. La barre indique la progression du temps actif. La pause fige le chrono. Le mode compact affiche le temps et les BPM, un appui long affiche davantage de mesures sur les iPhone compatibles. Le rythme de rafraîchissement dépend d’iOS. Le bandeau cardio habituel peut rester visible après la fin de la séance.
 
