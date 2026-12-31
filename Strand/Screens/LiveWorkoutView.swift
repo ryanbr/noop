@@ -40,7 +40,14 @@ struct LiveWorkoutView: View {
     @State private var showDeleteConfirm = false
 
     private var zoneSet: HRZoneSet { model.profile.hrZoneSet }
-    private var zone: Int { model.bpm.map { zoneSet.zoneNumber(forBPM: Double($0)) } ?? 0 }
+    private func currentRate(at now: Date) -> Int? {
+        guard let session = model.activeWorkout, !session.isPaused else { return nil }
+        return WorkoutSignals.heartRate(model.bpm, sample: session.samples.last?.ts, now: now)
+    }
+
+    private func zone(for rate: Int?) -> Int {
+        rate.map { zoneSet.zoneNumber(forBPM: Double($0)) } ?? 0
+    }
 
     var body: some View {
         ScrollView {
@@ -48,14 +55,17 @@ struct LiveWorkoutView: View {
                 let cards: [AnyView] = [
                     AnyView(header),
                     AnyView(timeBlock),
-                    AnyView(heartRateBlock),
-                    AnyView(effortGauge),
-                    AnyView(zoneSection),
-                    AnyView(statsGrid),
-                    // Live GPS distance + pace (#1195) — a self-gating leaf owning its own recorder
-                    // observation, so a GPS fix re-renders only this card. Renders nothing until the first
-                    // accepted fix, so non-GPS / denied sessions leave the stack unchanged.
+                    AnyView(TimelineView(.periodic(from: .now, by: 1)) { context in
+                        heartRateBlock(rate: currentRate(at: context.date))
+                    }),
                     AnyView(DistancePaceRowIfPresent(recorder: model.gpsRecorder)),
+                    AnyView(effortGauge),
+                    AnyView(TimelineView(.periodic(from: .now, by: 1)) { context in
+                        if let rate = currentRate(at: context.date) {
+                            zoneSection(zone: zone(for: rate))
+                        }
+                    }),
+                    AnyView(statsGrid),
                 ]
                 ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
                     card.staggeredAppear(index: index)
@@ -88,20 +98,12 @@ struct LiveWorkoutView: View {
         }
         // If the workout ended elsewhere (process restart cleared it), close the screen.
         .onChangeCompat(of: model.activeWorkout == nil) { gone in if gone { onClose() } }
-        // Arm the realtime HR stream while the in-exercise screen is up (#681). On a WHOOP 5/MG live HR
-        // only flows while the puffin realtime stream is armed; previously only the Live tab armed it, so
-        // starting a manual workout straight from Workouts (Live never opened) left `model.bpm == nil` —
-        // captureWorkoutSample bailed on every sample and endWorkout silently discarded the empty
-        // session. Ref-counted in AppModel, so when this sheet sits over an already-armed Live tab the
-        // two balance and neither disarms the other (mirrors Android LiveWorkoutScreen's DisposableEffect
-        // requestRealtimeHr/releaseRealtimeHr). Balanced: one start on appear, one stop on disappear.
+        // AppModel holds the stream for the whole workout, even when this sheet is dismissed.
         .onAppear {
-            model.startRealtimeHR()
             // Hold the display awake for the session only if the user opted in (#703).
             if keepScreenOn { ScreenIdle.keepAwake(true) }
         }
         .onDisappear {
-            model.stopRealtimeHR()
             // Always release on the way out so the system idle timer resumes. Even if the toggle was
             // flipped off mid-workout, this clears any hold we placed.
             ScreenIdle.keepAwake(false)
@@ -116,7 +118,13 @@ struct LiveWorkoutView: View {
                 onClose()
             }
         } message: {
-            Text("This stops recording and saves what's captured so far. It can't be resumed.")
+            if let workout = model.activeWorkout, AppModel.isTooShortToSave(elapsedSeconds: workout.elapsed()) {
+                Text(String(localized: "Under one minute. Ending now will discard this workout.", table: "Pulse"))
+            } else if (model.activeWorkout?.samples.count ?? 0) < 2 && !model.hasActiveWorkoutRoute {
+                Text(String(localized: "No usable heart rate or route yet. Ending now will discard this workout.", table: "Pulse"))
+            } else {
+                Text("This stops recording and saves what's captured so far. It can't be resumed.")
+            }
         }
         .confirmationDialog("Delete", isPresented: $showDeleteConfirm,
                             titleVisibility: .visible) {
@@ -147,9 +155,21 @@ struct LiveWorkoutView: View {
             .background(NoopPanelSurface(tint: StrandPalette.metricRose, cornerRadius: 14))
             .clipShape(Capsule())
             Spacer(minLength: 0)
+            Menu {
+                Button(String(localized: "No time target", table: "Pulse")) {
+                    model.workoutGoalMinutes = nil
+                }
+                ForEach([10, 15, 20, 30, 45, 60, 90, 120], id: \.self) { minutes in
+                    Button("\(minutes) min") { model.workoutGoalMinutes = minutes }
+                }
+            } label: {
+                Label(model.workoutGoalMinutes.map { "\($0) min" } ?? String(localized: "Goal", table: "Pulse"),
+                      systemImage: "target")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.accent)
+                    .frame(minHeight: 44)
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Recording workout"))
     }
 
     /// Centered elapsed-time stack — same TimelineView source as before; card chrome removed so
@@ -162,10 +182,17 @@ struct LiveWorkoutView: View {
                         .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                         .foregroundStyle(StrandPalette.textSecondary)
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(Self.elapsed(seconds: workout.elapsed()))
-                            .font(StrandFont.number(56)).monospacedDigit()
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .contentTransition(.numericText())
+                        VStack(spacing: NoopMetrics.space2) {
+                            Text(Self.elapsed(seconds: workout.elapsed()))
+                                .font(StrandFont.number(56)).monospacedDigit()
+                                .foregroundStyle(StrandPalette.textPrimary)
+                                .contentTransition(.numericText())
+                            if let minutes = model.workoutGoalMinutes {
+                                ProgressView(value: min(1, workout.elapsed() / Double(minutes * 60)))
+                                    .tint(StrandPalette.accent)
+                                    .accessibilityLabel(Text(String(localized: "Goal", table: "Pulse")))
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -174,13 +201,14 @@ struct LiveWorkoutView: View {
     }
 
     /// Centered live HR stack — bpm unit sits under the value; the zone capsule moved to `zoneSection`.
-    private var heartRateBlock: some View {
+    private func heartRateBlock(rate: Int?) -> some View {
+        let zone = zone(for: rate)
         let tint = zone >= 1 ? StrandPalette.hrZoneColor(zone) : StrandPalette.effortColor
         return VStack(spacing: NoopMetrics.space1) {
             Text("HEART RATE")
                 .font(StrandFont.overline).tracking(StrandFont.overlineTracking)
                 .foregroundStyle(StrandPalette.textSecondary)
-            if let bpm = model.bpm {
+            if let bpm = rate {
                 CountUpText(value: Double(bpm),
                             format: { "\(Int($0.rounded()))" },
                             font: StrandFont.rounded(72, weight: .semibold),
@@ -190,9 +218,15 @@ struct LiveWorkoutView: View {
                     .font(StrandFont.rounded(72, weight: .semibold))
                     .foregroundStyle(tint)
             }
-            Text("bpm")
-                .font(StrandFont.subhead)
-                .foregroundStyle(StrandPalette.textSecondary)
+            if rate != nil {
+                Text("bpm")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            } else if model.activeWorkout?.isPaused != true {
+                Label(String(localized: "Waiting for heart rate", table: "Pulse"), systemImage: "heart.slash")
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -237,7 +271,7 @@ struct LiveWorkoutView: View {
 
     /// Zone status capsule + rail + caption — same zone derivation and copy; capsule sits on the
     /// HR ZONE header row instead of beside the heart-rate value.
-    private var zoneSection: some View {
+    private func zoneSection(zone: Int) -> some View {
         let tint = zone >= 1 ? StrandPalette.hrZoneColor(zone) : StrandPalette.effortColor
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -540,15 +574,7 @@ private struct SensorRowIfPresent: View {
     }
 }
 
-/// Live GPS distance + average pace on the active-workout screen, for distance sports (#1195). The main
-/// gap this closes: the recorder already computes and publishes `distanceM` / `paceSecPerKm` on every
-/// accepted fix, but they were only ever shown in the post-workout detail view — never live.
-///
-/// A standalone leaf that owns its OWN `@ObservedObject` on the recorder (the parent `LiveWorkoutView`
-/// does not observe it), so a GPS fix re-renders only this card — not the HR hero / effort gauge above,
-/// the same scroll-stutter isolation as `SensorRowIfPresent`. Self-gates to nothing until the first
-/// accepted fix, so a denied-permission or GPS-less (Mac) session shows no empty card. Mirrors Android's
-/// gated distance/pace row in `LiveWorkoutScreen`.
+/// GPS updates invalidate this card independently of the heart rate and clock.
 private struct DistancePaceRowIfPresent: View {
     @ObservedObject var recorder: GpsWorkoutRecorder
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
@@ -560,23 +586,82 @@ private struct DistancePaceRowIfPresent: View {
     }
 
     var body: some View {
-        // `isRecording` is essential, not just `pointCount > 0`: the recorder is a single long-lived
-        // object and `stop()` leaves `pointCount`/`distanceM` intact (only `start()` resets them, and it
-        // runs solely for distance sports). Without the `isRecording` guard a non-GPS workout started
-        // after a GPS one would show the previous session's stale distance. Together they mean "a GPS
-        // recording is live AND has at least one accepted fix" — the Android `gpsEnabled && track` twin.
-        if recorder.isRecording, recorder.pointCount > 0 {
+        if recorder.isRecording {
             NoopCard(padding: NoopMetrics.cardInnerPadding, tint: StrandPalette.effortColor) {
-                HStack(spacing: 0) {
-                    // "Distance"/"Pace" are already localized (reused from the detail view); uppercased for
-                    // the caps stat grid, exactly as the detail route stats do.
-                    stat(String(localized: "Distance").uppercased(),
-                         UnitFormatter.distanceFromMeters(recorder.distanceM, system: distanceUnitSystem))
-                    statDivider
-                    stat(String(localized: "Pace").uppercased(),
-                         UnitFormatter.paceFromSecPerKm(recorder.paceSecPerKm, system: distanceUnitSystem))
+                VStack(spacing: NoopMetrics.space3) {
+                    statusRow
+                    if recorder.pointCount >= 2 {
+                        HStack(spacing: 0) {
+                            stat(String(localized: "Distance").uppercased(),
+                                 UnitFormatter.distanceFromMeters(recorder.distanceM, system: distanceUnitSystem))
+                            statDivider
+                            TimelineView(.periodic(from: .now, by: 2)) { context in
+                                stat(String(localized: "Speed", table: "Pulse").uppercased(),
+                                     UnitFormatter.speedFromKilometersPerHour(
+                                        recorder.speedKmh(at: context.date), system: distanceUnitSystem) ?? "—")
+                            }
+                            statDivider
+                            stat(String(localized: "Pace").uppercased(),
+                                 UnitFormatter.paceFromSecPerKm(recorder.paceSecPerKm, system: distanceUnitSystem))
+                        }
+                        #if os(iOS)
+                        if showRoute {
+                            LiveRoutePreview(points: recorder.previewPoints)
+                                .equatable()
+                                .frame(height: 182)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .allowsHitTesting(false)
+                                .accessibilityLabel(Text(String(localized: "Recorded route", table: "Pulse")))
+                        }
+                        #endif
+                    }
                 }
             }
+        }
+    }
+
+    @State private var showRoute = true
+
+    private var statusRow: some View {
+        HStack(spacing: NoopMetrics.space2) {
+            TimelineView(.periodic(from: .now, by: 5)) { context in
+                status(at: context.date)
+            }
+            Spacer(minLength: 0)
+            #if os(iOS)
+            if recorder.pointCount >= 2 {
+                Button {
+                    showRoute.toggle()
+                } label: {
+                    Label(showRoute ? String(localized: "Hide map", table: "Pulse")
+                                    : String(localized: "Show map", table: "Pulse"),
+                          systemImage: showRoute ? "eye.slash" : "map")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(StrandPalette.accent)
+            }
+            #endif
+        }
+        .font(StrandFont.caption)
+    }
+
+    @ViewBuilder private func status(at now: Date) -> some View {
+        if recorder.accessDenied {
+            Label(String(localized: "GPS denied · Check Settings", table: "Pulse"), systemImage: "location.slash")
+                .foregroundStyle(StrandPalette.metricRose)
+        } else if recorder.approximateLocation {
+            Label(String(localized: "Enable Precise Location", table: "Pulse"), systemImage: "location.circle")
+                .foregroundStyle(StrandPalette.effortColor)
+        } else if let last = recorder.lastAcceptedMs {
+            // A stationary phone may have no recent fix because of the 5 m distance filter.
+            let recent = now.timeIntervalSince1970 - Double(last) / 1000 <= 30
+            Label(recent ? String(localized: "GPS fix", table: "Pulse")
+                         : String(localized: "No recent GPS point", table: "Pulse"),
+                  systemImage: recent ? "location.fill" : "location")
+                .foregroundStyle(recent ? StrandPalette.statusPositive : StrandPalette.textSecondary)
+        } else {
+            Label(String(localized: "Waiting for GPS", table: "Pulse"), systemImage: "scope")
+                .foregroundStyle(StrandPalette.textSecondary)
         }
     }
 
@@ -597,3 +682,11 @@ private struct DistancePaceRowIfPresent: View {
         Rectangle().fill(StrandPalette.hairline).frame(width: 1, height: 48)
     }
 }
+
+#if os(iOS)
+/// Reuse the saved-route renderer. A clock tick must not reframe the map.
+private struct LiveRoutePreview: View, Equatable {
+    let points: [RouteMath.LatLng]
+    var body: some View { WorkoutRouteMap(points: points) }
+}
+#endif

@@ -150,6 +150,7 @@ struct RawFix: Equatable {
     let lon: Double
     let accuracyM: Double   // horizontal accuracy radius; < 0 from CoreLocation means "invalid"
     let tMs: Int64          // fix time, ms since epoch
+    var speedMps: Double? = nil
 }
 
 /// Pure, stateful fix gate: drops low-accuracy fixes and physically-impossible jumps, returning the
@@ -483,6 +484,26 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
     /// Number of accepted route points so far (lets the UI distinguish "recording, no fix yet" from "off").
     @Published private(set) var pointCount = 0
 
+    /// Keep a private, full-resolution track for storage and expose a bounded
+    /// preview to the live card. No second location manager is needed.
+    var previewPoints: [RouteMath.LatLng] { WorkoutSignals.preview(track) }
+    var lastAcceptedMs: Int64? { routePoints.last?.tMs }
+    @Published private(set) var accessDenied = false
+    @Published private(set) var approximateLocation = false
+    private var acceptFromMs: Int64 = 0
+    private var measuredSpeed: Double?
+
+    func speedKmh(at date: Date) -> Double? {
+        guard isRecording, !accessDenied, !approximateLocation else { return nil }
+        return WorkoutSignals.speedKmh(metresPerSecond: measuredSpeed, timestamp: lastAcceptedMs, now: date)
+    }
+
+    private func refreshAccess() {
+        let status = manager.authorizationStatus
+        accessDenied = status == .denied || status == .restricted
+        approximateLocation = status != .notDetermined && manager.accuracyAuthorization == .reducedAccuracy
+    }
+
     private let manager = CLLocationManager()
     private var filter = TrackFilter()
     private var track: [RouteMath.LatLng] = []
@@ -533,6 +554,9 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         ActiveRouteStore.clear()
         filter = TrackFilter()
         self.startMs = startMs
+        acceptFromMs = startMs
+        measuredSpeed = nil
+        refreshAccess()
         pausedAtMs = nil
         pausedDurationMs = 0
         distanceM = 0
@@ -563,6 +587,7 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         // already drawing instead of beginning a second one at relaunch.
         let banked = ActiveRouteStore.load()
         start(startMs: startMs)
+        acceptFromMs = Int64(Date().timeIntervalSince1970 * 1000)
         if let banked {
             routePoints = banked
             track = banked.map { RouteMath.LatLng($0.lat, $0.lon) }
@@ -596,6 +621,10 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
 
     func pause() {
         guard isRecording else { return }
+        if !routePoints.isEmpty {
+            ActiveRouteStore.store(routePoints)
+            persistedPointCount = routePoints.count
+        }
         pausedAtMs = Int64(Date().timeIntervalSince1970 * 1000)
         manager.stopUpdatingLocation()
         isRecording = false
@@ -607,6 +636,9 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
             pausedDurationMs += Int64(Date().timeIntervalSince1970 * 1000) - pausedAtMs
             self.pausedAtMs = nil
         }
+        acceptFromMs = Int64(Date().timeIntervalSince1970 * 1000)
+        refreshAccess()
+        measuredSpeed = nil
         isRecording = true
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
@@ -641,7 +673,11 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         guard isRecording else { return }
         rawFixCount += fixes.count
         var changed = false
+        let receivedAt = Int64(Date().timeIntervalSince1970 * 1000)
         for fix in fixes {
+            guard fix.accuracyM.isFinite,
+                  WorkoutSignals.acceptsTime(fix.tMs, since: acceptFromMs,
+                                             previous: lastAcceptedMs, now: receivedAt) else { continue }
             if let pt = filter.accept(fix) {
                 if let seam = restoredSeam {
                     restoredSeam = nil
@@ -662,6 +698,7 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
                         ActiveRouteStore.clear()
                     }
                 }
+                measuredSpeed = fix.speedMps
                 track.append(pt)
                 routePoints.append(WorkoutRoutePoint(lat: fix.lat, lon: fix.lon,
                                                      accuracyM: fix.accuracyM, tMs: fix.tMs))
@@ -701,6 +738,7 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
 extension GpsWorkoutRecorder: @preconcurrency CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        refreshAccess()
         guard isRecording else { return }
         switch manager.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
@@ -720,7 +758,8 @@ extension GpsWorkoutRecorder: @preconcurrency CLLocationManagerDelegate {
             RawFix(lat: $0.coordinate.latitude,
                    lon: $0.coordinate.longitude,
                    accuracyM: $0.horizontalAccuracy,
-                   tMs: Int64($0.timestamp.timeIntervalSince1970 * 1000))
+                   tMs: Int64($0.timestamp.timeIntervalSince1970 * 1000),
+                   speedMps: $0.speedAccuracy >= 0 ? $0.speed : nil)
         }
         ingest(fixes)
     }

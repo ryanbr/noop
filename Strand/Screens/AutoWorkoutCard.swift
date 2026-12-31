@@ -13,6 +13,26 @@ import StrandAnalytics
 // Nothing is created automatically. Design-Reset compliant — a flat NoopCard using NoopMetrics /
 // StrandPalette / StrandFont, no gold, matching the other Today cards.
 
+#if os(iOS)
+struct WorkoutDetectionControl: View {
+    @AppStorage(PuffinExperiment.autoDetectWorkoutsKey) private var enabled = false
+
+    var body: some View {
+        NoopCard(tint: StrandPalette.accent) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                Toggle("Auto-detect workouts", isOn: $enabled)
+                    .font(StrandFont.subhead)
+                    .tint(StrandPalette.accent)
+                Text(String(localized: "Review suggested sessions in Today after sync. For a route, start a GPS activity before you leave.", table: "Pulse"))
+                    .font(StrandFont.caption)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+#endif
+
 struct AutoWorkoutCard: View {
 
     @EnvironmentObject var repo: Repository
@@ -26,6 +46,8 @@ struct AutoWorkoutCard: View {
     @State private var handledThisSession = false
     /// Guards the Save button while the write is in flight.
     @State private var saving = false
+    @State private var choosingSport = false
+    @State private var sport: String?
 
     var body: some View {
         Group {
@@ -69,6 +91,20 @@ struct AutoWorkoutCard: View {
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                Button {
+                    choosingSport = true
+                } label: {
+                    Label(sport ?? String(localized: "Choose sport", table: "Pulse"), systemImage: "figure.run")
+                }
+                .buttonStyle(.bordered)
+                .workoutSelectionCover(isPresented: $choosingSport) {
+                    StartWorkoutSheet(title: String(localized: "Choose sport", table: "Pulse"),
+                                      subtitle: String(localized: "Label the detected session. No new recording will start.", table: "Pulse"),
+                                      actionVerb: String(localized: "Select", table: "Pulse")) { name in
+                        sport = name
+                    }
+                }
+
                 HStack(spacing: NoopMetrics.space3) {
                     Button {
                         save(w)
@@ -110,15 +146,22 @@ struct AutoWorkoutCard: View {
         guard autoDetectEnabled else { candidate = nil; return }
         let next = await repo.autoDetectCandidate()
         // A fresh scan resets the session guard so a NEW window can surface after one is handled.
-        if next != candidate { handledThisSession = false }
+        guard !Task.isCancelled else { return }
+        if next != candidate {
+            handledThisSession = false
+            sport = nil
+            choosingSport = false
+        }
         candidate = next
     }
 
     private func save(_ w: DetectedWorkout) {
         saving = true
         handledThisSession = true
+        let selectedSport = sport ?? "Workout"
         Task {
-            _ = await repo.saveDetectedWorkout(w)
+            let saved = await repo.saveDetectedWorkout(w, sport: selectedSport)
+            if !saved { handledThisSession = false }
             await repo.refresh()   // surfaces the new workout + drops it from re-suggestion
             saving = false
         }

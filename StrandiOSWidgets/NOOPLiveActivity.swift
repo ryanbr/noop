@@ -15,58 +15,90 @@ struct NOOPLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NOOPActivityAttributes.self) { context in
-            // Lock Screen / banner presentation.
-            HStack(spacing: 14) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.title2)
-                    .foregroundStyle(StrandPalette.statusCritical)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(context.attributes.title)
-                        .font(.caption).foregroundStyle(StrandPalette.textSecondary)
-                    Text("\(Self.shownBpm(context).map(String.init) ?? "–") bpm")
-                        .font(.system(size: 26, weight: .bold, design: .rounded))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                }
-                Spacer()
-                // Charge + Effort (#446) on the banner, mirroring the Dynamic Island expanded stats.
-                HStack(spacing: 12) {
-                    if let r = context.state.recovery {
-                        bannerStat(label: "Charge", value: "\(r)%")
-                    }
-                    if let e = context.state.effort {
-                        bannerStat(label: "Effort", value: "\(e)")
-                    }
+            Group {
+                if let workout = context.state.workout {
+                    TrainingBanner(workout: workout, bpm: Self.shownBpm(context), stale: context.isStale)
+                } else {
+                    restingBanner(context)
                 }
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .activityBackgroundTint(StrandPalette.surfaceBase)
             .activitySystemActionForegroundColor(StrandPalette.textPrimary)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("\(Self.shownBpm(context).map(String.init) ?? "–")", systemImage: "heart.fill")
-                        .foregroundStyle(StrandPalette.statusCritical)
+                    Label(Self.shownBpm(context).map(String.init) ?? "–", systemImage: "heart.fill")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(StrandPalette.metricRose)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    // Charge + Effort (#446) — one more stat alongside the leading live HR.
-                    HStack(spacing: 10) {
-                        if let r = context.state.recovery {
-                            statColumn(label: "Charge", value: "\(r)%")
-                        }
-                        if let e = context.state.effort {
-                            statColumn(label: "Effort", value: "\(e)")
+                    if let workout = context.state.workout {
+                        TrainingClock(workout: workout)
+                            .font(.headline.monospacedDigit())
+                            .frame(width: 92, alignment: .trailing)
+                    } else {
+                        HStack(spacing: 10) {
+                            if let r = context.state.recovery { statColumn(label: "Charge", value: "\(r)%") }
+                            if let e = context.state.effort { statColumn(label: "Effort", value: "\(e)") }
                         }
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.attributes.title).font(.caption).foregroundStyle(.secondary)
+                    if let workout = context.state.workout {
+                        TrainingDetails(workout: workout, stale: context.isStale)
+                    } else {
+                        Text(context.attributes.title).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             } compactLeading: {
-                Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
+                if let workout = context.state.workout {
+                    TrainingClock(workout: workout)
+                        .font(.caption2.monospacedDigit().bold())
+                        .frame(width: 49)
+                } else {
+                    Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
+                }
             } compactTrailing: {
-                Text("\(Self.shownBpm(context).map(String.init) ?? "–")")
+                HStack(spacing: 2) {
+                    Image(systemName: "heart.fill").font(.caption2)
+                    Text(Self.shownBpm(context).map(String.init) ?? "–").monospacedDigit()
+                }
+                .foregroundStyle(StrandPalette.metricRose)
             } minimal: {
-                Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
+                if let workout = context.state.workout {
+                    Image(systemName: workout.pausedAt == nil ? "figure.run" : "pause.fill")
+                        .foregroundStyle(StrandPalette.accent)
+                } else {
+                    Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
+                }
+            }
+        }
+    }
+
+    private func restingBanner(_ context: ActivityViewContext<NOOPActivityAttributes>) -> some View {
+        // Lock Screen / banner presentation.
+        HStack(spacing: 14) {
+            Image(systemName: "waveform.path.ecg")
+                .font(.title2)
+                .foregroundStyle(StrandPalette.statusCritical)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(context.attributes.title)
+                    .font(.caption).foregroundStyle(StrandPalette.textSecondary)
+                Text("\(Self.shownBpm(context).map(String.init) ?? "–") bpm")
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .foregroundStyle(StrandPalette.textPrimary)
+            }
+            Spacer()
+            // Charge + Effort (#446) on the banner, mirroring the Dynamic Island expanded stats.
+            HStack(spacing: 12) {
+                if let r = context.state.recovery {
+                    bannerStat(label: "Charge", value: "\(r)%")
+                }
+                if let e = context.state.effort {
+                    bannerStat(label: "Effort", value: "\(e)")
+                }
             }
         }
     }

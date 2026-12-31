@@ -5,6 +5,9 @@ on:
     paths:
       - 'Strand/**'
       - 'StrandiOS/**'
+      - 'StrandiOSShared/**'
+      - 'StrandiOSWidgets/**'
+      - '.github/workflows/pulse-iphone.yml'
       - 'StrandTests/**'
       - 'Packages/**'
       - 'project.yml'
@@ -19,6 +22,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  signals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test the actual workout helpers without Apple frameworks
+        run: |
+          project=$(mktemp -d)
+          mkdir -p "$project/Sources/Strand" "$project/Tests/StrandTests"
+          cp Strand/App/WorkoutSignals.swift "$project/Sources/Strand/"
+          cp StrandTests/WorkoutSignalsTests.swift "$project/Tests/StrandTests/"
+          cat > "$project/Package.swift" <<'SWIFT'
+          // swift-tools-version: 5.9
+          import PackageDescription
+          let package = Package(name: "Sport", targets: [
+              .target(name: "Strand"),
+              .testTarget(name: "StrandTests", dependencies: ["Strand"])
+          ])
+          SWIFT
+          swift test --package-path "$project"
+
   iphone:
     runs-on: macos-26
     timeout-minutes: 50

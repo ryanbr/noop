@@ -2,6 +2,7 @@
 import Foundation
 import ActivityKit
 import Combine
+import StrandAnalytics
 import UIKit
 
 /// Starts, updates, and ends the live-HR Live Activity on the Lock Screen and in the Dynamic Island: the heart rate
@@ -57,7 +58,11 @@ final class LiveActivityController {
         // nothing, so the banner kept the last number until iOS's stale date drew the dash.
         LiveHRBannerInputs.settled([model.live.$heartRate.map { _ in () }.eraseToAnyPublisher(),
                                     model.live.$connected.map { _ in () }.eraseToAnyPublisher(),
-                                    model.$bpm.map { _ in () }.eraseToAnyPublisher()])
+                                    model.$bpm.map { _ in () }.eraseToAnyPublisher(),
+                                    model.$activeWorkout.map { _ in () }.eraseToAnyPublisher(),
+                                    model.$workoutGoalMinutes.map { _ in () }.eraseToAnyPublisher(),
+                                    model.gpsRecorder.$pointCount.map { _ in () }.eraseToAnyPublisher(),
+                                    model.gpsRecorder.$accessDenied.map { _ in () }.eraseToAnyPublisher()])
             .sink { [weak self] in self?.refreshBanner() }
             .store(in: &cancellables)
         // The switch is the one way to be rid of the banner, so it acts at once — not at the next heart-rate tick,
@@ -86,10 +91,36 @@ final class LiveActivityController {
         guard let model else { return }
         let connected = model.live.connected
         let day = model.repo.cachedWidgetAnchor()
-        update(bpm: connected ? (model.bpm ?? model.live.heartRate) : nil,
+        let now = Date()
+        var rate = connected ? (model.bpm ?? model.live.heartRate) : nil
+        var workout: NOOPActivityAttributes.Workout?
+        if let session = model.activeWorkout {
+            rate = connected && !session.isPaused
+                ? WorkoutSignals.heartRate(model.bpm, sample: session.samples.last?.ts, now: now)
+                : nil
+            let settings = UserDefaults.standard
+            let system = UnitSystem(rawValue: settings.string(forKey: UnitPrefs.systemKey) ?? "") ?? .metric
+            let units = UnitPrefs.resolveDistance(system: system,
+                override: settings.string(forKey: UnitPrefs.distanceSystemKey) ?? "")
+            let scale = UnitPrefs.resolveEffortScale(settings.string(forKey: UnitPrefs.effortScaleKey) ?? "")
+            let gps = model.gpsRecorder
+            let route = model.hasActiveWorkoutRoute
+            workout = NOOPActivityAttributes.Workout(
+                sport: session.sport,
+                timerOrigin: session.start.addingTimeInterval(session.pausedDuration),
+                pausedAt: session.pausedAt,
+                targetMinutes: model.workoutGoalMinutes,
+                distance: route ? UnitFormatter.distanceFromMeters(gps.distanceM, system: units) : nil,
+                speed: route ? UnitFormatter.speedFromKilometersPerHour(gps.speedKmh(at: now), system: units) : nil,
+                pace: route ? UnitFormatter.paceFromSecPerKm(gps.paceSecPerKm, system: units) : nil,
+                zone: rate.map { model.profile.hrZoneSet.zoneNumber(forBPM: Double($0)) },
+                effortText: session.samples.count >= 2
+                    ? UnitFormatter.effortDisplay(session.liveStrain, scale: scale) : nil)
+        }
+        update(bpm: rate,
                recovery: day?.recovery.map { Int($0.rounded()) }, connected: connected, standsAside: standsAside(),
                appActive: appActive ?? (UIApplication.shared.applicationState == .active),
-               effort: day?.strain.map { Int($0.rounded()) })
+               effort: day?.strain.map { Int($0.rounded()) }, workout: workout)
     }
 
     /// Drive the activity from the latest live values (`LiveHRBannerLifecycle` decides start / push / end). Starts
@@ -99,7 +130,7 @@ final class LiveActivityController {
     /// (`standsAside`). Pushed when what it shows changes, and often enough to stay fresh (`LiveHRBannerPushPolicy`,
     /// `staleAfter`).
     private func update(bpm: Int?, recovery: Int?, connected: Bool, standsAside: Bool, appActive: Bool,
-                        effort: Int?) {
+                        effort: Int?, workout: NOOPActivityAttributes.Workout?) {
         guard authInfo.areActivitiesEnabled else { return }
 
         // A banner iOS ended (after about eight hours) or the user swiped away is gone: forget it, so the next time
@@ -134,7 +165,7 @@ final class LiveActivityController {
         let switchOn = UnitPrefs.liveActivityEnabled()
         let age = startedAt.map { now.timeIntervalSince($0) }
         let step = LiveHRBannerLifecycle.step(
-            switchOn: switchOn, standsAside: standsAside, linkUp: connected,
+            switchOn: switchOn, standsAside: standsAside, linkUp: connected || workout != nil,
             showing: activity != nil, age: age, appActive: appActive)
         switch step {
         case .nothing: return
@@ -150,8 +181,9 @@ final class LiveActivityController {
         // Link down: the dash, never the last number (`bonded` stays true across a disconnect, and keying off it once
         // left a fabricated "live" HR standing). No timed end: a timer in a suspended app fires at its next wake,
         // which is typically the strap coming back — exactly when the banner should stay.
-        let state = NOOPActivityAttributes.ContentState(bpm: connected ? bpm : nil, recovery: recovery,
+        var state = NOOPActivityAttributes.ContentState(bpm: connected ? bpm : nil, recovery: recovery,
                                                         bonded: connected, effort: effort)
+        state.workout = workout
 
         if step == .renew, activity != nil {
             // The fresh banner first, then the old one goes, so the Lock Screen is never without one; if iOS refuses
@@ -164,14 +196,20 @@ final class LiveActivityController {
         } else if let activity {
             // The number giving way to the dash (the strap off the wrist, the link dropping) is pushed at once: no
             // tick follows it, so a push skipped for spacing would leave the last number standing.
-            guard LiveHRBannerPushPolicy.due(shown: shownState, next: state, reading: \.bpm,
+            // Lifecycle changes cannot wait for another sample: a pause may be the last event.
+            let prior = shownState?.workout
+            let changed = shownState == nil || prior?.timerOrigin != workout?.timerOrigin
+                || prior?.pausedAt != workout?.pausedAt || prior?.targetMinutes != workout?.targetMinutes
+                || (prior?.speed == nil) != (workout?.speed == nil)
+            guard changed || LiveHRBannerPushPolicy.due(shown: shownState, next: state, reading: \.bpm,
                                              sinceLastPush: now.timeIntervalSince(lastPush),
                                              staleAfter: Self.staleAfter) else { return }
             if let shown = shownState, (shown.bpm == nil) != (state.bpm == nil) { logReading(state) }
             lastPush = now
             shownState = state
             let staleDate = now.addingTimeInterval(Self.staleAfter)
-            Task { await activity.update(ActivityContent(state: state, staleDate: staleDate)) }
+            let content = ActivityContent(state: state, staleDate: staleDate)
+            Task { await activity.update(content) }
         } else if start(state, at: now) {
             log(state.bpm == nil ? "started, showing – until a heart rate arrives" : "started")
             removeLeftovers(Activity<NOOPActivityAttributes>.activities, beside: activity)

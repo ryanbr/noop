@@ -93,9 +93,20 @@ final class AppModel: ObservableObject {
     /// since; on End the window is scored via `StrainScorer` and saved as a `WorkoutRow` (source
     /// "manual"), which then shows in the Workouts view. The day's strain already counts this HR (it's
     /// the same live stream the store persists), so this is a per-session annotation, not a double-count.
-    @Published var activeWorkout: ActiveWorkout?
+    @Published var activeWorkout: ActiveWorkout? {
+        didSet {
+            // Covers Start, restore, End (including early discards) and Delete.
+            // A sample or a pause changes the value but not the session lifetime.
+            if (oldValue == nil) != (activeWorkout == nil) {
+                if activeWorkout == nil { workoutGoalMinutes = nil }
+                updateStreamDemand(workout: activeWorkout != nil)
+            }
+        }
+    }
     /// The just-ended workout, for a brief inline confirmation on Live (cleared on the next start).
     @Published var lastWorkout: WorkoutRow?
+    /// A time target applies to the current workout only.
+    @Published var workoutGoalMinutes: Int?
 
     /// Records the GPS route of an in-flight distance-type workout (run / ride / walk / hike) from
     /// CoreLocation (#524) , the Apple analogue of Android's `GpsSession` + foreground `LocationManager`.
@@ -109,6 +120,7 @@ final class AppModel: ObservableObject {
     /// True while the active workout is a GPS-type session (drives the End-time route persist). Mirrors
     /// Android's `ActiveWorkout.gpsEnabled`.
     private var activeWorkoutIsGps = false
+    var hasActiveWorkoutRoute: Bool { activeWorkoutIsGps && gpsRecorder.pointCount >= 2 }
 
     /// A manual workout in progress. `samples` accumulate from the smoothed live `bpm`; `liveStrain`
     /// is recomputed as the window grows so the active card can show strain building in real time.
@@ -1394,34 +1406,22 @@ final class AppModel: ObservableObject {
             .store(in: &ouraAdoptCancellables)
     }
 
-    /// How many on-screen surfaces currently want the realtime HR stream (the Live tab and the
-    /// in-exercise LiveWorkoutView, which can be open at the same time , the workout sheet sits over
-    /// Live, or is reached straight from the Workouts tab without Live ever appearing). The stream
-    /// stays armed while ANY of them is visible, so a second surface arming it never disarms it out
-    /// from under the first (#681 , a WHOOP 5/MG manual workout started without first opening Live got
-    /// no live HR, so every sample was dropped and the session was silently discarded). Ref-counted to
-    /// match Android's `realtimeWanters` (AppViewModel.requestRealtimeHr/releaseRealtimeHr).
-    private var realtimeWanters = 0
+    private var streamDemand = WorkoutStreamDemand()
 
-    /// A surface that shows live HR appeared. Arms the realtime stream on the 0→1 edge , and ONLY on
-    /// that edge blanks the stale smoothing window (#46) so a resume shows "," until a fresh sample
-    /// lands, never re-clearing an already-live window when a second concurrent HR surface opens. The
-    /// keep-alive re-arm goes through `ble.startRealtime()` directly, NOT here, so steady-state is
-    /// untouched. Each surface must balance this with exactly one `stopRealtimeHR()` on disappear.
-    func startRealtimeHR() {
-        if realtimeWanters == 0 {
+    private func updateStreamDemand(workout: Bool? = nil, screenDelta: Int = 0) {
+        switch streamDemand.update(workout: workout, screenDelta: screenDelta) {
+        case .start:
             resetSmoothing()
             ble.startRealtime()
+        case .stop:
+            ble.stopRealtime()
+        case .unchanged:
+            break
         }
-        realtimeWanters += 1
     }
-    /// A live-HR surface went away. Stops the realtime stream only when the last one leaves (1→0 edge);
-    /// the lightweight 0x2A37 HR keeps recording regardless. Clamped at 0 so an unbalanced extra stop
-    /// can't drive the count negative and wedge the stream off.
-    func stopRealtimeHR() {
-        realtimeWanters = max(0, realtimeWanters - 1)
-        if realtimeWanters == 0 { ble.stopRealtime() }
-    }
+
+    func startRealtimeHR() { updateStreamDemand(screenDelta: 1) }
+    func stopRealtimeHR() { updateStreamDemand(screenDelta: -1) }
 
     /// Re-issue the BLE realtime arm WITHOUT touching the ref-count , used when a fresh
     /// connection/bond lands while a surface is already showing live HR (Apple's `ble.startRealtime()`
@@ -1429,7 +1429,7 @@ final class AppModel: ObservableObject {
     /// connection event can't arm it behind a closed Live tab. Mirrors that Android re-arms via its
     /// own keep-alive rather than re-calling `requestRealtimeHr` on reconnect.
     func rearmRealtimeIfWanted() {
-        guard realtimeWanters > 0 else { return }
+        guard streamDemand.needed else { return }
         ble.startRealtime()
     }
     /// Ask the strap for a fresh battery reading.

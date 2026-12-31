@@ -26,6 +26,7 @@ struct LiveView: View {
     /// manager (where bands are paired / switched). The shell (sidebar on macOS, a sheet on iOS) routes
     /// the request; LiveView never needs to know which.
     @EnvironmentObject private var router: NavRouter
+    @State private var holdsLiveStream = false
 
     /// Which strap the user is pairing — persists across launches. Drives which
     /// BLE service we scan for so a WHOOP 4.0 scan never hangs on a WHOOP 5 wrist.
@@ -161,7 +162,10 @@ struct LiveView: View {
             }
         }
         .onAppear { refreshLiveSession(); consumeActiveWorkoutRequest() }
-        .onDisappear { model.stopRealtimeHR() }
+        .onDisappear {
+            if holdsLiveStream { model.stopRealtimeHR() }
+            holdsLiveStream = false
+        }
         // A fresh bond/connection re-arms the BLE stream (Apple must re-send startRealtime on a new
         // connection) WITHOUT bumping the ref-count — `refreshLiveSession`'s `startRealtimeHR` already
         // counted this screen once on `.onAppear`, balanced by the single `stopRealtimeHR` above.
@@ -772,7 +776,10 @@ struct LiveView: View {
     /// battery reading. Balanced by the single `stopRealtimeHR()` on `.onDisappear`.
     private func refreshLiveSession() {
         guard activeConnection else { return }
-        model.startRealtimeHR()
+        if !holdsLiveStream {
+            holdsLiveStream = true
+            model.startRealtimeHR()
+        }
         model.getBattery()
     }
 
@@ -792,6 +799,7 @@ struct LiveView: View {
     /// these events can fire several times per appearance against the single `.onDisappear` release.
     private func reconnectLiveSession() {
         guard activeConnection else { return }
+        guard holdsLiveStream else { refreshLiveSession(); return }
         model.rearmRealtimeIfWanted()
         model.getBattery()
     }
