@@ -3507,6 +3507,10 @@ class WhoopBleClient(
     /** Genuine offload frames seen this session — zero at timeout means the strap never answered
      *  the history request at all (5/MG retry trigger, #78 fork). Main-looper only. */
     private var offloadFramesThisSession = 0
+    /** Last genuine backfill progress (session start or a [BackfillProgressWatchdog.isProgress] frame). */
+    private var lastBackfillProgressAtMs = 0L
+    /** True once this session saw a frame proving the strap is serving history. */
+    private var backfillHistoryStarted = false
     /** Wall time (ms) this offload burst began, for the #1007 throughput line. Stamped by
      *  [enterBackfilling] and NEVER cleared, so it holds the PREVIOUS burst's start between bursts - both
      *  readers pair it with `backfilling`, which is only true when [enterBackfilling] has re-stamped it.
@@ -8552,7 +8556,13 @@ class WhoopBleClient(
                         // it; feeding it only delays each chunk's insert->trim-ack and stalls the strap).
                         if (isOffloadFrame(frame, connectedFamily)) {
                             offloadFramesThisSession++
-                            armBackfillTimeout()
+                            if (BackfillProgressWatchdog.startsHistory(frame, connectedFamily)) {
+                                backfillHistoryStarted = true
+                            }
+                            if (BackfillProgressWatchdog.isProgress(frame, connectedFamily, backfillHistoryStarted)) {
+                                lastBackfillProgressAtMs = System.currentTimeMillis()
+                                armBackfillTimeout()
+                            }
                             routeBackfillFrame(frame)
                         }
                     } else {
@@ -9398,6 +9408,14 @@ class WhoopBleClient(
      */
     @SuppressLint("MissingPermission")
     private fun keepAliveFire() {
+        // Backstop for a history session that stopped making progress: the handler-posted idle timeout is
+        // the primary path, this keep-alive tick guarantees the session can never be left open.
+        val sinceProgressMs = System.currentTimeMillis() - lastBackfillProgressAtMs
+        if (BackfillProgressWatchdog.stalled(backfilling, sinceProgressMs)) {
+            log("Backfill: no history progress for ${sinceProgressMs / 1000}s — ending the session (keep-alive backstop)")
+            handler.removeCallbacks(backfillTimeoutRunnable)
+            onBackfillTimeout()
+        }
         val s = _state.value
         if (!s.connected || !s.bonded) return   // disconnected: stop the cadence (restarts on reconnect)
 
@@ -10943,6 +10961,8 @@ class WhoopBleClient(
         decodedChunksThisSession = 0
         consoleChunksThisSession = 0
         offloadFramesThisSession = 0
+        backfillHistoryStarted = false
+        lastBackfillProgressAtMs = System.currentTimeMillis()
         // #1007: wall time the burst began, for the throughput line at exit. Its own field rather than
         // reusing lastBackfillAtMs, which is the BackfillPolicy floor and measures from the last KICK.
         backfillStartedAtMs = System.currentTimeMillis()
