@@ -201,6 +201,10 @@ final class AICoachEngine: ObservableObject {
             if !provider.modelOptions.contains(model) {
                 model = provider.defaultModel
             }
+            if provider == .openAI {
+                let cached = UserDefaults.standard.stringArray(forKey: Self.openAICatalogue) ?? []
+                availableModels = OpenAIClient.choices(live: cached, selected: model)
+            }
             // The message names a provider ("That API key was rejected", after a request only THIS
             // provider saw), so it cannot survive switching to a different one. Harmless while only the
             // chat rendered it; wrong now that the setup card does too, which is where switching
@@ -215,6 +219,17 @@ final class AICoachEngine: ObservableObject {
     /// The model ids offered in the picker. Seeded from `provider.modelOptions`, reset when the
     /// provider changes, and optionally extended by `refreshModels()` with the provider's live list.
     @Published var availableModels: [String] = []
+    // Cache public model IDs only. A refresh timestamp alone loses the list on relaunch.
+    private static let openAICatalogue = "ai.openAIChatModels.v1"
+
+    private func invalidateOpenAICatalogue() {
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: Self.openAICatalogue)
+        defaults.removeObject(forKey: Self.modelsRefreshedKey(.openAI))
+        if provider == .openAI {
+            availableModels = OpenAIClient.choices(live: [], selected: model)
+        }
+    }
     /// Explicit permission for the coach to read & transmit the user's biometric data. OFF by
     /// default, until this is true, NO metrics are included in any request (only the question).
     @Published var dataConsent: Bool {
@@ -388,6 +403,10 @@ final class AICoachEngine: ObservableObject {
         if let storedModel, !storedModel.isEmpty, !seeded.contains(storedModel) {
             seeded.insert(storedModel, at: 0)
         }
+        if storedProvider == .openAI {
+            let cached = UserDefaults.standard.stringArray(forKey: Self.openAICatalogue) ?? []
+            seeded = OpenAIClient.choices(live: cached, selected: storedModel ?? storedProvider.defaultModel)
+        }
         self.availableModels = seeded
 
         self.dataConsent = UserDefaults.standard.bool(forKey: Self.consentKey)
@@ -444,6 +463,7 @@ final class AICoachEngine: ObservableObject {
     /// kept so reconnecting pre-fills it.
     func disconnect() {
         AIKeyStore.clear()
+        invalidateOpenAICatalogue()
         customConnected = false
         // Retire the transcript with the connection. Kotlin has done this since the method existed
         // (CoachViewModel.disconnect) and this side never did, so returning to the setup screen on Apple
@@ -470,6 +490,7 @@ final class AICoachEngine: ObservableObject {
             return
         }
         errorText = nil
+        invalidateOpenAICatalogue()
         // A stored key is no longer the rejected one. Deliberately leaves the transcript alone:
         // correcting a mistyped key is not a reason to lose the conversation, which is what routing
         // this through `disconnect` used to cost. Twin of the Kotlin `saveKey`.
@@ -485,6 +506,7 @@ final class AICoachEngine: ObservableObject {
     /// Forget the stored key.
     func clearKey() {
         AIKeyStore.clear()
+        invalidateOpenAICatalogue()
         // Same reasoning as `disconnect`: clearing the key returns the user to the setup screen, and
         // Kotlin empties the transcript when it does. Leaving it meant a "clear my key" on Apple removed
         // the credential and kept the conversation.
@@ -559,7 +581,8 @@ final class AICoachEngine: ObservableObject {
     /// `CoachViewModel.refreshModelsIfStale`.
     func refreshModelsIfStale() async {
         guard provider != .custom, hasKey else { return }
-        let last = UserDefaults.standard.double(forKey: Self.modelsRefreshedKey(provider))
+        let missing = provider == .openAI && UserDefaults.standard.stringArray(forKey: Self.openAICatalogue) == nil
+        let last = missing ? 0 : UserDefaults.standard.double(forKey: Self.modelsRefreshedKey(provider))
         guard Self.isCatalogueStale(last: last, now: Date().timeIntervalSince1970) else { return }
         await refreshModels(silent: true)
     }
@@ -594,20 +617,22 @@ final class AICoachEngine: ObservableObject {
 
             // The user switched providers while we were awaiting, so these ids belong to the old one.
             // Drop them rather than write a list for a provider that's no longer selected.
-            guard provider == capturedProvider else { return }
+            guard provider == capturedProvider, resolvedKey == key else { return }
 
             guard !ids.isEmpty else {
                 if !silent { errorText = AICoachError.decode.errorDescription }
                 return
             }
 
-            // Merge: keep the captured provider's built-in options on top, append any newly-discovered
-            // ids (sorted), and preserve a current custom selection if it isn't otherwise present.
-            let builtin = capturedProvider.modelOptions
-            let discovered = Set(ids).subtracting(builtin).sorted()
-            var merged = builtin + discovered
-            if !merged.contains(model) { merged.insert(model, at: 0) }
-            availableModels = merged
+            if capturedProvider == .openAI {
+                availableModels = OpenAIClient.choices(live: ids, selected: model)
+                UserDefaults.standard.set(ids, forKey: Self.openAICatalogue)
+            } else {
+                let builtin = capturedProvider.modelOptions
+                var merged = builtin + Set(ids).subtracting(builtin).sorted()
+                if !merged.contains(model) { merged.insert(model, at: 0) }
+                availableModels = merged
+            }
             // Stamp only on a SUCCESSFUL pull, so a provider that is down does not buy itself a week
             // of silence from `refreshModelsIfStale()`.
             UserDefaults.standard.set(Date().timeIntervalSince1970,

@@ -49,7 +49,34 @@ final class AIProviderModelListTests: XCTestCase {
         XCTAssertTrue(GeminiClient().parseModels(body).isEmpty)
     }
 
-    // MARK: - existing providers unchanged
+    // MARK: - OpenAI
+
+    func testOpenAIRequestParameters() throws {
+        for model in ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-5-mini", "o3", "gpt-4o"] {
+            for streaming in [true, false] {
+                let request = try OpenAIClient().request(key: "fixture", model: model,
+                    wire: [["role": "user", "content": "Hello"]], streaming: streaming)
+                let raw = try XCTUnwrap(request.httpBody)
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: raw) as? [String: Any])
+                XCTAssertEqual(body["model"] as? String, model)
+                XCTAssertEqual(body["max_completion_tokens"] as? Int, 4096)
+                XCTAssertNil(body["max_tokens"])
+                XCTAssertEqual(body["temperature"] as? Double, model == "gpt-4o" ? 0.6 : nil)
+                XCTAssertEqual(body["stream"] as? Bool, streaming ? true : nil)
+            }
+        }
+    }
+
+    func testOpenAIChoicesRespectLiveAccessAndSelection() {
+        let astra = "gpt-6.3-astra"
+        let ids = [astra, "gpt-6-luna", astra, "gpt-4o-realtime-preview", "gpt-5-codex",
+                   "gpt-4o-2024-08-06", "omni-moderation-latest", "gpt-image-1", "gpt-5-pro"]
+        let live = OpenAIClient().parseModels(["data": ids.map { ["id": $0] }])
+        XCTAssertEqual(live, [astra, "gpt-6-luna"])
+        XCTAssertEqual(OpenAIClient.choices(live: live, selected: "custom"), live + ["custom"])
+        XCTAssertEqual(OpenAIClient.choices(live: live, selected: astra), live)
+        XCTAssertTrue(OpenAIClient.choices(live: [], selected: "").contains(astra))
+    }
 
     func testOpenAIFiltersToGptAndOFamilies() {
         let body: [String: Any] = [
