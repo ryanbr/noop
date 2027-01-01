@@ -607,6 +607,12 @@ public final class BLEManager: NSObject, ObservableObject {
     private var strapNewestTs: Int?
     /// Fires if the strap goes silent mid-offload; re-armed on every frame during backfill.
     private var backfillTimeout: DispatchWorkItem?
+    /// Last time the open offload session made GENUINE progress (session start, or an offload frame that
+    /// `offloadFrameIsProgress` admits). Read by the keep-alive backstop in `keepAliveFire`.
+    private var lastBackfillProgressAt = Date()
+    /// True once this session has seen a HISTORICAL_DATA (47) or METADATA (49/56) frame, i.e. the strap
+    /// is actually serving history. Until then EVENT / CONSOLE frames do not count as progress.
+    private var backfillHistoryStarted = false
     /// Periodic re-trigger of the type-47 historical offload. This is the PRIMARY continuous metric
     /// source (mirrors how WHOOP syncs): the strap's 14-day biometric store is re-offloaded every
     /// `backfillIntervalSeconds` while connected+bonded, rather than once per connect. Started on
@@ -2596,6 +2602,8 @@ public final class BLEManager: NSObject, ObservableObject {
         state.r22FlagsAccepted = 0
         state.deepPacketsThisSession = 0
         historicalAckLogCounter = 0
+        backfillHistoryStarted = false
+        lastBackfillProgressAt = Date()
         // Payload MUST be [0x00], NOT empty: verified on-device that this strap serves type-47 only with
         // [0x00] (empty → 0 frames on a clean stable link with ~2k records pending); the Mac ground-truth
         // offload (re/sync_openwhoop.py, re/diagnose_biometrics.py) uses [0x00] too. Plain offload — the
@@ -2669,6 +2677,47 @@ public final class BLEManager: NSObject, ObservableObject {
     /// airtime, so genuine offload frames can arrive in bursts with multi-second lulls between chunks
     /// — a short watchdog cut sessions short mid-drain. Longer = more records drained per session.
     static let backfillIdleTimeoutSeconds = 60
+
+    /// Whether an offload frame counts as PROGRESS for the idle watchdog. HISTORICAL_DATA (47) and
+    /// METADATA (49 / puffin 56, which carries HISTORY_START / END / COMPLETE) always do. EVENT (48) and
+    /// CONSOLE_LOGS (50) only count once the strap has actually started serving history this session.
+    ///
+    /// Why: a WHOOP 4.0 that acknowledges SEND_HISTORICAL_DATA with PENDING but never serves a record (seen
+    /// on hardware right after an iOS state restore, with GET_CLOCK also unanswered) still emits its own
+    /// event / console traffic. Counting that as progress re-armed the 60 s idle timeout forever, so the
+    /// session never ended: `backfilling` stayed true, the app showed "Syncing" indefinitely and nothing
+    /// retried. A real offload always opens with a METADATA HISTORY_START, so it is unaffected.
+    nonisolated static func offloadFrameIsProgress(_ frame: [UInt8], family: DeviceFamily,
+                                                   historyStarted: Bool) -> Bool {
+        let typeIndex = family == .whoop5 ? 8 : 4
+        guard frame.count > typeIndex else { return false }
+        switch frame[typeIndex] {
+        case 47, 49, 56: return true
+        case 48, 50: return historyStarted
+        default: return false
+        }
+    }
+
+    /// True when the keep-alive backstop should end an offload session that has made no progress for
+    /// longer than the idle timeout plus one keep-alive period. The DispatchWorkItem in
+    /// `armBackfillTimeout` is the primary path; this backstop runs off the keep-alive timer, which is
+    /// known to keep firing while the app is kept alive in the background, so a session can never be
+    /// left open however the primary timer was lost.
+    nonisolated static let backfillStallBackstopSeconds = 90   // idle timeout (60) + one keep-alive period (30)
+    nonisolated static func backfillSessionStalled(backfilling: Bool, secondsSinceProgress: TimeInterval) -> Bool {
+        backfilling && secondsSinceProgress > TimeInterval(backfillStallBackstopSeconds)
+    }
+
+    /// Route an offload frame's effect on the idle watchdog: re-arm only on genuine progress.
+    private func noteOffloadFrameForWatchdog(_ frame: [UInt8], family: DeviceFamily) {
+        let typeIndex = family == .whoop5 ? 8 : 4
+        if frame.count > typeIndex, [47, 49, 56].contains(frame[typeIndex]) { backfillHistoryStarted = true }
+        guard BLEManager.offloadFrameIsProgress(frame, family: family, historyStarted: backfillHistoryStarted)
+        else { return }
+        lastBackfillProgressAt = Date()
+        armBackfillTimeout()
+    }
+
     private func armBackfillTimeout() {
         backfillTimeout?.cancel()
         let item = DispatchWorkItem { [weak self] in
@@ -4818,6 +4867,14 @@ public final class BLEManager: NSObject, ObservableObject {
     }
 
     private func keepAliveFire() {
+        // Backstop for a history session that stopped making progress (see `backfillSessionStalled`).
+        // Ahead of every guard below: an open session must end whether or not the rest of this tick runs.
+        let sinceProgress = Date().timeIntervalSince(lastBackfillProgressAt)
+        if BLEManager.backfillSessionStalled(backfilling: backfilling, secondsSinceProgress: sinceProgress) {
+            log("Backfill: no history progress for \(Int(sinceProgress))s — ending the session (keep-alive backstop)")
+            backfiller?.timeoutFired()
+            exitBackfilling(reason: "timeout")
+        }
         // #1635: a SUPPRESSED 5/MG never bonds, so a bare `didBond` gate switches this whole timer off for
         // exactly the link that now stays up for hours - taking the liveness watchdog below with it and
         // leaving a stalled stream with nothing to bounce it. That would quietly break the "stable live HR"
@@ -6556,6 +6613,13 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
             // `didUpdateNotificationStateFor` fires → `cmdNotifyConfirmedActive` → `connectSettled` → the
             // alarm re-arm. Cleared when `connectSettled` bumps.
             restoreNeedsResubscribe = true
+            // `didConnect` never fires on this path, so stamp the session start and the Test Centre uptime
+            // marker here too; without it the Connection readout said "not connected" for a live link.
+            connSessionStartedAt = Date()
+            if TestCentre.active(.connection) {
+                state.append(log: "connect up gen=\(connectGeneration) restored=1 "
+                    + "uptimeStart=\(Int(Date().timeIntervalSince1970))", domain: .connection)
+            }
             log("Restored CONNECTED peripheral \(p.identifier) — re-discovering services")
             discoverPrimaryServices(on: p)
         } else {
@@ -7424,7 +7488,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                     // is a permanent loss. The verdict is formed once here, from the verifier, and
                     // handed to the counter — no parse on this path, which is why it was skipped.
                     router.noteOffloadFrameVerdict(verifyFrame(frame, family: .whoop4))
-                    armBackfillTimeout()
+                    noteOffloadFrameForWatchdog(frame, family: .whoop4)
                     routeBackfillFrame(frame)
                     // …but a REAL-TIME physical gesture (double-tap / wrist) must still fire even mid-
                     // offload (#69). Gated on ts≈now so replayed historical EVENTs (old ts) are ignored.
@@ -7564,7 +7628,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                         // the router counts rejections, so a frame that skips it would be invisible
                         // to the counter the hardware run is judged on. One verdict, no parse.
                         router.noteOffloadFrameVerdict(verifyFrame(frame, family: .whoop5))
-                        armBackfillTimeout()
+                        noteOffloadFrameForWatchdog(frame, family: .whoop5)
                         routeBackfillFrame(frame)
                         // A real-time double-tap / wrist gesture still fires during a 5/MG offload (which
                         // runs for minutes, #69); the ts≈now gate rejects replayed historical EVENTs.
