@@ -793,6 +793,15 @@ public final class BLEManager: NSObject, ObservableObject {
     private var linkUpSince: DispatchTime?
     /// Last time ANY notification arrived — drives the liveness watchdog.
     private var lastDataAt = Date()
+    /// When the WHOOP 4.0 vendor service (command / event / data notify) last delivered a frame. Distinct
+    /// from `lastDataAt`, which the standard 0x2A37 HR profile also refreshes: a 4.0 whose vendor channel
+    /// has gone silent keeps streaming standard HR, so `lastDataAt` stays fresh, the liveness bounce never
+    /// fires, and every history request goes unanswered for as long as the app runs. Twin of the Kotlin
+    /// `lastVendorDataAtMs`. See `whoop4VendorChannelStalled`.
+    private var lastVendorDataAt = Date()
+    /// The last bounce taken for a silent vendor channel, so a strap that stays wedged after reconnecting is
+    /// not bounced every keep-alive tick.
+    private var lastVendorStallBounceAt: Date?
     /// True while a Live/Health screen is on-screen and wants the realtime stream. One of the two
     /// inputs to `wantsRealtime`. Driven by `startRealtime()` / `stopRealtime()`.
     private var screenWantsRealtime = false
@@ -4817,6 +4826,26 @@ public final class BLEManager: NSObject, ObservableObject {
         keepAliveTimer = t
     }
 
+    /// How long a bonded WHOOP 4.0's vendor channel may stay silent before the link is bounced. The app
+    /// polls GET_BATTERY_LEVEL on that channel every 60 s and a healthy strap also emits console and event
+    /// frames (a field log: one every ~12 s, never more than 60 s apart), so 300 s is five unanswered polls.
+    nonisolated static let whoop4VendorSilenceFuseSeconds: TimeInterval = 300
+    /// Minimum spacing between vendor-silence bounces. A strap that is still wedged after a re-bond (#2991
+    /// needed a strap reboot) gets retried every 15 min rather than every keep-alive tick.
+    nonisolated static let whoop4VendorStallBounceSpacingSeconds: TimeInterval = 900
+
+    /// Should the keep-alive bounce a link whose WHOOP 4.0 vendor channel has gone silent? Only for a
+    /// bonded 4.0 outside an offload (the offload has its own idle watchdog), after the silence fuse, and
+    /// no sooner than the spacing after the previous such bounce. A 5/MG has no equivalent poll cadence.
+    nonisolated static func whoop4VendorChannelStalled(family: DeviceFamily, bonded: Bool, backfilling: Bool,
+                                                      vendorSilentSeconds: TimeInterval,
+                                                      secondsSinceLastStallBounce: TimeInterval?) -> Bool {
+        guard family == .whoop4, bonded, !backfilling,
+              vendorSilentSeconds > whoop4VendorSilenceFuseSeconds else { return false }
+        guard let since = secondsSinceLastStallBounce else { return true }
+        return since >= whoop4VendorStallBounceSpacingSeconds
+    }
+
     private func keepAliveFire() {
         // #1635: a SUPPRESSED 5/MG never bonds, so a bare `didBond` gate switches this whole timer off for
         // exactly the link that now stays up for hours - taking the liveness watchdog below with it and
@@ -4843,6 +4872,18 @@ public final class BLEManager: NSObject, ObservableObject {
             selectedModel.deviceFamily == .whoop5 ? 600 : 120
         if Date().timeIntervalSince(lastDataAt) > bounceFuse {
             log("No data for >\(Int(bounceFuse))s — bouncing link to resume streaming")
+            if let p = peripheral { central.cancelPeripheralConnection(p) }
+            return
+        }
+        // The check above cannot see a WHOOP 4.0 whose vendor channel died while standard HR kept flowing.
+        let now = Date()
+        if Self.whoop4VendorChannelStalled(
+            family: selectedModel.deviceFamily, bonded: didBond, backfilling: backfilling,
+            vendorSilentSeconds: now.timeIntervalSince(lastVendorDataAt),
+            secondsSinceLastStallBounce: lastVendorStallBounceAt.map { now.timeIntervalSince($0) }) {
+            log("WHOOP channel silent for \(Int(now.timeIntervalSince(lastVendorDataAt)))s while standard HR"
+                + " still arrives — commands and history go unanswered; bouncing link to re-bond")
+            lastVendorStallBounceAt = now
             if let p = peripheral { central.cancelPeripheralConnection(p) }
             return
         }
@@ -6024,6 +6065,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
             state.reconnectGuide = nil
         }
         lastDataAt = Date()
+        lastVendorDataAt = Date()   // arm from the connect, not from a previous link's last frame
         log("Connected — discovering services")
         // #1020: stamped OUTSIDE the gate below. Test Centre is usually switched on AFTER something looks
         // wrong, so a stamp taken only when the mode happened to be on at connect time would either be
@@ -7334,6 +7376,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
         guard let data = characteristic.value else { return }
         let bytes = [UInt8](data)
         lastDataAt = Date()   // feed the liveness watchdog on every notification
+        if characteristic.service?.uuid == BLEManager.customService { lastVendorDataAt = Date() }
         // #1809: count BEFORE the per-characteristic switch below, so the tally covers every inbound
         // frame including ones no branch consumes - the epitaph must answer "did anything arrive at all".
         inboundFrames += 1

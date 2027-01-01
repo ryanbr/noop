@@ -3678,6 +3678,12 @@ class WhoopBleClient(
     @Volatile private var realtimeArmed = false
     /** Wall-clock of the last inbound notification — drives the keep-alive liveness watchdog. */
     @Volatile private var lastDataAtMs = 0L
+    /** When the WHOOP 4.0 vendor service last delivered a frame. Standard HR also refreshes
+     *  [lastDataAtMs], so only this clock sees a vendor channel that died while HR kept streaming. See
+     *  [VendorChannelWatchdog]; twin of Swift `lastVendorDataAt`. */
+    @Volatile private var lastVendorDataAtMs = 0L
+    /** The last bounce taken for a silent vendor channel; spaces repeats per [VendorChannelWatchdog]. */
+    @Volatile private var lastVendorStallBounceAtMs: Long? = null
 
     /**
      * #1865: when a LIVE HR sample last arrived — distinct from [lastDataAtMs], which any inbound frame
@@ -8093,6 +8099,9 @@ class WhoopBleClient(
         inboundBytes += bytes.size
         if (uuid == CMD_NOTIFY_CHAR) cmdChannelFrames++
         lastDataAtMs = System.currentTimeMillis()   // feeds the keep-alive liveness watchdog
+        if (uuid == CMD_NOTIFY_CHAR || uuid == EVENT_NOTIFY_CHAR || uuid == DATA_NOTIFY_CHAR) {
+            lastVendorDataAtMs = lastDataAtMs
+        }
         resubscribedSinceData = false               // data is flowing again — re-arm the one-shot resubscribe
         when {
             uuid == HEART_RATE_CHAR -> parseStandardHr(bytes)       // 0x2A37
@@ -9377,6 +9386,7 @@ class WhoopBleClient(
         handler.removeCallbacks(keepAliveRunnable)
         keepAliveTick = 0
         lastDataAtMs = System.currentTimeMillis()   // arm the watchdog from "now", not 1970
+        lastVendorDataAtMs = lastDataAtMs
         // #1865: same reasoning for the HR clock — a fresh link has not missed anything yet, so the stall
         // check must not fire on the first tick just because no sample has landed in the first 30 seconds.
         lastLiveHrAtMs = System.currentTimeMillis()
@@ -9427,6 +9437,25 @@ class WhoopBleClient(
                     gatt?.disconnect()           // → handleDisconnect → reset() (cancels this) → reconnect
                 } catch (t: Throwable) {
                     log("keep-alive bounce: gatt.disconnect() threw ${t.javaClass.simpleName}; tearing down")
+                    teardownAfterGattFailure()
+                }
+            } else if (VendorChannelWatchdog.stalled(
+                    family = connectedFamily, bonded = didBond, backfilling = backfilling,
+                    vendorSilentMs = System.currentTimeMillis() - lastVendorDataAtMs,
+                    msSinceLastStallBounce = lastVendorStallBounceAtMs?.let { System.currentTimeMillis() - it },
+                )
+            ) {
+                // The check above cannot see a 4.0 whose vendor channel died while standard HR kept flowing.
+                val vendorSilentS = (System.currentTimeMillis() - lastVendorDataAtMs) / 1000
+                log("WHOOP channel silent for ${vendorSilentS}s while standard HR still arrives — commands and" +
+                    " history go unanswered; bouncing link to re-bond")
+                lastVendorStallBounceAtMs = System.currentTimeMillis()
+                noteLocalTeardown("vendorChannelStall")
+                intentionalDisconnect = false
+                try {
+                    gatt?.disconnect()
+                } catch (t: Throwable) {
+                    log("vendor-stall bounce: gatt.disconnect() threw ${t.javaClass.simpleName}; tearing down")
                     teardownAfterGattFailure()
                 }
             } else {
