@@ -1485,7 +1485,19 @@ object NoopPrefs {
         of(context).edit()
             .putString(KEY_LAST_DEVICE_ADDR, address)
             .putString(KEY_LAST_DEVICE_MODEL, model.name)
+            .remove(KEY_DISCONNECTED_BY_USER)
             .apply()
+    }
+
+    private const val KEY_DISCONNECTED_BY_USER = "noop.disconnectedByUser"
+
+    /** True from a user's Disconnect until a strap next bonds ([setLastDevice]), so a phone restart
+     *  does not undo it. */
+    fun disconnectedByUser(context: Context): Boolean =
+        of(context).getBoolean(KEY_DISCONNECTED_BY_USER, false)
+
+    fun setDisconnectedByUser(context: Context) {
+        of(context).edit().putBoolean(KEY_DISCONNECTED_BY_USER, true).apply()
     }
 
     /** The saved strap as (address, model), or null if none has bonded yet. */
