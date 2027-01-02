@@ -290,6 +290,7 @@ class WhoopConnectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // The notification "Disconnect" action routes back here as a self-intent.
         if (intent?.action == ACTION_STOP) {
+            NoopPrefs.setDisconnectedByUser(this)
             runCatching { ble.disconnect() }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -687,12 +688,24 @@ class WhoopConnectionService : Service() {
                 }
         }
 
+        if (intent?.action == ACTION_RESUME) resumeConnection()
+
         // START_NOT_STICKY: the FGS's job is to keep this process *alive* (which it does while
         // running, making OS kills unlikely). We deliberately do NOT resurrect after a kill, because
         // a fresh process has no strap/model context to reconnect with — the user reopening the app
         // re-establishes it. Resurrecting would only show a "Reconnecting…" notification that never
         // resolves.
         return START_NOT_STICKY
+    }
+
+    /** The launch reconnect of `AppViewModel`, for a process that came up without the UI. */
+    private fun resumeConnection() {
+        val saved = NoopPrefs.lastDevice(this) ?: return
+        (application as NoopApplication).sourceCoordinator.start()
+        ble.setKeepStreamForData(NoopPrefs.continuousHrv(this) && NoopPrefs.backgroundConnection(this))
+        applyPowerSavingPrefs(this, ble)
+        ble.externalLog("Resuming the background connection after a phone restart or app update")
+        ble.reconnectToAddress(saved.first, saved.second)
     }
 
     /** Promote to the foreground. Returns false (rather than throwing) if the platform refuses. When
@@ -856,6 +869,7 @@ class WhoopConnectionService : Service() {
         private const val CHANNEL_ID = "noop_strap_connection"
         private const val NOTIF_ID = 4201
         const val ACTION_STOP = "com.noop.ble.action.STOP_CONNECTION"
+        private const val ACTION_RESUME = "com.noop.ble.action.RESUME_CONNECTION"
 
         /**
          * Promote the process to the foreground so the strap stays connected. Safe to call when
@@ -868,6 +882,17 @@ class WhoopConnectionService : Service() {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, WhoopConnectionService::class.java),
+                )
+            }
+        }
+
+        /** [start], plus reconnecting to the saved strap. Only for the broadcasts Android exempts from the
+         *  background-start rule ([BackgroundReconnectReceiver]). */
+        fun resume(context: Context) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, WhoopConnectionService::class.java).setAction(ACTION_RESUME),
                 )
             }
         }

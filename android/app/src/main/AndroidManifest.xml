@@ -363,6 +363,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Brings the background strap connection back after a phone restart or an app update. -->
+        <receiver
+            android:name="com.noop.ble.BackgroundReconnectReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Wind-down nudge (non-critical): the daily evening reminder fires this receiver, which
              raises a low-key notification. Not exported. -->
         <receiver
