@@ -98,11 +98,10 @@ public enum OuraRingGen: String, Sendable, CaseIterable, Codable {
         return gen(after: "gen") ?? gen(after: "ring")
     }
 
-    /// Authoritative generation from the ring's GetProductInfo hardware id (e.g. "BLB_03"). The trailing
-    /// "_NN" encodes the generation — validated on-device on a Gen3 ("BLB_03" → gen3, 2026-07-24); the gen4/5
-    /// codes are unconfirmed, so an unrecognised suffix returns nil (never a guess — honest-data). Unlike
-    /// `recognise(advertisedName:)`, this reads the generation FROM THE RING, so it is trustworthy (#772).
+    /// Match known board IDs before the legacy suffix rule (#772). The suffix
+    /// can be a board revision, as seen on the Ring 4 GetProductInfo page.
     public static func from(hardwareId: String) -> OuraRingGen? {
+        if hardwareId == "ORE_06" { return .gen4 }
         guard let underscore = hardwareId.lastIndex(of: "_") else { return nil }
         let digits = hardwareId[hardwareId.index(after: underscore)...].prefix(while: \.isNumber)
         switch Int(digits) {
