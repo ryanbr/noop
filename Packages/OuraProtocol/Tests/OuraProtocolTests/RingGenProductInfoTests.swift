@@ -32,6 +32,14 @@ final class RingGenProductInfoTests: XCTestCase {
         XCTAssertEqual(OuraRingGen.from(hardwareId: "BLB_03"), .gen3)   // validated on-device
     }
 
+    func testRing4BoardRevision() throws {
+        let body: [UInt8] = [0] + Array("ORE_06".utf8) + Array(repeating: 0, count: 10)
+        let hardware = try XCTUnwrap(OuraDecoders.productInfoString(body))
+        XCTAssertEqual(OuraRingGen.from(hardwareId: hardware), .gen4)
+        XCTAssertNil(OuraRingGen.from(hardwareId: "BLB_06"))
+        XCTAssertNil(OuraRingGen.from(hardwareId: "ORE_060"))
+    }
+
     func testFromHardwareIdSuffixMapping() {
         XCTAssertEqual(OuraRingGen.from(hardwareId: "BLB_04"), .gen4)
         XCTAssertEqual(OuraRingGen.from(hardwareId: "BLB_05"), .gen5)
